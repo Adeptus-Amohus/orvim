@@ -1,0 +1,480 @@
+import { accountBalances } from "./experience-model.js";
+import { inFinancePeriod } from "./finance-period.js";
+
+export function installFinanceJournal(ctx, api) {
+  const { $, make, action, listen, extraState: state } = ctx;
+  const t = (ru, en) => ctx.translate(ru, en);
+  const panel = $(".finance-panel");
+  const journal = make("div", "finance-journal");
+  const advanced = make("details", "finance-advanced");
+  advanced.append(
+    make("summary", "", t("Графики и настройки", "Charts and settings")),
+  );
+  const head = panel.querySelector(".life-panel-head");
+  advanced.append(head.querySelector(".finance-period"));
+  for (const node of [...panel.children])
+    if (node !== head) advanced.append(node);
+  panel.append(journal, advanced);
+  let period = "week",
+    category = "",
+    query = "";
+  const money = (value, currency = state.financeCurrency) =>
+    new Intl.NumberFormat(ctx.displayLocale(), {
+      style: "currency",
+      currency,
+    }).format(value);
+  const today = () => {
+    const now = new Date();
+    return [
+      now.getFullYear(),
+      String(now.getMonth() + 1).padStart(2, "0"),
+      String(now.getDate()).padStart(2, "0"),
+    ].join("-");
+  };
+  function range() {
+    const end = today(),
+      start = new Date(end + "T12:00:00");
+    if (period === "week") start.setDate(start.getDate() - 6);
+    if (period === "month") start.setDate(1);
+    if (period === "custom") return ctx.financePeriod();
+    return {
+      from: [
+        start.getFullYear(),
+        String(start.getMonth() + 1).padStart(2, "0"),
+        String(start.getDate()).padStart(2, "0"),
+      ].join("-"),
+      until: end,
+    };
+  }
+  function matches(row) {
+    const selected = api.selectedAccount();
+    const bounds = range();
+    return (
+      row.currency === state.financeCurrency &&
+      (!selected ||
+        row.accountKey === selected ||
+        row.toAccountKey === selected) &&
+      (!category || row.category === category) &&
+      (!query ||
+        [
+          row.category,
+          row.note,
+          api.accounts().find((a) => a.key === row.accountKey)?.name,
+        ]
+          .join(" ")
+          .toLocaleLowerCase()
+          .includes(query.toLocaleLowerCase())) &&
+      (!bounds || inFinancePeriod(bounds, row.date))
+    );
+  }
+  const totals = make("p", "finance-journal-totals");
+  const history = make("div", "finance-journal-history");
+  function renderHistory() {
+    const rows = state.financeLogs
+      .filter(matches)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    const sum = (type) =>
+      rows
+        .filter((row) => row.type === type)
+        .reduce((n, row) => n + Math.round(row.amount * 100), 0) / 100;
+    totals.textContent =
+      t("Расходы ", "Expenses ") +
+      money(sum("expense")) +
+      " · " +
+      t("Доходы ", "Income ") +
+      money(sum("income"));
+    history.replaceChildren();
+    let date = "";
+    for (const row of rows.slice(0, 200)) {
+      if (date !== row.date) {
+        date = row.date;
+        history.append(
+          make(
+            "h4",
+            "finance-journal-day",
+            date === today() ? t("Сегодня", "Today") : ctx.shortDate(date),
+          ),
+        );
+      }
+      const item = action(
+        "",
+        (event) => ctx.openFinance(row, event.currentTarget),
+        "finance-journal-entry",
+      );
+      item.dataset.financeId = String(row.id);
+      item.style.setProperty(
+        "--category-color",
+        state.financeCategories.find((item) => item.name === row.category)
+          ?.color || "var(--lo-accent)",
+      );
+      const body = make("span", "finance-journal-copy");
+      body.append(make("strong", "", row.note || row.category));
+      const source =
+        api.accounts().find((account) => account.key === row.accountKey)
+          ?.name || t("История · вне счетов", "History · outside accounts");
+      const target = api
+        .accounts()
+        .find((account) => account.key === row.toAccountKey)?.name;
+      body.append(
+        make(
+          "small",
+          "finance-source-badge",
+          source + (target ? " → " + target : "") + " · " + row.category,
+        ),
+      );
+      const amount = make(
+        "span",
+        "finance-journal-amount",
+        (row.type === "expense" ? "−" : row.type === "income" ? "+" : "↔ ") +
+          money(row.amount),
+      );
+      amount.dataset.type = row.type;
+      item.append(make("span", "finance-journal-dot"), body, amount);
+      history.append(item);
+    }
+    if (!rows.length)
+      history.append(
+        make(
+          "p",
+          "aux-note",
+          t(
+            "За выбранный период операций нет.",
+            "No transactions in this period.",
+          ),
+        ),
+      );
+    if (rows.length > 200)
+      history.append(
+        make(
+          "p",
+          "aux-note",
+          t(
+            "Уточните период или поиск, чтобы увидеть остальные операции.",
+            "Narrow the period or search to see remaining transactions.",
+          ),
+        ),
+      );
+  }
+  function openNew(type) {
+    ctx.openFinance(
+      {
+        type,
+        date: today(),
+        currency: state.financeCurrency,
+        accountKey:
+          api.selectedAccount() || state.uiPreferences.lastFinanceAccount,
+        category: category || "Еда",
+      },
+      null,
+      true,
+    );
+  }
+  function render() {
+    journal.replaceChildren();
+    const balances = accountBalances(
+      api.accounts(),
+      state.financeLogs,
+      null,
+      today(),
+    ).filter((a) => a.currency === state.financeCurrency);
+    const hero = make("section", "finance-journal-hero");
+    hero.append(
+      make("small", "aux-note", t("Всего на счетах", "Total in accounts")),
+      make(
+        "strong",
+        "finance-journal-balance",
+        money(
+          balances.reduce((n, a) => n + Math.round(a.balance * 100), 0) / 100,
+        ),
+      ),
+    );
+    const spent =
+      state.financeLogs
+        .filter(
+          (row) =>
+            row.currency === state.financeCurrency &&
+            row.date === today() &&
+            row.type === "expense",
+        )
+        .reduce((n, row) => n + Math.round(row.amount * 100), 0) / 100;
+    hero.append(
+      make(
+        "small",
+        "aux-note",
+        t("Сегодня потрачено ", "Spent today ") + money(spent),
+      ),
+    );
+    journal.append(
+      hero,
+      make(
+        "small",
+        "aux-note",
+        t("Показать операции по счёту", "Show transactions in account"),
+      ),
+    );
+    const accounts = make("div", "finance-journal-accounts");
+    for (const account of balances) {
+      const control = action(
+        "",
+        () => {
+          api.selectAccount(
+            api.selectedAccount() === account.key ? "" : account.key,
+          );
+        },
+        "finance-account-card",
+      );
+      control.setAttribute(
+        "aria-pressed",
+        String(api.selectedAccount() === account.key),
+      );
+      control.append(
+        make("small", "", account.name),
+        make("strong", "", money(account.balance, account.currency)),
+      );
+      accounts.append(control);
+    }
+    journal.append(accounts);
+    if (!balances.length)
+      journal.append(
+        make(
+          "p",
+          "aux-note",
+          t(
+            "Добавьте счёт и внесите доход, чтобы учитывать остаток.",
+            "Add an account and record income to track its balance.",
+          ),
+        ),
+      );
+    const actions = make("div", "finance-journal-actions");
+    actions.append(
+      action(
+        t("+ Расход", "+ Expense"),
+        () => openNew("expense"),
+        "button button-primary",
+      ),
+      action(t("+ Доход", "+ Income"), () => openNew("income"), "button"),
+      action(t("Счета", "Accounts"), () => api.manageAccounts(), "text-button"),
+    );
+    journal.append(actions);
+    const recent = new Map();
+    for (const row of [...state.financeLogs]
+      .filter(
+        (row) =>
+          row.type === "expense" &&
+          row.currency === state.financeCurrency &&
+          !row.legacyFinance,
+      )
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)) {
+      const key = [row.note, row.category, row.accountKey].join("|");
+      if (!recent.has(key)) recent.set(key, row);
+    }
+    if (recent.size) {
+      journal.append(
+        make("h3", "", t("Повторить покупку", "Repeat a purchase")),
+      );
+      const repeats = make("div", "finance-journal-repeats");
+      for (const row of [...recent.values()].slice(0, 3)) {
+        const control = action(
+          "",
+          (event) =>
+            ctx.openFinance(
+              { ...row, date: today() },
+              event.currentTarget,
+              true,
+            ),
+          "finance-journal-repeat",
+        );
+        control.style.setProperty(
+          "--category-color",
+          state.financeCategories.find((item) => item.name === row.category)
+            ?.color || "var(--lo-accent)",
+        );
+        control.append(
+          make("strong", "", row.note || row.category),
+          make("small", "", money(row.amount)),
+          make(
+            "small",
+            "aux-note",
+            api.accounts().find((a) => a.key === row.accountKey)?.name || "",
+          ),
+        );
+        repeats.append(control);
+      }
+      journal.append(repeats);
+    }
+    journal.append(make("h3", "", t("Операции", "Transactions")));
+    const search = make("input");
+    search.type = "search";
+    search.placeholder = t("Название или категория", "Name or category");
+    search.setAttribute("aria-label", search.placeholder);
+    search.value = query;
+    listen(search, "input", () => {
+      query = search.value;
+      renderHistory();
+    });
+    journal.append(search);
+    const periods = make("div", "segments");
+    for (const [key, ru, en] of [
+      ["today", "Сегодня", "Today"],
+      ["week", "Неделя", "Week"],
+      ["month", "Месяц", "Month"],
+      ["custom", "Другой период", "Other period"],
+    ]) {
+      const control = action(
+        t(ru, en),
+        () => {
+          period = key;
+          if (key === "custom") {
+            advanced.open = true;
+            const options = $("#finance-options");
+            if (options) options.open = true;
+          }
+          render();
+        },
+        "text-button",
+      );
+      control.setAttribute("aria-pressed", String(period === key));
+      periods.append(control);
+    }
+    journal.append(periods);
+    const categories = make("div", "finance-journal-categories");
+    for (const name of ["", ...ctx.financeCategoryNames()]) {
+      const control = action(
+        name || t("Все категории", "All categories"),
+        () => {
+          category = name;
+          render();
+        },
+        "text-button",
+      );
+      control.setAttribute("aria-pressed", String(name === category));
+      categories.append(control);
+    }
+    journal.append(categories, totals, history);
+    renderHistory();
+  }
+  const input = $("#finance-amount");
+  input.type = "text";
+  input.inputMode = "decimal";
+  input.removeAttribute("step");
+  input.setAttribute("pattern", "[0-9]{1,13}([.,][0-9]{1,2})?");
+  let previous = "";
+  let editing = null;
+  const valid = (value) => /^\d{0,13}([.,]\d{0,2})?$/.test(value);
+  listen(input, "beforeinput", (event) => {
+    if (
+      event.data &&
+      event.inputType.startsWith("insert") &&
+      !valid(
+        input.value.slice(0, input.selectionStart) +
+          event.data +
+          input.value.slice(input.selectionEnd),
+      )
+    )
+      event.preventDefault();
+  });
+  listen(input, "input", () => {
+    if (!valid(input.value)) input.value = previous;
+    else previous = input.value;
+    renderPayment();
+  });
+  listen(input, "focus", () => {
+    previous = input.value;
+  });
+  const payment = make("div", "finance-payment");
+  input.closest("label").after(payment);
+  const effect = make("p", "finance-payment-effect");
+  payment.after(effect);
+  $(".finance-money-group").prepend(input.closest("label"), payment, effect);
+  function renderPayment() {
+    payment.replaceChildren();
+    const select = $("#finance-account"),
+      type = $("#finance-type").value;
+    payment.hidden = type === "transfer";
+    select.closest("label").hidden = type !== "transfer";
+    payment.append(
+      make(
+        "strong",
+        "",
+        type === "income"
+          ? t("Куда зачислить", "Credit to")
+          : t("Откуда списать", "Pay from"),
+      ),
+    );
+    const options = make("div", "finance-payment-options");
+    const balances = accountBalances(
+      api.accounts(),
+      state.financeLogs,
+      null,
+      $("#finance-date").value || today(),
+    );
+    for (const account of api.accounts()) {
+      const control = action(
+        "",
+        () => {
+          select.value = account.key;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          renderPayment();
+        },
+        "finance-payment-option",
+      );
+      control.setAttribute(
+        "aria-pressed",
+        String(select.value === account.key),
+      );
+      control.append(
+        make("strong", "", account.name),
+        make(
+          "small",
+          "aux-note",
+          money(
+            balances.find((row) => row.key === account.key)?.balance || 0,
+            account.currency,
+          ),
+        ),
+      );
+      options.append(control);
+    }
+    payment.append(options);
+    const account = api.accounts().find((a) => a.key === select.value);
+    $("#finance-entry-currency").closest("label").hidden = Boolean(account);
+    const amount = Number(input.value.replace(",", "."));
+    let remaining =
+      balances.find((row) => row.key === account?.key)?.balance || 0;
+    if (editing && account && editing.accountKey === account.key)
+      remaining += editing.type === "income" ? -editing.amount : editing.amount;
+    if (
+      editing &&
+      account &&
+      editing.toAccountKey === account.key &&
+      editing.type === "transfer"
+    )
+      remaining -= editing.amount;
+    if (Number.isFinite(amount))
+      remaining += type === "income" ? amount : -amount;
+    effect.textContent = account
+      ? (type === "income"
+          ? t("Зачисление на ", "Credit to ")
+          : t("Списание со счёта ", "Pay from ")) +
+        account.name +
+        " · " +
+        money(Number.isFinite(amount) ? amount : 0, account.currency) +
+        " · " +
+        t("Остаток после ", "Balance after ") +
+        money(remaining, account.currency)
+      : t(
+          "Выберите счёт для операции.",
+          "Select an account for this transaction.",
+        );
+  }
+  listen($("#finance-date"), "change", renderPayment);
+  return {
+    render,
+    renderPayment,
+    opened(item) {
+      editing = item || null;
+      previous = input.value;
+      renderPayment();
+    },
+  };
+}

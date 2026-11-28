@@ -2,6 +2,7 @@ import { dateFormat, numberFormat } from "./formatters.js";
 import { ledgerError, migrateFinance } from "./finance-ledger.js";
 import { revealInDialog } from "./interactions.js";
 import { inFinancePeriod } from "./finance-period.js";
+import { installFinanceJournal } from "./finance-journal.js";
 import { stampLifeRecord, lifeSettings } from "./life-tracking-model.js";
 import {
   foodNumbers,
@@ -10,6 +11,7 @@ import {
 } from "./experience-model.js";
 
 export function installExperience(ctx) {
+  let financeJournal = null;
   const { $, make, action, listen, extraState: state } = ctx;
   const labels = {
     Порция: ["Portion"],
@@ -1045,6 +1047,7 @@ export function installExperience(ctx) {
         ? "Категория дохода"
         : "Категория расхода",
     );
+    financeJournal?.renderPayment();
   }
   listen(financeAccount, "change", () => {
     showFinanceError("");
@@ -1060,7 +1063,7 @@ export function installExperience(ctx) {
     ctx.renderFinances();
   });
   listen($("#finance-type"), "change", refreshAccountOptions);
-  function openFinance(item) {
+  function openFinance(item, copy = false) {
     showFinanceError("");
     templateCheck.checked = false;
     financeAccount.value = "";
@@ -1085,6 +1088,7 @@ export function installExperience(ctx) {
         "Старая запись сохранена в истории. Выберите счёт, чтобы включить её в учёт.",
         false,
       );
+    financeJournal?.opened(copy ? null : item);
   }
   function readFinanceRecord(record, editing = null) {
     if (
@@ -1364,6 +1368,7 @@ export function installExperience(ctx) {
       wrap.append(button, remove);
       templateList.append(wrap);
     }
+    financeJournal?.render();
     const categoryHost = $("#finance-categories");
     if (!monthlyBudget) {
       categoryHost.append(
@@ -1457,6 +1462,12 @@ export function installExperience(ctx) {
   rehydrateFinance();
   renderFood();
   renderProject();
+  financeJournal = installFinanceJournal(ctx, {
+    accounts,
+    selectedAccount: () => selectedAccount,
+    selectAccount,
+    manageAccounts: () => accountButton.click(),
+  });
   renderFinance();
   return {
     readFoodRecord,
@@ -1471,6 +1482,16 @@ export function installExperience(ctx) {
     readFinanceRecord,
     renderFinance,
     canRemoveFinance,
+    canUndoFinance(current, before) {
+      const rows = state.financeLogs.filter((row) => row !== current);
+      if (before) rows.push(before);
+      const error = ledgerError(accounts(), rows);
+      if (error) {
+        ctx.notify(error);
+        return false;
+      }
+      return true;
+    },
     canRestoreFinance(item) {
       const error = ledgerError(accounts(), [...state.financeLogs, item]);
       if (error) {

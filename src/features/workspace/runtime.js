@@ -5985,10 +5985,37 @@ export function mountWorkspace(root, initialDocument, services) {
             },
             "event-open cursor-interaction",
           );
-          const completion = make("span", "event-completion");
+          const completion = make(
+            "button",
+            "event-completion cursor-interaction",
+          );
+          completion.type = "button";
           setCompletionIcon(completion, event.done);
-          completion.setAttribute("aria-hidden", "true");
-          title.prepend(completion);
+          completion.setAttribute("aria-pressed", String(Boolean(event.done)));
+          completion.setAttribute(
+            "aria-label",
+            (event.done ? "Вернуть задачу: " : "Завершить задачу: ") +
+              event.title,
+          );
+          listen(completion, "click", (click) => {
+            click.stopPropagation();
+            if (event.workoutId && training) {
+              const workout = workouts.find(
+                (item) => item.id === event.workoutId,
+              );
+              if (workout) {
+                training.toggleCompletion(workout);
+                return;
+              }
+            }
+            event.done = !event.done;
+            if (!event.done) event.win = false;
+            renderTasks();
+            renderCalendar();
+            renderProjects();
+            renderWins();
+            persistState();
+          });
           title.setAttribute(
             "title",
             (event.done ? "Выполнено: " : "Запланировано: ") + event.title,
@@ -6057,7 +6084,7 @@ export function mountWorkspace(root, initialDocument, services) {
             renderCalendar();
             persistState();
           });
-          block.append(title, grip, resize);
+          block.append(title, completion, grip, resize);
           listen(block, "click", (pointer) => {
             if (
               pointer.target.closest(".event-open,.event-grip,.event-resize") ||
@@ -7793,6 +7820,11 @@ export function mountWorkspace(root, initialDocument, services) {
             fat: command.fat ?? 0,
             carbs: command.carbs ?? 0,
             nutritionSource: command.estimated ? "estimate" : "manual",
+            ...(Number.isFinite(command.grams) &&
+            command.grams >= 0.1 &&
+            command.grams <= 10000
+              ? { grams: command.grams }
+              : {}),
           });
         } else if (command.action === "edit") {
           if (

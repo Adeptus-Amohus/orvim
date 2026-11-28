@@ -1,0 +1,227 @@
+#life-os-workspace .finance-journal {
+  max-width: 760px;
+  margin: auto;
+  display: grid;
+  gap: 14px;
+}
+#life-os-workspace .finance-journal h3 {
+  font-size: 15px;
+  margin-top: 8px;
+}
+#life-os-workspace .finance-journal-hero {
+  display: grid;
+  gap: 7px;
+}
+#life-os-workspace .finance-journal-balance {
+  font-size: clamp(28px, 4vw, 38px);
+  font-variant-numeric: tabular-nums;
+}
+#life-os-workspace .finance-journal-accounts,
+#life-os-workspace .finance-payment-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+}
+#life-os-workspace .finance-journal-accounts .finance-account-card {
+  min-height: 70px;
+  min-width: 0;
+  text-align: left;
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--lo-line);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--lo-surface);
+  font-variant-numeric: tabular-nums;
+}
+#life-os-workspace .finance-journal-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#life-os-workspace .finance-journal-actions > .button:first-child {
+  flex: 1;
+}
+#life-os-workspace .finance-journal-repeats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#life-os-workspace .finance-journal-repeat {
+  border: 1px solid var(--lo-line);
+  border-top: 3px solid var(--category-color);
+  border-radius: 14px;
+  background: var(--lo-surface);
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  min-height: 90px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace .finance-journal-repeat strong {
+  font-size: 13px;
+}
+#life-os-workspace .finance-journal-repeat small {
+  font-size: 12px;
+}
+#life-os-workspace .finance-journal-categories {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+#life-os-workspace .finance-journal-categories button {
+  flex-shrink: 0;
+  border: 1px solid var(--lo-line);
+  padding: 8px 12px;
+  border-radius: 12px;
+  min-height: 40px;
+}
+#life-os-workspace .finance-journal [aria-pressed="true"],
+#life-os-workspace .finance-payment [aria-pressed="true"] {
+  background: var(--lo-accent-soft);
+  border-color: var(--lo-accent);
+  color: var(--lo-accent-text);
+}
+#life-os-workspace .finance-journal-totals {
+  font-size: 12px;
+  color: var(--lo-muted);
+  margin: 0;
+}
+#life-os-workspace .finance-journal-history {
+  border: 1px solid var(--lo-line);
+  background: var(--lo-surface);
+  border-radius: 18px;
+  padding: 0 14px;
+}
+#life-os-workspace .finance-journal-day {
+  font-size: 12px;
+  color: var(--lo-muted);
+  margin: 16px 0 5px;
+}
+#life-os-workspace .finance-journal-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 0;
+  min-height: 66px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--lo-line);
+}
+#life-os-workspace .finance-journal-copy {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace .finance-journal-dot {
+  width: 10px;
+  height: 10px;
+  background: var(--category-color);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+#life-os-workspace .finance-source-badge {
+  color: var(--lo-muted);
+  font-size: 12px;
+}
+#life-os-workspace .finance-journal-amount {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#life-os-workspace .finance-journal-amount[data-type="income"] {
+  color: light-dark(#177b51, #68c596);
+}
+#life-os-workspace .finance-advanced {
+  margin-top: 20px;
+  border: 1px solid var(--lo-line);
+  border-radius: 16px;
+  padding: 14px;
+}
+#life-os-workspace .finance-advanced > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 36px;
+}
+#life-os-workspace .finance-journal input {
+  font-size: 16px;
+  width: 100%;
+  min-height: 44px;
+}
+#life-os-workspace #finance-dialog input,
+#life-os-workspace #finance-dialog select {
+  font-size: 16px;
+  min-height: 44px;
+}
+#life-os-workspace #finance-dialog #finance-amount {
+  font-size: 34px;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  min-height: 76px;
+  padding: 12px 16px;
+  background: var(--lo-bg);
+  border: 1px solid var(--lo-line);
+  border-radius: 14px;
+}
+#life-os-workspace .finance-payment {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 8px;
+}
+#life-os-workspace .finance-payment-option {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  border: 1px solid var(--lo-line);
+  border-radius: 12px;
+  background: var(--lo-bg);
+  padding: 12px;
+  min-height: 65px;
+}
+#life-os-workspace .finance-payment-effect {
+  grid-column: 1/-1;
+  font-size: 13px;
+  color: var(--lo-muted);
+  min-height: 20px;
+  margin: 4px 0;
+}
+#life-os-workspace #finance-dialog .dialog {
+  scrollbar-gutter: stable;
+}
+#life-os-workspace .event .event-open {
+  padding-left: 36px;
+}
+#life-os-workspace .event > .event-completion {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 32px;
+  height: min(100%, 44px);
+  min-height: 24px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+@media (max-width: 400px) {
+  #life-os-workspace .finance-journal-repeats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #life-os-workspace .finance-journal-amount {
+    font-size: 12px;
+  }
+}

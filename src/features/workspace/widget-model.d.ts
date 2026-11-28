@@ -11,6 +11,24 @@ export function widgetSnapshot(
   dayStartMinutes: number;
   ai: { provider: string; model: string };
   appliedOperations: string[];
+  savedMeals: {
+    name: string;
+    grams?: number;
+    calories: number;
+    protein: number;
+    fat: number;
+    carbs: number;
+    estimated: boolean;
+  }[];
+  recentMeals: {
+    name: string;
+    grams?: number;
+    calories: number;
+    protein: number;
+    fat: number;
+    carbs: number;
+    estimated: boolean;
+  }[];
   days: {
     date: string;
     items: {
@@ -21,6 +39,7 @@ export function widgetSnapshot(
       end: string;
       duration: number;
       done: boolean;
+      tone: string;
     }[];
     total: number;
     calories: number;

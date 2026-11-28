@@ -1,0 +1,115 @@
+const assert = require("node:assert/strict");
+const { JSDOM, VirtualConsole } = require("jsdom");
+const source = require("./fixture.cjs")().replace(
+  "    })();",
+  "window.__approved={snapshotData,showPage};    })();",
+);
+const errors = [];
+const console = new VirtualConsole();
+console.on("jsdomError", (error) => {
+  if (!error.message.includes("CSS")) errors.push(error.message);
+});
+const dom = new JSDOM(source, {
+  runScripts: "dangerously",
+  pretendToBeVisual: true,
+  virtualConsole: console,
+  beforeParse(w) {
+    w.matchMedia = () => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    w.confirm = () => true;
+    w.HTMLCanvasElement.prototype.getContext = () =>
+      new Proxy(
+        {},
+        {
+          get: (_, key) =>
+            key.startsWith("create") ? () => ({ addColorStop() {} }) : () => {},
+        },
+      );
+  },
+});
+const w = dom.window,
+  $ = (selector) => w.document.querySelector(selector);
+const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
+(async () => {
+  try {
+    await wait();
+    assert.deepEqual(errors, []);
+    const data = w.__approved.snapshotData();
+    const date = data.selectedDate;
+    const entry = {
+      id: 987654,
+      title: "Completion regression",
+      context: "Личное",
+      date,
+      start: "12:00",
+      end: "13:00",
+      done: false,
+    };
+    data.events.push(entry);
+    w.__approved.showPage("home");
+    const completion = () => $("[data-event-id='987654'] > .event-completion");
+    assert.ok(completion());
+    completion().click();
+    assert.equal(entry.done, true);
+    assert.equal($("#event-dialog").hidden, true);
+    completion().click();
+    assert.equal(entry.done, false);
+    data.uiPreferences.financeAccounts = [
+      {
+        key: "cash-qa",
+        name: "Наличные QA",
+        currency: "KZT",
+        from: date,
+        opening: 0,
+      },
+    ];
+    data.financeCurrency = "KZT";
+    data.financeLogs.push({
+      id: 987655,
+      date,
+      type: "income",
+      amount: 10000,
+      currency: "KZT",
+      category: "Доход",
+      note: "Initial",
+      accountKey: "cash-qa",
+      postedAt: 1,
+    });
+    $("#finance-add").click();
+    const account = $("#finance-account");
+    account.value = "cash-qa";
+    account.dispatchEvent(new w.Event("change", { bubbles: true }));
+    const amount = $("#finance-amount");
+    amount.value = "125,50";
+    amount.dispatchEvent(new w.Event("input", { bubbles: true }));
+    const before = amount.value;
+    amount.value = "abc";
+    amount.dispatchEvent(new w.Event("input", { bubbles: true }));
+    assert.equal(amount.value, before);
+    $("#finance-note").value = "Approved expense";
+    $("#finance-dialog-form").dispatchEvent(
+      new w.Event("submit", { bubbles: true, cancelable: true }),
+    );
+    const saved = data.financeLogs.find(
+      (row) => row.note === "Approved expense",
+    );
+    assert.ok(saved);
+    assert.equal(saved.amount, 125.5);
+    assert.equal(saved.accountKey, "cash-qa");
+    assert.ok(
+      $(".finance-journal-history").textContent.includes("Наличные QA"),
+    );
+    assert.deepEqual(errors, []);
+    process.stdout.write(
+      "Schedule completion toggles without editor; real finance form preserves account, rejects letters and saves a decimal-comma amount.\n",
+    );
+  } finally {
+    w.close();
+  }
+})().catch((error) => {
+  process.stderr.write(error.stack + "\n");
+  process.exitCode = 1;
+});

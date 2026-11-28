@@ -10,6 +10,7 @@ for (const name of [
   "workout-rest.test",
   "mobile-ux",
   "current-fixes",
+  "approved-ui",
   "ux-0.4.22",
   "audit-fixes",
 ]) {

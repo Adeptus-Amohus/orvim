@@ -125,7 +125,15 @@ object OrvimWidgets {
           }
         }
         "task" -> {items.put(JSONObject().put("id",-1L-i).put("operation",op.getString("key")).put("kind","task").put("title",op.optString("text")).put("start",op.optString("time")).put("done",false));entry.put("total",entry.optInt("total")+1)}
-        "food" -> entry.put("calories",entry.optDouble("calories")+op.optDouble("calories"))
+        "food" -> {
+          entry.put("calories",entry.optDouble("calories")+op.optDouble("calories"))
+          val old=data.optJSONArray("recentMeals") ?: JSONArray()
+          val recent=JSONArray()
+          val meal=JSONObject(op.toString()).put("name",op.optString("text"))
+          recent.put(meal)
+          for(j in 0 until old.length())if(recent.length()<50 && !old.getJSONObject(j).optString("name").equals(meal.optString("name"),true))recent.put(old.getJSONObject(j))
+          data.put("recentMeals",recent)
+        }
         "complete" -> for(j in 0 until items.length()){val item=items.getJSONObject(j);if((op.has("targetOperation") && item.optString("operation")==op.optString("targetOperation")) || (!op.has("targetOperation") && item.optLong("id")==op.optLong("id") && item.optString("kind")==op.optString("kind")))item.put("done",op.optBoolean("done"))}
       }
     }
@@ -141,7 +149,7 @@ object OrvimWidgets {
     val supplied=intent.getStringExtra(TOKEN)
     intent.removeExtra(EXTRA);intent.removeExtra(TOKEN)
     if(supplied!=token(context) || raw.length>1000)return null
-    return try {JSONObject(raw).takeIf{it.optString("action") in listOf("home","task","thought","food","item","complete","rows")}}catch(_:Exception){null}
+    return try {JSONObject(raw).takeIf{it.optString("action") in listOf("home","task","thought","food","item","date","complete","rows")}}catch(_:Exception){null}
   }
   fun launch(context:Context,widgetId:Int,action:String,item:JSONObject?=null):PendingIntent {
     val payload=JSONObject().put("action",action)
@@ -157,13 +165,13 @@ object OrvimWidgets {
     return if(background)PendingIntent.getBroadcast(context,identity.hashCode(),intent,flags)else PendingIntent.getActivity(context,identity.hashCode(),intent,flags)
   }
   fun refresh(context:Context) {
-    val manager=AppWidgetManager.getInstance(context)
-    for(provider in providers)for(id in manager.getAppWidgetIds(ComponentName(context,provider)))render(context,manager,id,provider)
-    val dayIds=manager.getAppWidgetIds(ComponentName(context,OrvimDayWidget::class.java))
-    if(android.os.Build.VERSION.SDK_INT<31){
+    val app=context.applicationContext
+    OrvimWidgetClock.register(app)
+    val manager=AppWidgetManager.getInstance(app)
+    for(provider in providers)for(id in manager.getAppWidgetIds(ComponentName(app,provider)))render(app,manager,id,provider)
+    val dayIds=manager.getAppWidgetIds(ComponentName(app,OrvimDayWidget::class.java))
       manager.notifyAppWidgetViewDataChanged(dayIds,R.id.widget_timeline_list)
       manager.notifyAppWidgetViewDataChanged(dayIds,R.id.widget_task_list)
-    }
   }
   fun day(data:JSONObject,date:String):JSONObject? {
     val days=data.optJSONArray("days") ?: return null
@@ -191,7 +199,8 @@ object OrvimWidgets {
     val en=data.optString("language").let{if(it.isEmpty())Locale.getDefault().language=="en" else it=="en"}
     fun t(ru:String,english:String)=if(en)english else ru
     val today=LocalDate.now()
-    val current=day(data,today.toString())
+    val selected=selectedDate(context,id)
+    val current=day(data,selected.toString())
     val c=colors(context)
     val layout=when(provider){OrvimFoodWidget::class.java->R.layout.widget_food;OrvimThoughtWidget::class.java->R.layout.widget_thought;else->R.layout.widget_day}
     val views=RemoteViews(context.packageName,layout)
@@ -228,24 +237,21 @@ object OrvimWidgets {
       val locale=if(en)Locale.ENGLISH else Locale.forLanguageTag("ru")
       views.setTextViewText(R.id.widget_title,t("Расписание","Schedule"))
       views.setContentDescription(R.id.widget_timeline_list,t("Расписание по часам","Hourly schedule"))
-      views.setTextViewText(R.id.widget_date,today.format(DateTimeFormatter.ofPattern("d MMM",locale)))
+      views.setTextViewText(R.id.widget_date,selected.format(DateTimeFormatter.ofPattern("d MMM",locale)))
+      views.setOnClickPendingIntent(R.id.widget_date,launch(context,id,"date"))
       views.setTextViewText(R.id.widget_now,t("Сейчас","Now"))
       views.setOnClickPendingIntent(R.id.widget_now,launch(context,id,"home"))
       for((viewId,section) in listOf(R.id.widget_timeline_list to "hours",R.id.widget_task_list to "tasks")){
         val service=Intent(context,OrvimWidgetListService::class.java).putExtra("widgetId",id).putExtra("section",section).setData(Uri.parse("orvim-widget://list/$id/$section"))
-        if(android.os.Build.VERSION.SDK_INT>=31){
-          val factory=OrvimWidgetListService.Factory(context,section)
-          factory.onDataSetChanged()
-          val collection=RemoteViews.RemoteCollectionItems.Builder().setViewTypeCount(1).setHasStableIds(false)
-          for(position in 0 until factory.count)collection.addItem(position.toLong(),factory.getViewAt(position))
-          views.setRemoteAdapter(viewId,collection.build())
-        }else views.setRemoteAdapter(viewId,service)
+        views.setRemoteAdapter(viewId,service)
       }
       views.setPendingIntentTemplate(R.id.widget_task_list,launch(context,id,"rows"))
       views.setPendingIntentTemplate(R.id.widget_timeline_list,launch(context,id,"item"))
-      if(preferences(context).getString("scroll-date-$id",null)!=today.toString()){
-        views.setScrollPosition(R.id.widget_timeline_list,(LocalDateTime.now().hour+1).coerceIn(0,23))
-        preferences(context).edit().putString("scroll-date-$id",today.toString()).apply()
+      if(preferences(context).getString("scroll-date-$id",null)!=selected.toString() || preferences(context).getString("scroll-layout-$id",null)!="continuous-2"){
+        val at=if(selected==today)LocalDateTime.now().hour*60 else 9*60
+        val position=OrvimWidgetSchedule.blocks(data,selected).indexOfFirst{it.date==selected && at in it.start until it.end}.coerceAtLeast(0)
+        views.setScrollPosition(R.id.widget_timeline_list,position)
+        preferences(context).edit().putString("scroll-date-$id",selected.toString()).putString("scroll-layout-$id","continuous-2").putBoolean("scroll-pending-$id",true).apply()
       }
       val tasks=items.sortedBy{it.optBoolean("done")}
       views.setTextViewText(R.id.widget_tasks_title,t("Задачи","Tasks")+" · "+(current?.optInt("total") ?: 0))
@@ -274,7 +280,32 @@ object OrvimWidgets {
     return b
   }
   fun checkIcon(context:Context,done:Boolean)=check(colors(context),done)
-  fun resetScroll(context:Context,id:Int){preferences(context).edit().remove("scroll-date-$id").apply();refresh(context)}
+  fun selectedDate(context:Context,id:Int):LocalDate = runCatching {
+    LocalDate.parse(preferences(context).getString("selected-date-$id",null))
+  }.getOrDefault(LocalDate.now())
+  fun selectDate(context:Context,id:Int,date:LocalDate) {
+    preferences(context).edit().putString("selected-date-$id",date.toString()).remove("scroll-date-$id").apply()
+    refresh(context)
+  }
+  fun resetScroll(context:Context,id:Int){selectDate(context,id,LocalDate.now())}
+  internal fun applyPendingScroll(context:Context,id:Int,blocks:List<OrvimWidgetSchedule.Block>){
+    val prefs=preferences(context)
+    synchronized(this){
+      if(!prefs.getBoolean("scroll-pending-$id",false))return
+      prefs.edit().remove("scroll-pending-$id").apply()
+    }
+    val selected=selectedDate(context,id)
+    val at=if(selected==LocalDate.now())LocalDateTime.now().hour*60 else 9*60
+    val position=blocks.indexOfFirst{it.date==selected && at in it.start until it.end}.coerceAtLeast(0)
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+      try{
+        if(selectedDate(context,id)!=selected)return@postDelayed
+        val scroll=RemoteViews(context.packageName,R.layout.widget_day)
+        scroll.setScrollPosition(R.id.widget_timeline_list,position)
+        AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id,scroll)
+      }catch(cause:Exception){android.util.Log.w("OrvimWidgets","Scroll refresh failed",cause)}
+    },700L)
+  }
 
 }
 
@@ -282,6 +313,7 @@ open class OrvimWidgetProvider:AppWidgetProvider(){
   override fun onUpdate(context:Context,manager:AppWidgetManager,ids:IntArray){for(id in ids)OrvimWidgets.render(context,manager,id,javaClass)}
   override fun onAppWidgetOptionsChanged(context:Context,manager:AppWidgetManager,id:Int,options:Bundle){OrvimWidgets.render(context,manager,id,javaClass)}
   override fun onReceive(context:Context,intent:Intent){
+    OrvimWidgetClock.register(context)
     val pending=goAsync()
     val app=context.applicationContext
     val provider=javaClass

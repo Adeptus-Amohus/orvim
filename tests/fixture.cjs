@@ -18,6 +18,7 @@ module.exports = function fixture() {
     "interactions",
     "finance-ledger",
     "experience-model",
+    "finance-journal",
     "search-highlight",
     "rest-timer",
     "training-model",

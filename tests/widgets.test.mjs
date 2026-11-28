@@ -50,6 +50,53 @@ test("cache projection never includes API keys or unrelated private records", ()
   assert.ok(!serialized.includes("must not leave"));
   assert.ok(!serialized.includes("private thought text"));
 });
+test("widget exposes distant schedule dates, colors and reusable meal portions", () => {
+  const result = widgetSnapshot(
+    {
+      data: {
+        ...data,
+        events: [
+          ...data.events,
+          {
+            id: 90,
+            title: "Old",
+            date: "2025-01-02",
+            start: "09:00",
+            end: "10:00",
+            tone: "scarlet",
+          },
+        ],
+        savedMeals: [
+          {
+            name: "Гречка",
+            grams: 200,
+            calories: 220,
+            protein: 8,
+            fat: 2,
+            carbs: 42,
+          },
+        ],
+        foodLogs: [
+          { id: 1, name: "Курица", grams: 100, calories: 165 },
+          { id: 2, name: "Курица", grams: 200, calories: 330 },
+          { id: 3, name: "Soup", calories: 150 },
+        ],
+      },
+    },
+    now,
+  );
+  assert.equal(
+    result.days.find((row) => row.date === "2025-01-02").items[0].tone,
+    "scarlet",
+  );
+  assert.equal(result.savedMeals[0].grams, 200);
+  assert.deepEqual(
+    result.recentMeals.map((row) => row.name),
+    ["Soup", "Курица"],
+  );
+  assert.equal(result.recentMeals[1].grams, 200);
+  assert.equal(result.recentMeals[1].calories, 330);
+});
 test("day rollover drops old task date and locales resolve", () => {
   const later = widgetSnapshot(
     { data: { ...data, languageMode: "system" } },

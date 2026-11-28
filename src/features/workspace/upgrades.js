@@ -876,7 +876,7 @@ export function installUpgrades(ctx) {
     $("#finance-dialog-title").textContent = editingFinance
       ? "Изменить операцию"
       : "Новая операция";
-    ctx.experience()?.openFinance(item);
+    ctx.experience()?.openFinance(item, copy);
     renderCategoryOptions();
     openDialog("finance-dialog", opener);
     financeAmount.focus();
@@ -886,7 +886,8 @@ export function installUpgrades(ctx) {
   );
   listen(financeForm, "submit", (event) => {
     event.preventDefault();
-    const amount = Math.round(Number(financeAmount.value) * 100) / 100;
+    const amount =
+      Math.round(Number(financeAmount.value.replace(",", ".")) * 100) / 100;
     if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) return;
     let record = {
       date: financeDate.value,
@@ -900,8 +901,10 @@ export function installUpgrades(ctx) {
       ctx.experience()?.readFinanceRecord(record, editingFinance) ??
       (ctx.experience() ? null : record);
     if (!record) return;
-    if (editingFinance) Object.assign(editingFinance, record);
-    else state.financeLogs.push({ id: createId(), ...record });
+    const before = editingFinance ? structuredClone(editingFinance) : null;
+    const saved = editingFinance || { id: createId(), ...record };
+    if (editingFinance) Object.assign(saved, record);
+    else state.financeLogs.push(saved);
     selectedFinanceCategory = null;
     month.value = record.date.slice(0, 7);
     state.financeCurrency = record.currency;
@@ -910,6 +913,18 @@ export function installUpgrades(ctx) {
     renderFinances();
     renderFinanceSummary();
     persistState();
+    ctx.notify(ctx.translate("Операция сохранена", "Transaction saved"), () => {
+      if (
+        !state.financeLogs.includes(saved) ||
+        !ctx.experience()?.canUndoFinance(saved, before)
+      )
+        return;
+      if (before) Object.assign(saved, before);
+      else state.financeLogs.splice(state.financeLogs.indexOf(saved), 1);
+      renderFinances();
+      renderFinanceSummary();
+      persistState();
+    });
   });
   listen(month, "change", () => {
     selectedFinanceCategory = null;

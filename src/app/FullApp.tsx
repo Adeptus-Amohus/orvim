@@ -36,6 +36,7 @@ import "../features/workspace/interactions.css";
 import "../styles/application.css";
 import "../features/workspace/controls.css";
 import "../features/workspace/refinements.css";
+import "../features/workspace/approved-finance.css";
 import "@fontsource/nunito/cyrillic-400.css";
 import "@fontsource/nunito/cyrillic-500.css";
 import "@fontsource/nunito/cyrillic-600.css";

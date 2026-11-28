@@ -37,6 +37,14 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
   private var mode="thought"
   private var en=false
   private fun t(ru:String,english:String)=if(en)english else ru
+  private fun selectWidgetDate(widgetId:Int,date:LocalDate){
+    val app=applicationContext
+    Thread{
+      try{OrvimWidgets.selectDate(app,widgetId,date)}
+      catch(cause:Exception){runOnUiThread{Toast.makeText(this,t("Не удалось обновить виджет. Повторите.","Couldn't refresh widget. Try again."),Toast.LENGTH_LONG).show()}}
+      finally{runOnUiThread{finish()}}
+    }.start()
+  }
   private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
   private val widgetTheme by lazy { OrvimWidgetTheme.load(this) }
   private fun widgetColor(id:Int)=widgetTheme.resourceColor(id)
@@ -53,8 +61,31 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
   override fun onCreate(state:Bundle?){
     super.onCreate(state)
     val action=OrvimWidgets.takeAction(this,intent)
-    if(action==null || action.optString("action") !in listOf("task","thought","food","item")){finish();return}
+    if(action==null || action.optString("action") !in listOf("task","thought","food","item","date")){finish();return}
     mode=action.optString("action")
+    en=OrvimWidgetLanguage.english(this)
+    val widgetId=intent.getIntExtra("widgetId",0)
+    selectedDate=OrvimWidgets.selectedDate(this,widgetId)
+    if(mode=="date") {
+      DatePickerDialog(this,{_,y,m,d->
+        val date=LocalDate.of(y,m+1,d)
+        selectWidgetDate(widgetId,date)
+      },selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).apply{setOnCancelListener{finish()};show()}
+      return
+    }
+    if(mode=="item" && intent.hasExtra("widgetSelectDate")) {
+      val date=runCatching{LocalDate.parse(intent.getStringExtra("widgetSelectDate"))}.getOrNull()
+      if(date!=null)selectWidgetDate(widgetId,date) else finish()
+      return
+    }
+    if(mode=="item" && intent.hasExtra("widgetRowAction")) {
+      val command=runCatching{val raw=intent.getStringExtra("widgetRowAction") ?: "";require(raw.length<=1000);JSONObject(raw)}.getOrNull()
+      if(command?.optString("action")=="complete" && command.optString("kind") in listOf("task","event")) {
+        window.setDimAmount(0f)
+        Thread{try{OrvimWidgets.enqueue(this,listOf(command))}catch(cause:Exception){runOnUiThread{Toast.makeText(this,t("Не сохранено. Повторите.","Not saved. Try again."),Toast.LENGTH_LONG).show()}}finally{runOnUiThread{finish()}}}.start()
+      }else finish()
+      return
+    }
     en=OrvimWidgetLanguage.english(this)
     content=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(12),dp(20),dp(20))}
     val scroll=ScrollView(this).apply{isFillViewport=false;addView(content)}
@@ -74,7 +105,7 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
     }
     if(mode=="food"){
       OrvimWidgetFoodEditor(this,content,en)
-      window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+      window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
       return
     }
     val text=field(when(mode){"food"->t("Что вы съели?","What did you eat?");"task"->t("Что нужно сделать?","What needs doing?");else->t("Текст мысли","Your thought")})

@@ -1,0 +1,8 @@
+<android.widget.LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <android.widget.TextView android:id="@+id/widget_schedule_date" android:layout_width="match_parent" android:layout_height="44dp" android:gravity="center_vertical" android:textSize="13sp" android:textStyle="bold" android:paddingStart="43dp" android:visibility="gone"/>
+  <android.widget.FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+    <android.widget.LinearLayout android:id="@+id/widget_schedule_ticks" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+    <android.widget.FrameLayout android:id="@+id/widget_schedule_cards" android:layout_width="match_parent" android:layout_height="match_parent"/>
+    <android.widget.FrameLayout android:id="@+id/widget_schedule_now" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  </android.widget.FrameLayout>
+</android.widget.LinearLayout>
