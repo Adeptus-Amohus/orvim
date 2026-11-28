@@ -34,6 +34,10 @@ jobs:
       - run: node scripts/verify-doc-links.mjs
       - run: node scripts/verify-site.mjs
       - run: node --check site/app.js
+      - if: github.repository == 'Adeptus-Amohus/orvim' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
   deploy:
     if: github.repository == 'Adeptus-Amohus/orvim' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: verify
@@ -46,10 +50,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v6
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
       - uses: actions/deploy-pages@v4
         id: deployment
