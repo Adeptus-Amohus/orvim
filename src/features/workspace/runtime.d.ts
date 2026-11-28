@@ -15,6 +15,7 @@ export interface WorkspaceServices {
   saveAttachment(name: string, data: string): Promise<boolean>;
   openExternal(url: string): Promise<void>;
   mobile?: boolean;
+  setAndroidAppearance?(mode: string): void;
   backups?(
     operation: string,
     name?: string,

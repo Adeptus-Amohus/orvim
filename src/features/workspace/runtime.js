@@ -6875,6 +6875,7 @@ export function mountWorkspace(root, initialDocument, services) {
     root.dataset.renderedAppearance = rendered;
     root.style.colorScheme = rendered;
     document.documentElement.style.colorScheme = rendered;
+    services.setAndroidAppearance?.(root.dataset.appearance);
     if ($(".brand svg")) drawCeramicEmblem();
   }
   all("[data-appearance]").forEach((button) =>

@@ -1,5 +1,8 @@
 package local.lifeos.client
 
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Build
 import android.webkit.WebView
@@ -16,6 +19,8 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 
 class MainActivity : TauriActivity() {
+  private val appearancePreferences by lazy { getSharedPreferences("orvim-appearance", MODE_PRIVATE) }
+  private var appearanceMode = "system"
   private var lifeWebView: WebView? = null
   private var floatingSelection: ActionMode? = null
   private var tappedSelection: ActionMode? = null
@@ -61,6 +66,8 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    appearanceMode = appearancePreferences.getString("mode", "system") ?: "system"
+    applySystemBarAppearance()
     // Own insets here so older Android WebViews also resize above the IME.
     // Consuming them prevents CSS safe-area padding from being applied twice.
     val content = findViewById<View>(android.R.id.content)
@@ -73,6 +80,43 @@ class MainActivity : TauriActivity() {
       WindowInsetsCompat.CONSUMED
     }
     ViewCompat.requestApplyInsets(content)
+  }
+
+  fun setOrvimAppearance(mode: String) {
+    if (appearanceMode != mode) {
+      appearanceMode = mode
+      appearancePreferences.edit().putString("mode", mode).apply()
+    }
+    applySystemBarAppearance()
+  }
+
+  @Suppress("DEPRECATION")
+  private fun applySystemBarAppearance() {
+    val dark = when (appearanceMode) {
+      "dark" -> true
+      "light" -> false
+      else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+        Configuration.UI_MODE_NIGHT_YES
+    }
+    // Keep the native padding behind the transparent bars in the workspace theme.
+    val background = if (dark) Color.rgb(16, 19, 23) else Color.rgb(243, 245, 247)
+    val content = findViewById<View>(android.R.id.content)
+    window.setBackgroundDrawable(ColorDrawable(background))
+    content.setBackgroundColor(background)
+    val controller = WindowInsetsControllerCompat(window, content)
+    controller.isAppearanceLightStatusBars = !dark
+    controller.isAppearanceLightNavigationBars = !dark
+    if (Build.VERSION.SDK_INT >= 29) {
+      window.isNavigationBarContrastEnforced = false
+    } else {
+      // Android 7.x only supports light navigation controls.
+      window.navigationBarColor = if (Build.VERSION.SDK_INT >= 26) background else Color.BLACK
+    }
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    applySystemBarAppearance()
   }
 
   override fun onWebViewCreate(webView: WebView) {
@@ -135,6 +179,7 @@ class MainActivity : TauriActivity() {
   }
   override fun onResume() {
     super.onResume()
+    applySystemBarAppearance()
     LifeAlarms.enterForeground(this)
     lifeWebView?.evaluateJavascript("window.dispatchEvent(new Event('life-os:resume'))", null)
   }

@@ -189,6 +189,7 @@ export function createPersistence(
   );
   return { ...persistence, syncReminders, syncWidgets };
 }
+let androidAppearanceUpdate = Promise.resolve();
 export const nativeServices = {
   cancelRequest: async (requestId: string) => {
     if (isTauri()) await invoke("cancel_connection_request", { requestId });
@@ -223,6 +224,17 @@ export const nativeServices = {
     return invoke<any>("lan_sync", { operation, args, document });
   },
   mobile: /Android/i.test(navigator.userAgent),
+  setAndroidAppearance(mode: string) {
+    if (!isTauri() || !/Android/i.test(navigator.userAgent)) return;
+    androidAppearanceUpdate = androidAppearanceUpdate
+      .then(async () => {
+        await invoke("platform_action", {
+          operation: "setAndroidAppearance",
+          args: { mode },
+        });
+      })
+      .catch(() => {});
+  },
   desktopTray: isTauri() && /Windows/i.test(navigator.userAgent),
   credential: async (
     operation: string,

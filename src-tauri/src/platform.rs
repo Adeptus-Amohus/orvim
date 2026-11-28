@@ -83,6 +83,7 @@ pub async fn platform_action(
         "calendarRead",
         "calendarWrite",
         "notificationClick",
+        "setAndroidAppearance",
         "widgetUpdate",
         "widgetAction",
         "widgetPending",

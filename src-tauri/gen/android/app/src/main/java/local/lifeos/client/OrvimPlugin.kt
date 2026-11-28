@@ -52,6 +52,15 @@ class OrvimPlugin(private val activity: Activity): Plugin(activity) {
     val args=request.optJSONObject("payload") ?: JSONObject()
     try {
       when(operation) {
+        "setAndroidAppearance" -> {
+          val mode = args.getString("mode")
+          require(mode in listOf("system", "light", "dark"))
+          val main = activity as MainActivity
+          activity.runOnUiThread {
+            main.setOrvimAppearance(mode)
+            resolve(invoke, JSONObject())
+          }
+        }
         "widgetAction" -> {widgetReady=true;val action=pendingWidgetAction ?: OrvimWidgets.takeAction(activity,activity.intent);pendingWidgetAction=null;resolve(invoke,action ?: JSONObject())}
         "scanPairingCode" -> activity.runOnUiThread {
           try {
