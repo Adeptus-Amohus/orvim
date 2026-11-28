@@ -104,14 +104,14 @@ for (const [release, rejects] of [
   assert.ok(
     dom.window.document
       .getElementById("release-status")
-      .textContent.includes("Стабильный выпуск 0.4.51"),
+      .textContent.includes("Стабильный выпуск 0.4.52"),
   );
   dom.window.close();
 }
 assert.ok(
-  fallbackWindows.endsWith("/v0.4.51/Orvim-0.4.51-Windows-x64-setup.exe"),
+  fallbackWindows.endsWith("/v0.4.52/Orvim-0.4.52-Windows-x64-setup.exe"),
 );
-assert.ok(fallbackAndroid.endsWith("/v0.4.51/Orvim-0.4.51-Android-arm64.apk"));
+assert.ok(fallbackAndroid.endsWith("/v0.4.52/Orvim-0.4.52-Android-arm64.apk"));
 const dom = await render(published);
 const { document, KeyboardEvent } = dom.window;
 assert.equal(

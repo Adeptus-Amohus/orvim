@@ -21,11 +21,11 @@
 </p>
 
 <p align="center">
-  <strong>Orvim 0.4.51</strong><br />
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.51/Orvim-0.4.51-Windows-x64-setup.exe"><strong>Скачать Windows EXE</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.51/Orvim-0.4.51-Android-arm64.apk"><strong>Скачать Android APK</strong></a><br />
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.51">Релиз</a> &nbsp; / &nbsp;
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.51/SHA256SUMS.txt">SHA-256</a> &nbsp; / &nbsp;
+  <strong>Orvim 0.4.52</strong><br />
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/Orvim-0.4.52-Windows-x64-setup.exe"><strong>Скачать Windows EXE</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/Orvim-0.4.52-Android-arm64.apk"><strong>Скачать Android APK</strong></a><br />
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.52">Релиз</a> &nbsp; / &nbsp;
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/SHA256SUMS.txt">SHA-256</a> &nbsp; / &nbsp;
   <a href="docs/INSTALLATION.md">Установка и первый запуск</a> &nbsp; / &nbsp;
   <a href="https://adeptus-amohus.github.io/orvim/?lang=ru">Сайт Orvim</a> &nbsp; / &nbsp;
   <a href="#интерфейс">Интерфейс</a> &nbsp; / &nbsp;
@@ -83,20 +83,20 @@
 
 Аккаунт Orvim не требуется. Подключённые сервисы могут требовать свои аккаунты, ключи, разрешения и оплату. Данные, отправленные сервису, обрабатываются по его условиям. [Данные и приватность](docs/PRIVACY.md).
 
-Изменения и проверки текущего выпуска описаны в [заметках Orvim 0.4.51](docs/releases/0.4.51.md).
+Изменения и проверки текущего выпуска описаны в [заметках Orvim 0.4.52](docs/releases/0.4.52.md).
 
 ## Установка и сохранность данных
 
-В версии **0.4.51** системные панели Android подстраиваются под тему Orvim. Строка состояния и панель навигации сохраняют читаемый контраст при выборе светлой, тёмной или системной темы. [Заметки выпуска](docs/releases/0.4.51.md) · [Установка и обновление](docs/INSTALLATION.md).
+В версии **0.4.52** появился журнал финансов со счетами и фильтрами. В виджете расписания Android можно выбирать дату и отмечать дела, а в виджете питания — выбирать сохранённые и недавние блюда. [Заметки выпуска](docs/releases/0.4.52.md) · [Установка и обновление](docs/INSTALLATION.md).
 
-Скачивание и инструкции доступны без аккаунта GitHub. Среда разработки для установки не нужна. Файлы находятся в [выпуске v0.4.51](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.51):
+Скачивание и инструкции доступны без аккаунта GitHub. Среда разработки для установки не нужна. Файлы находятся в [выпуске v0.4.52](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.52):
 
 | Файл                                                                                                                        | Назначение                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [Скачать Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.51/Orvim-0.4.51-Windows-x64-setup.exe) | Установщик Windows 10/11 x64; нужен WebView2. При отсутствии runtime установщик скачивает его через интернет. |
-| [Скачать Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.51/Orvim-0.4.51-Android-arm64.apk)     | Android 7.0/API 24+, ARM64, актуальный Android WebView. Отдельных x86 и 32-битных ARM APK нет.                |
+| [Скачать Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/Orvim-0.4.52-Windows-x64-setup.exe) | Установщик Windows 10/11 x64; нужен WebView2. При отсутствии runtime установщик скачивает его через интернет. |
+| [Скачать Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/Orvim-0.4.52-Android-arm64.apk)     | Android 7.0/API 24+, ARM64, актуальный Android WebView. Отдельных x86 и 32-битных ARM APK нет.                |
 
-Исходники APK и EXE зафиксированы в [коммите e385211](https://github.com/Adeptus-Amohus/orvim/tree/e385211eef400d4b19c0262cd27ec4414362acec). Сведения о сборке и SHA-256 входят в выпуск.
+Исходники APK и EXE зафиксированы в [коммите 35d7df3](https://github.com/Adeptus-Amohus/orvim/tree/35d7df309e1c1b71b4f3415f02d6ffdf91ffce4b). Сведения о сборке и SHA-256 входят в выпуск.
 
 Установленные 0.4.46 и 0.4.47 с ошибкой 404 обновите вручную поверх прежней версии. Начиная с 0.4.48 Orvim использует подписанный список пакетов для встроенной установки. Windows EXE не подписан Authenticode и может вызывать системное предупреждение.
 
@@ -158,7 +158,7 @@ npm run tauri -- build --bundles nsis
 npm run android:build -- --apk --target aarch64 --ci
 ```
 
-`desktop:build` создаёт EXE без установщика. Android release APK подписывается постоянным ключом. Подробности проверки файлов доступны в [отчёте выпуска](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.51/Verification.md) и [GitHub CI](https://github.com/Adeptus-Amohus/orvim/actions). [Разработка](docs/DEVELOPMENT.md), [порядок выпуска](docs/RELEASING.md).
+`desktop:build` создаёт EXE без установщика. Android release APK подписывается постоянным ключом. Подробности проверки файлов доступны в [отчёте выпуска](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/Verification.md) и [GitHub CI](https://github.com/Adeptus-Amohus/orvim/actions). [Разработка](docs/DEVELOPMENT.md), [порядок выпуска](docs/RELEASING.md).
 
 DOM-тесты используют синтетические сервисы. Физический ARM64-телефон, все OEM-лаунчеры, чистая Windows без WebView2 и живые аккаунты внешних подключений этим выпуском не проверены. Нативные проверки ранее выпущенных файлов и их границы описаны в [заметках 0.4.49](docs/releases/0.4.49.md).
 
