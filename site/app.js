@@ -158,7 +158,7 @@ const translations = {
     help_update_p1:
       "Before updating, open “Settings → Data → Password-protected backup” in Orvim. Save the backup outside the app folder and verify that it restores properly. For a standard update, install the new release over the current one.",
     help_update_p2:
-      "If the update check in Orvim 0.4.46 or 0.4.47 returns a 404 error, download the new package from the site and install it over your existing app. Starting with 0.4.48, update checks query public releases.",
+      "If the update check in Orvim 0.4.46 or 0.4.47 returns a 404 error, download the new package from the site and install it over your existing app. Starting with 0.4.48, update checks query public releases. Android 0.4.49 also requires a one-time manual update.",
     help_old_apk_h3: "If an older test APK is installed on Android",
     help_old_apk_p:
       "Test builds up to 0.4.45 inclusive are signed with a different key. Release builds starting from 0.4.46 cannot be installed over those test APKs. Uninstalling the old app may erase your records.",
@@ -228,7 +228,7 @@ for (const el of document.querySelectorAll("[data-i18n-alt]")) {
   ruCache.alt.set(el.dataset.i18nAlt, el.getAttribute("alt") || "");
 }
 
-let currentReleaseVersion = "0.4.50";
+let currentReleaseVersion = "0.4.51";
 let currentLang = "ru";
 
 function detectInitialLanguage() {
