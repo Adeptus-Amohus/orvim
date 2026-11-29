@@ -217,6 +217,24 @@
   color: inherit;
   cursor: pointer;
 }
+#life-os-workspace .event > .event-completion svg {
+  width: 22px;
+  height: 22px;
+}
+#life-os-workspace .event .event-open {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-top: 10px;
+}
+#life-os-workspace .event[data-done="true"] {
+  border-style: solid;
+  opacity: 1;
+}
+#life-os-workspace .event[data-done="true"] .event-open {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
 @media (max-width: 400px) {
   #life-os-workspace .finance-journal-repeats {
     grid-template-columns: repeat(2, minmax(0, 1fr));

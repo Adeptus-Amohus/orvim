@@ -12,7 +12,11 @@ import java.io.*;
 /** No test/library or app-code dependencies: exercises the distributed minified APK. */
 public class WidgetReleaseInstrumentation extends Instrumentation {
   private boolean exerciseMeals;
+  private int dayWidth=300,dayHeight=400;
+  private String appearance;
+  private boolean testNow;
   private View inside(View root,String name){
+    if(root.getVisibility()!=View.VISIBLE)return null;
     if(root.getId()!=View.NO_ID){try{if(root.getResources().getResourceEntryName(root.getId()).equals(name))return root;}catch(Exception ignored){}}
     if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){View found=inside(((ViewGroup)root).getChildAt(i),name);if(found!=null)return found;}
     return null;
@@ -25,8 +29,16 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
     return null;
   }
   private View described(View root,String description){
+    if(root.getVisibility()!=View.VISIBLE)return null;
     if(description.equals(String.valueOf(root.getContentDescription())))return root;
     if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){View found=described(((ViewGroup)root).getChildAt(i),description);if(found!=null)return found;}return null;
+  }
+  private View tagged(View root,String tag){if(tag.equals(root.getTag()))return root;if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){View found=tagged(((ViewGroup)root).getChildAt(i),tag);if(found!=null)return found;}return null;}
+  private void dragGrid(View grid,int handle,float delta)throws Exception{
+    final float[] point=new float[]{Float.NaN,Float.NaN};runOnMainSync(()->{int[] origin=new int[2];grid.getLocationOnScreen(origin);int key=grid.getResources().getIdentifier("widget_schedule_card","id",getTargetContext().getPackageName());Object boxes=grid.getTag(key);if(!(boxes instanceof RectF[]))return;RectF box=((RectF[])boxes)[handle];point[0]=origin[0]+box.centerX();point[1]=origin[1]+box.centerY();});
+    if(Float.isNaN(point[0])){Rect visible=new Rect();boolean drawn=grid.getGlobalVisibleRect(visible);throw new AssertionError("Time grid not drawn: "+grid.getWidth()+"x"+grid.getHeight()+", shown="+grid.isShown()+", visible="+drawn+":"+visible+", key="+grid.getResources().getIdentifier("widget_schedule_card","id",getTargetContext().getPackageName()));}
+    long down=android.os.SystemClock.uptimeMillis();
+    for(int step=0;step<=9;step++){int action=step==0?MotionEvent.ACTION_DOWN:step==9?MotionEvent.ACTION_UP:MotionEvent.ACTION_MOVE;float y=point[1]+delta*Math.min(step,8)/8;MotionEvent event=MotionEvent.obtain(down,android.os.SystemClock.uptimeMillis(),action,point[0],y,0);event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);if(!getUiAutomation().injectInputEvent(event,true))throw new AssertionError("Touch injection failed");event.recycle();Thread.sleep(20);}
   }
   private android.view.accessibility.AccessibilityNodeInfo nodeText(android.view.accessibility.AccessibilityNodeInfo root,String text){
     if(root==null)return null;if(root.isVisibleToUser()&&text.equals(String.valueOf(root.getText())))return root;
@@ -35,13 +47,14 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
   private void scheduleChecks(View widget)throws Exception{
     runOnMainSync(()->inside(widget,"widget_now").performClick());Thread.sleep(2500);
     View timeline=inside(widget,"widget_timeline_list");
-    if(inside(timeline,"widget_now_line")==null)throw new AssertionError("Now did not reveal current time: "+text(timeline));
+    View nowLine=inside(timeline,"widget_now_line");Rect nowBounds=new Rect();if(nowLine==null||!nowLine.getGlobalVisibleRect(nowBounds))throw new AssertionError("Now did not reveal current time: "+text(timeline));
     View check=inside(timeline,"widget_task_check");if(check==null)throw new AssertionError("No task checkbox in timeline");
     String previous=String.valueOf(check.getContentDescription());
     String next=previous.startsWith("Выполнить: ")?previous.replace("Выполнить: ","Вернуть: "):previous.replace("Вернуть: ","Выполнить: ");
     runOnMainSync(()->check.performClick());Thread.sleep(3000);
     View checked=described(inside(widget,"widget_timeline_list"),next);
     if(checked==null)throw new AssertionError("Timeline completion did not change from "+previous+"; visible: "+text(widget));
+    TextView completed=(TextView)inside((View)checked.getParent(),"widget_hour_event");CharSequence value=completed.getText();int strikes=value instanceof android.text.Spanned?((android.text.Spanned)value).getSpans(0,value.length(),android.text.style.StrikethroughSpan.class).length:0;if(strikes!=(next.startsWith("Вернуть: ")?1:0))throw new AssertionError("Title strike does not match completion state: "+next+" / "+value);
     runOnMainSync(()->checked.performClick());Thread.sleep(1800);
     View restored=described(inside(widget,"widget_timeline_list"),previous);
     if(restored==null)throw new AssertionError("Repeated tap did not undo completion");
@@ -58,6 +71,7 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
     int widgetId=((AppWidgetHostView)widget).getAppWidgetId();
     String selected=getTargetContext().getSharedPreferences("orvim_widgets",Context.MODE_PRIVATE).getString("selected-date-"+widgetId,"missing");
     if(!text(inside(widget,"widget_date")).startsWith("1 "))throw new AssertionError("Selected date not reflected (confirmation="+confirmed+", pref="+selected+"): "+text(widget));
+    View datedTasks=inside(widget,"widget_task_list");if(datedTasks!=null&&((ListView)datedTasks).getCount()!=0)throw new AssertionError("Other-day task list contains today's records");
     runOnMainSync(()->inside(widget,"widget_now").performClick());Thread.sleep(2500);
     if(inside(inside(widget,"widget_timeline_list"),"widget_now_line")==null)throw new AssertionError("Now did not return from selected date");
     runOnMainSync(()->((ListView)inside(widget,"widget_timeline_list")).setSelection(0));Thread.sleep(1200);
@@ -65,14 +79,31 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
     runOnMainSync(()->inside(widget,"widget_now").performClick());Thread.sleep(4000);
     if(inside(inside(widget,"widget_timeline_list"),"widget_now_line")==null)throw new AssertionError("Now did not return after scrolling: "+text(widget));
     ActivityMonitor editMonitor=addMonitor("local.lifeos.client.OrvimWidgetCaptureActivity",null,false);
-    View grip=inside(inside(widget,"widget_timeline_list"),"widget_schedule_grip");if(grip==null)throw new AssertionError("Time handle not visible: "+text(widget));
-    runOnMainSync(()->grip.performClick());
+    if(inside(widget,"widget_schedule_grip")!=null||inside(widget,"widget_schedule_resize")!=null)throw new AssertionError("Widget still advertises drag handles");
+    View body=labeled(inside(widget,"widget_timeline_list"),"Проверка отметки QA",false);if(body==null)throw new AssertionError("Task body not visible: "+text(widget));
+    runOnMainSync(()->body.performClick());
     Activity edit=waitForMonitorWithTimeout(editMonitor,6000);removeMonitor(editMonitor);
     if(edit==null)throw new AssertionError("Time handle did not open editor");Thread.sleep(600);
+    View grid=tagged(edit.getWindow().getDecorView(),"orvim-schedule-time-grid");if(grid==null)throw new AssertionError("Native time grid missing");
+    runOnMainSync(()->{View viewport=(View)grid.getParent();viewport.requestRectangleOnScreen(new Rect(0,0,viewport.getWidth(),viewport.getHeight()),true);});Thread.sleep(800);
+    File editorImage=new File(getTargetContext().getExternalFilesDir("widget-release-qa"),"editor.png");try(FileOutputStream stream=new FileOutputStream(editorImage)){getUiAutomation().takeScreenshot().compress(Bitmap.CompressFormat.PNG,100,stream);}
+    String beforeStart=text(described(edit.getWindow().getDecorView(),"Начало"));String beforeDuration=text(described(edit.getWindow().getDecorView(),"Длительность"));float density=grid.getResources().getDisplayMetrics().density;
+    dragGrid(grid,0,36*density);Thread.sleep(250);
+    if(beforeStart.equals(text(described(edit.getWindow().getDecorView(),"Начало"))))throw new AssertionError("Native drag did not change start");
+    if(!beforeDuration.equals(text(described(edit.getWindow().getDecorView(),"Длительность"))))throw new AssertionError("Moving changed duration");
+    dragGrid(grid,1,36*density);Thread.sleep(250);
+    if(beforeDuration.equals(text(described(edit.getWindow().getDecorView(),"Длительность"))))throw new AssertionError("Native resize did not change duration");
     runOnMainSync(()->((EditText)described(edit.getWindow().getDecorView(),"Длительность")).setText("150"));
     runOnMainSync(()->labeled(edit.getWindow().getDecorView(),"Сохранить",false).performClick());
     for(int attempt=0;attempt<25&&!edit.isFinishing()&&!edit.isDestroyed();attempt++)Thread.sleep(200);
     if(!edit.isFinishing()&&!edit.isDestroyed())throw new AssertionError("Schedule edit not saved: "+text(edit.getWindow().getDecorView()));
+  }
+  private void nowChecks(View widget)throws Exception{
+    for(int attempt=0;attempt<2;attempt++){
+      if(attempt==1){runOnMainSync(()->((ListView)inside(widget,"widget_timeline_list")).setSelection(0));Thread.sleep(600);}
+      runOnMainSync(()->inside(widget,"widget_now").performClick());Thread.sleep(3500);
+      ListView list=(ListView)inside(widget,"widget_timeline_list");View line=inside(list,"widget_now_line");Rect bounds=new Rect();if(line==null||!line.getGlobalVisibleRect(bounds)){try(FileOutputStream stream=new FileOutputStream(new File(getTargetContext().getExternalFilesDir("widget-release-qa"),"compact-fail.png"))){getUiAutomation().takeScreenshot().compress(Bitmap.CompressFormat.PNG,100,stream);}throw new AssertionError("Current-time line not visible in compact widget: attempt="+attempt+", row="+list.getFirstVisiblePosition()+".."+list.getLastVisiblePosition()+", height="+list.getHeight()+", line="+line+", bounds="+bounds);}
+    }
   }
   private void foodPicker(View widget)throws Exception{
     ActivityMonitor monitor=addMonitor("local.lifeos.client.OrvimWidgetCaptureActivity",null,false);
@@ -89,7 +120,7 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
     runOnMainSync(()->labeled(root,"+ Добавить",false).performClick());Thread.sleep(1200);
     if(!editor.isFinishing()&&!editor.isDestroyed())throw new AssertionError("Meal not committed: "+text(root));
   }
-  @Override public void onCreate(Bundle args){super.onCreate(args);exerciseMeals=args!=null&&"true".equals(args.getString("exerciseMeals"));start();}
+  @Override public void onCreate(Bundle args){super.onCreate(args);exerciseMeals=args!=null&&"true".equals(args.getString("exerciseMeals"));if(args!=null){dayWidth=Integer.parseInt(args.getString("dayWidth","300"));dayHeight=Integer.parseInt(args.getString("dayHeight","400"));appearance=args.getString("appearance");testNow="true".equals(args.getString("testNow"));}start();}
   @Override public void onStart(){
     Bundle result=new Bundle();Activity activity=null;AppWidgetHost host=null;int outcome=Activity.RESULT_CANCELED;
     try{
@@ -98,14 +129,15 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
       finally{getUiAutomation().dropShellPermissionIdentity();}
       Thread.sleep(1500);
       Context context=getTargetContext();AppWidgetManager manager=AppWidgetManager.getInstance(context);
+      if("light".equals(appearance)||"dark".equals(appearance))context.getSharedPreferences("orvim_widgets",Context.MODE_PRIVATE).edit().putString("appearance",appearance).commit();
       host=new AppWidgetHost(context,38124);host.deleteHost();host.startListening();int passed=0;StringBuilder errors=new StringBuilder();
       for(boolean compat:new boolean[]{false,true})for(String suffix:new String[]{"Day","Thought","Food"}){
         int id=host.allocateAppWidgetId();ComponentName component=new ComponentName(context.getPackageName(),"local.lifeos.client.Orvim"+suffix+"Widget");
         if(!manager.bindAppWidgetIdIfAllowed(id,component))throw new AssertionError("Cannot bind "+component);
         final Activity owner=activity;final AppWidgetHost widgetHost=host;
         final AppWidgetHostView[] view=new AppWidgetHostView[1];
-        final int width=suffix.equals("Day")?300:suffix.equals("Food")?150:180;
-        final int height=suffix.equals("Day")?400:suffix.equals("Food")?150:64;
+        final int width=suffix.equals("Day")?dayWidth:suffix.equals("Food")?150:180;
+        final int height=suffix.equals("Day")?dayHeight:suffix.equals("Food")?150:64;
         runOnMainSync(()->{
           Context hostContext=compat?owner:new ContextThemeWrapper(context,android.R.style.Theme_DeviceDefault_DayNight);
           view[0]=widgetHost.createView(hostContext,id,manager.getAppWidgetInfo(id));
@@ -122,8 +154,9 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
         if(inside(view[0],"widget_title")==null)errors.append(suffix+" compat="+compat+": "+text(view[0])+"\n");
         if(text(view[0]).contains("Couldn't add widget"))errors.append(suffix+" compat="+compat+": row inflation failed\n");
         if(exerciseMeals&&suffix.equals("Day")&&inside(inside(view[0],"widget_timeline_list"),"widget_task_check")==null)errors.append("Timeline task cards missing compat="+compat+"\n");
-        if(suffix.equals("Day")){View list=inside(view[0],"widget_timeline_list");if(!(list instanceof ListView)||(((ListView)list).getCount()<7 || ((ListView)list).getCount()>168))errors.append("Hours not loaded compat="+compat+": "+text(view[0])+"\n");}
+        if(suffix.equals("Day")){View list=inside(view[0],"widget_timeline_list");if(!(list instanceof ListView)||(((ListView)list).getCount()<7 || ((ListView)list).getCount()>175))errors.append("Hours not loaded compat="+compat+": "+text(view[0])+"\n");}
         if(exerciseMeals&&suffix.equals("Day")&&!compat)scheduleChecks(view[0]);
+        if(testNow&&suffix.equals("Day"))nowChecks(view[0]);
         if(exerciseMeals&&suffix.equals("Food")&&!compat)foodPicker(view[0]);
         host.deleteAppWidgetId(id);passed++;
       }

@@ -1,19 +1,19 @@
-# Установка и обновление Orvim 0.4.52
+# Установка и обновление Orvim 0.4.53
 
 [English](INSTALLATION.en.md) | Русский
 
-[Публичный выпуск](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.52) доступен без аккаунта GitHub. В нём находятся APK, установщик EXE, документация, SHA-256 и лицензии. Исходники приложения и сайт находятся в основном репозитории Orvim; для установки компиляция и доступ к прежней приватной истории не нужны.
+[Публичный выпуск](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.53) доступен без аккаунта GitHub. В нём находятся APK, установщик EXE, документация, SHA-256 и лицензии. Исходники приложения и сайт находятся в основном репозитории Orvim; для установки компиляция и доступ к прежней приватной истории не нужны.
 
 ## Android
 
 Требования: Android 7.0/API 24 или новее, ARM64 (`arm64-v8a`), актуальный Android WebView. Для 32-битных ARM и x86 отдельной сборки нет. Health Connect требует поддерживаемой версии Android и собственных разрешений.
 
-1. Скачайте [Orvim-0.4.52-Android-arm64.apk](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/Orvim-0.4.52-Android-arm64.apk).
-2. Сверьте файл с [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/SHA256SUMS.txt).
+1. Скачайте [Orvim-0.4.53-Android-arm64.apk](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.53/Orvim-0.4.53-Android-arm64.apk).
+2. Сверьте файл с [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.53/SHA256SUMS.txt).
 3. Откройте APK через файловый менеджер; при необходимости самостоятельно разрешите установку этому источнику. Среда разработки и сервер Vite не нужны.
 4. Откройте Orvim. При необходимости восстановите переносимую копию и проверьте записи после перезапуска.
 
-Идентификатор `local.lifeos.client`, версия `0.4.52`, `versionCode 4052`. APK подписан постоянным release-ключом Orvim. Для следующих обычных обновлений сохраняются тот же идентификатор и сертификат, а versionCode увеличивается.
+Идентификатор `local.lifeos.client`, версия `0.4.53`, `versionCode 4053`. APK подписан постоянным release-ключом Orvim. Для следующих обычных обновлений сохраняются тот же идентификатор и сертификат, а versionCode увеличивается.
 
 ### Переход со старого тестового APK
 
@@ -30,7 +30,7 @@
 
 Требования: Windows 10/11 x64 и Microsoft Edge WebView2 Evergreen Runtime. Если runtime отсутствует, установщик загружает его с серверов Microsoft; для этого первого шага нужен интернет. Node.js, Rust, Java и Android SDK для работы не требуются.
 
-1. Скачайте [Orvim-0.4.52-Windows-x64-setup.exe](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/Orvim-0.4.52-Windows-x64-setup.exe) и сверьте SHA-256 с [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/SHA256SUMS.txt).
+1. Скачайте [Orvim-0.4.53-Windows-x64-setup.exe](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.53/Orvim-0.4.53-Windows-x64-setup.exe) и сверьте SHA-256 с [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.53/SHA256SUMS.txt).
 2. Перед обновлением создайте переносимую копию с паролем. Завершите Orvim через **Выйти** в меню трея.
 3. Запустите установщик. Для обновления используйте прежнюю папку; заранее удалять приложение или базу не требуется. Старые пути Life OS сохраняются для совместимости.
 4. Откройте Orvim и проверьте записи после повторного запуска.
@@ -49,7 +49,7 @@ EXE **не подписан Authenticode**. Возможны предупреж�
 
 ## Проверки и ограничения
 
-Что именно проверено для каждой платформы, указано в отчёте выпуска. Физический ARM64-телефон, все OEM-лаунчеры, API 24 на устройстве, чистая Windows без WebView2 и живые ИИ/Google/Notion/Health Connect не проверены этим выпуском. [Отчёт и происхождение сборки](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.52/Verification.md).
+Что именно проверено для каждой платформы, указано в отчёте выпуска. Физический ARM64-телефон, все OEM-лаунчеры, API 24 на устройстве, чистая Windows без WebView2 и живые ИИ/Google/Notion/Health Connect не проверены этим выпуском. [Отчёт и происхождение сборки](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.53/Verification.md).
 
 ## Обновление
 

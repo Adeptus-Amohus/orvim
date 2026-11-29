@@ -100,6 +100,7 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
     content.addView(head)
     if(mode=="item"){
       (head.getChildAt(1) as TextView).text=t("Изменить задачу","Edit task")
+      window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
       OrvimWidgetScheduleEditor(this,content,en,intent.getStringExtra("widgetEditItem"))
       return
     }

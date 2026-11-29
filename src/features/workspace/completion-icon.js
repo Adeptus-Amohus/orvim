@@ -26,3 +26,39 @@ export function setCompletionIcon(button, completed) {
   icon.append(mark);
   button.replaceChildren(icon);
 }
+
+// Schedule uses a permanent square and a centered X; other completion marks stay unchanged.
+export function setScheduleCompletionIcon(button, completed) {
+  button.setAttribute("aria-pressed", String(Boolean(completed)));
+  const ns = "http://www.w3.org/2000/svg";
+  const icon = button.ownerDocument.createElementNS(ns, "svg");
+  for (const [name, value] of Object.entries({
+    "data-schedule-completion": "",
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": "1.6",
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    "aria-hidden": "true",
+    focusable: "false",
+  }))
+    icon.setAttribute(name, value);
+  const box = button.ownerDocument.createElementNS(ns, "rect");
+  for (const [name, value] of Object.entries({
+    x: "2",
+    y: "2",
+    width: "20",
+    height: "20",
+    rx: "4",
+  }))
+    box.setAttribute(name, value);
+  icon.append(box);
+  if (completed) {
+    const cross = button.ownerDocument.createElementNS(ns, "path");
+    cross.setAttribute("d", "M8 8 16 16 M16 8 8 16");
+    cross.setAttribute("stroke-width", "2");
+    icon.append(cross);
+  }
+  button.replaceChildren(icon);
+}

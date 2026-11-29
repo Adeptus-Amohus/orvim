@@ -5,6 +5,8 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.*
 import org.json.JSONObject
 import java.time.LocalDate
@@ -33,21 +35,42 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
     else{
       val item=found!!;var selectedTime=runCatching{LocalTime.parse(item.optString("start"))}.getOrDefault(LocalTime.now().withSecond(0).withNano(0))
       val title=field(item.optString("title"));title.contentDescription=t("Название","Title");content.addView(title)
-      val date=button(selectedDate.toString());val time=button(selectedTime.toString())
-      date.contentDescription=t("Дата","Date");time.contentDescription=t("Начало","Start")
-      date.setOnClickListener{DatePickerDialog(activity,{_,y,m,d->selectedDate=LocalDate.of(y,m+1,d);date.text=selectedDate.toString()},selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).show()}
-      time.setOnClickListener{TimePickerDialog(activity,{_,h,m->selectedTime=LocalTime.of(h,m);time.text=selectedTime.toString()},selectedTime.hour,selectedTime.minute,true).show()}
-      content.addView(date);content.addView(time)
-      val end=runCatching{LocalTime.parse(item.optString("end"))}.getOrNull()
-      val minutes=if(end!=null)((end.toSecondOfDay()-selectedTime.toSecondOfDay()+86400)%86400)/60 else item.optInt("duration",30)
+      val date=button(selectedDate.toString());val time=button(selectedTime.toString());val endTime=button("")
+      date.contentDescription=t("Дата","Date");time.contentDescription=t("Начало","Start");endTime.contentDescription=t("Конец","End")
+      content.addView(date)
+      val timeRow=LinearLayout(activity);timeRow.addView(time,LinearLayout.LayoutParams(0,dp(48),1f));timeRow.addView(endTime,LinearLayout.LayoutParams(0,dp(48),1f).apply{marginStart=dp(8)});content.addView(timeRow)
+      val at=selectedTime.toSecondOfDay()/60
+      val minutes=OrvimWidgetSchedule.end(item,at)-at
       content.addView(TextView(activity).apply{text=t("Длительность, минут","Duration, minutes");setTextColor(theme.muted)})
       val duration=field(minutes.coerceAtLeast(1).toString(),true);duration.contentDescription=t("Длительность","Duration");content.addView(duration)
+      var synchronizing=false
+      lateinit var grid:OrvimScheduleTimeGrid
+      fun synchronize(start:Int,length:Int){
+        selectedTime=LocalTime.of(start/60,start%60)
+        time.text=t("Начало ","Start ")+selectedTime.toString()
+        endTime.text=t("Конец ","End ")+String.format(java.util.Locale.US,"%02d:%02d",(start+length)/60,(start+length)%60)
+        if(duration.text.toString()!=length.toString()){synchronizing=true;duration.setText(length.toString());synchronizing=false}
+      }
+      grid=OrvimScheduleTimeGrid(activity,theme,item){start,length->synchronize(start,length)}
+      fun updateDay(){grid.neighbors=OrvimWidgets.rows(OrvimWidgets.day(OrvimWidgets.read(activity),selectedDate.toString())).filter{it.optLong("id")!=item.optLong("id")||it.optString("kind")!=item.optString("kind")};grid.invalidate()}
+      fun applyRange(start:Int,length:Int){grid.updateRange(start,length);synchronize(grid.start,grid.duration)}
+      val scroll=ScrollView(activity).apply{isFillViewport=false;isNestedScrollingEnabled=true;addView(grid)}
+      content.addView(scroll,LinearLayout.LayoutParams(-1,dp(320)).apply{topMargin=dp(12);bottomMargin=dp(8)})
+      date.setOnClickListener{DatePickerDialog(activity,{_,y,m,d->selectedDate=LocalDate.of(y,m+1,d);date.text=selectedDate.toString();updateDay()},selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).show()}
+      time.setOnClickListener{TimePickerDialog(activity,{_,h,m->applyRange(h*60+m,grid.duration);grid.scrollToTask()},selectedTime.hour,selectedTime.minute,true).show()}
+      endTime.setOnClickListener{val end=grid.start+grid.duration;TimePickerDialog(activity,{_,h,m->val minute=if(h==0&&m==0)1440 else h*60+m;if(minute>grid.start)applyRange(grid.start,minute-grid.start)else Toast.makeText(activity,t("Конец должен быть позже начала","End must follow start"),Toast.LENGTH_SHORT).show()},end/60%24,end%60,true).show()}
+      duration.addTextChangedListener(object:TextWatcher{
+        override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+        override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){if(synchronizing)return;val length=s.toString().toIntOrNull() ?: return;if(length in 1..(1440-grid.start)){grid.updateRange(grid.start,length);time.text=t("Начало ","Start ")+selectedTime.toString();endTime.text=t("Конец ","End ")+String.format(java.util.Locale.US,"%02d:%02d",(grid.start+length)/60,(grid.start+length)%60)}}
+        override fun afterTextChanged(s:Editable?){}
+      })
+      applyRange(at,minutes.coerceAtLeast(1));updateDay();grid.scrollToTask()
       val status=TextView(activity).apply{setTextColor(theme.muted)};content.addView(status)
       val save=button(t("Сохранить","Save"));content.addView(save)
       save.setOnClickListener{
         val name=title.text.toString().trim();val length=duration.text.toString().toIntOrNull()
         if(name.isEmpty() || name.length>180){title.error=t("Название: 1–180 символов","Title: 1–180 characters");return@setOnClickListener}
-        if(length==null || length !in 1..1440){duration.error=t("От 1 до 1440 минут","From 1 to 1440 minutes");return@setOnClickListener}
+        if(length==null || length !in 1..(1440-grid.start)){duration.error=t("Конец не позже 24:00","End no later than 24:00");return@setOnClickListener}
         val command=JSONObject(ref.toString()).put("action","edit").put("text",name).put("date",selectedDate.toString()).put("time",selectedTime.toString()).put("duration",length).put("at",System.currentTimeMillis())
         save.isEnabled=false
         Thread{try{OrvimWidgets.enqueue(activity,listOf(command));activity.runOnUiThread{activity.finish()}}catch(_:Exception){activity.runOnUiThread{save.isEnabled=true;status.text=t("Не сохранено. Повторите.","Not saved. Try again.")}}}.start()

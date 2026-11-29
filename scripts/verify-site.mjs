@@ -7,6 +7,9 @@ import { JSDOM } from "jsdom";
 const root = fileURLToPath(new URL("../site/", import.meta.url));
 const source = await fs.readFile(path.join(root, "index.html"), "utf8");
 const script = await fs.readFile(path.join(root, "app.js"), "utf8");
+const { version: releaseVersion } = JSON.parse(
+  await fs.readFile(new URL("../package.json", import.meta.url), "utf8"),
+);
 const initialDocument = new JSDOM(source).window.document;
 const fallbackWindows = initialDocument.getElementById("windows-download").href;
 const fallbackAndroid = initialDocument.getElementById("android-download").href;
@@ -104,14 +107,14 @@ for (const [release, rejects] of [
   assert.ok(
     dom.window.document
       .getElementById("release-status")
-      .textContent.includes("Стабильный выпуск 0.4.52"),
+      .textContent.includes(`Стабильный выпуск ${releaseVersion}`),
   );
   dom.window.close();
 }
 assert.ok(
-  fallbackWindows.endsWith("/v0.4.52/Orvim-0.4.52-Windows-x64-setup.exe"),
+  fallbackWindows.endsWith(`/v${releaseVersion}/Orvim-${releaseVersion}-Windows-x64-setup.exe`),
 );
-assert.ok(fallbackAndroid.endsWith("/v0.4.52/Orvim-0.4.52-Android-arm64.apk"));
+assert.ok(fallbackAndroid.endsWith(`/v${releaseVersion}/Orvim-${releaseVersion}-Android-arm64.apk`));
 const dom = await render(published);
 const { document, KeyboardEvent } = dom.window;
 assert.equal(

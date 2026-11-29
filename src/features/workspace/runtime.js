@@ -15,7 +15,10 @@ import { installTraining } from "./training.js";
 import { validateTrainingData } from "./training-model.js";
 import { installRoundedControls } from "./rounded-controls.js";
 import { homeItems, taskDay, personalProject } from "./changes.js";
-import { setCompletionIcon } from "./completion-icon.js";
+import {
+  setCompletionIcon,
+  setScheduleCompletionIcon,
+} from "./completion-icon.js";
 import { installScrollChaining } from "./scroll-chain.js";
 import { installExperience } from "./experience.js";
 import { wellbeingDue, nextWellbeingPeriod } from "./wellbeing.js";
@@ -5990,7 +5993,7 @@ export function mountWorkspace(root, initialDocument, services) {
             "event-completion cursor-interaction",
           );
           completion.type = "button";
-          setCompletionIcon(completion, event.done);
+          setScheduleCompletionIcon(completion, event.done);
           completion.setAttribute("aria-pressed", String(Boolean(event.done)));
           completion.setAttribute(
             "aria-label",
@@ -7846,16 +7849,20 @@ export function mountWorkspace(root, initialDocument, services) {
             (row) => row.id === target,
           );
           if (!item) continue;
+          const startMinutes =
+            Number(command.time.slice(0, 2)) * 60 +
+            Number(command.time.slice(3));
+          if (
+            command.kind === "event" &&
+            startMinutes + command.duration > 1440
+          )
+            continue;
           item.title = command.text.trim();
           item.date = command.date;
           item.duration = command.duration;
           if (command.kind === "event") {
             item.start = command.time;
-            const minutes =
-              (Number(command.time.slice(0, 2)) * 60 +
-                Number(command.time.slice(3)) +
-                command.duration) %
-              1440;
+            const minutes = startMinutes + command.duration;
             item.end = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
           } else item.time = command.time;
           if (item.workoutId) {

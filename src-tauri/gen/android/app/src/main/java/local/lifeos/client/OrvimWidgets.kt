@@ -119,7 +119,8 @@ object OrvimWidgets {
           for(j in sourceItems.length()-1 downTo 0){val item=sourceItems.getJSONObject(j)
             if((op.has("targetOperation") && item.optString("operation")==op.optString("targetOperation")) || (!op.has("targetOperation") && item.optLong("id")==op.optLong("id") && item.optString("kind")==op.optString("kind"))){
               item.put("title",op.getString("text")).put("start",op.getString("time")).put("duration",op.getInt("duration"))
-              item.put("end",java.time.LocalTime.parse(op.getString("time")).plusMinutes(op.getLong("duration")).toString())
+              val end=((OrvimWidgetSchedule.minute(op.getString("time")) ?: 0)+op.getInt("duration")).coerceAtMost(1440)
+              item.put("end",String.format(Locale.US,"%02d:%02d",end/60,end%60))
               if(source!==entry){sourceItems.remove(j);items.put(item);source.put("total",maxOf(0,source.optInt("total")-1));entry.put("total",entry.optInt("total")+1)}
             }
           }
@@ -183,6 +184,7 @@ object OrvimWidgets {
     return (0 until items.length()).mapNotNull{items.optJSONObject(it)}
   }
   private fun colors(context:Context)=OrvimWidgetTheme.load(context)
+  private fun dayLayout(context:Context,id:Int)=if(AppWidgetManager.getInstance(context).getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,400)<340)R.layout.widget_day_compact else R.layout.widget_day
   fun render(context:Context,manager:AppWidgetManager,id:Int,provider:Class<out AppWidgetProvider>) {
     if(provider==OrvimThoughtWidget::class.java){
       val english=preferences(context).getString("language",Locale.getDefault().language)=="en"
@@ -202,7 +204,7 @@ object OrvimWidgets {
     val selected=selectedDate(context,id)
     val current=day(data,selected.toString())
     val c=colors(context)
-    val layout=when(provider){OrvimFoodWidget::class.java->R.layout.widget_food;OrvimThoughtWidget::class.java->R.layout.widget_thought;else->R.layout.widget_day}
+    val layout=when(provider){OrvimFoodWidget::class.java->R.layout.widget_food;OrvimThoughtWidget::class.java->R.layout.widget_thought;else->dayLayout(context,id)}
     val views=RemoteViews(context.packageName,layout)
     c.background(views,R.id.widget_root,"surface")
     views.setTextColor(R.id.widget_title,c.ink)
@@ -228,6 +230,7 @@ object OrvimWidgets {
       views.setOnClickPendingIntent(R.id.widget_root,launch(context,id,"food"))
       views.setOnClickPendingIntent(R.id.widget_add_food,launch(context,id,"food"))
     }else{
+
       for(viewId in listOf(R.id.widget_date,R.id.widget_empty))views.setTextColor(viewId,c.muted)
       views.setTextColor(R.id.widget_tasks_title,c.ink)
       for(viewId in listOf(R.id.widget_now,R.id.widget_add_task,R.id.widget_add_thought)){
@@ -247,14 +250,15 @@ object OrvimWidgets {
       }
       views.setPendingIntentTemplate(R.id.widget_task_list,launch(context,id,"rows"))
       views.setPendingIntentTemplate(R.id.widget_timeline_list,launch(context,id,"item"))
-      if(preferences(context).getString("scroll-date-$id",null)!=selected.toString() || preferences(context).getString("scroll-layout-$id",null)!="continuous-2"){
+      if(preferences(context).getString("scroll-date-$id",null)!=selected.toString() || preferences(context).getString("scroll-layout-$id",null)!="continuous-6"){
         val at=if(selected==today)LocalDateTime.now().hour*60 else 9*60
-        val position=OrvimWidgetSchedule.blocks(data,selected).indexOfFirst{it.date==selected && at in it.start until it.end}.coerceAtLeast(0)
+        val position=OrvimWidgetSchedule.blocks(selected).indexOfFirst{it.date==selected && at in it.start until it.end}.coerceAtLeast(0)
         views.setScrollPosition(R.id.widget_timeline_list,position)
-        preferences(context).edit().putString("scroll-date-$id",selected.toString()).putString("scroll-layout-$id","continuous-2").putBoolean("scroll-pending-$id",true).apply()
+        preferences(context).edit().putString("scroll-date-$id",selected.toString()).putString("scroll-layout-$id","continuous-6").putBoolean("scroll-pending-$id",true).apply()
       }
       val tasks=items.sortedBy{it.optBoolean("done")}
-      views.setTextViewText(R.id.widget_tasks_title,t("Задачи","Tasks")+" · "+(current?.optInt("total") ?: 0))
+      views.setTextViewText(R.id.widget_tasks_title,t("Задачи на ","Tasks for ")+selected.format(DateTimeFormatter.ofPattern("d MMM",locale))+" · "+(current?.optInt("total") ?: 0))
+      views.setViewVisibility(R.id.widget_task_list,if(tasks.isEmpty())View.GONE else View.VISIBLE)
       views.setViewVisibility(R.id.widget_empty,if(tasks.isEmpty())View.VISIBLE else View.GONE)
       views.setTextViewText(R.id.widget_empty,t("На эту дату задач нет","No tasks for this day"))
       views.setTextViewText(R.id.widget_add_task,t("+ Задача","+ Task"));views.setTextViewText(R.id.widget_add_thought,t("+ Мысль","+ Thought"))
@@ -275,8 +279,8 @@ object OrvimWidgets {
   }
   private fun check(c:OrvimWidgetTheme,done:Boolean):Bitmap {
     val b=Bitmap.createBitmap(48,48,Bitmap.Config.ARGB_8888);val canvas=Canvas(b);val p=Paint(Paint.ANTI_ALIAS_FLAG)
-    p.color=if(done)c.accent else c.muted;p.style=if(done)Paint.Style.FILL else Paint.Style.STROKE;p.strokeWidth=2.8f;canvas.drawCircle(24f,24f,19f,p)
-    if(done){p.style=Paint.Style.STROKE;p.color=c.soft;p.strokeWidth=3f;p.strokeCap=Paint.Cap.ROUND;p.strokeJoin=Paint.Join.ROUND;val path=Path();path.moveTo(15f,24f);path.lineTo(21f,30f);path.lineTo(33f,18f);canvas.drawPath(path,p)}
+    p.color=if(done)c.accentText else c.muted;p.style=Paint.Style.STROKE;p.strokeWidth=2.8f;canvas.drawRoundRect(5f,5f,43f,43f,9f,9f,p)
+    if(done){p.strokeWidth=3.6f;p.strokeCap=Paint.Cap.ROUND;canvas.drawLine(16f,16f,32f,32f,p);canvas.drawLine(32f,16f,16f,32f,p)}
     return b
   }
   fun checkIcon(context:Context,done:Boolean)=check(colors(context),done)
@@ -300,13 +304,12 @@ object OrvimWidgets {
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
       try{
         if(selectedDate(context,id)!=selected)return@postDelayed
-        val scroll=RemoteViews(context.packageName,R.layout.widget_day)
+        val scroll=RemoteViews(context.packageName,dayLayout(context,id))
         scroll.setScrollPosition(R.id.widget_timeline_list,position)
         AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id,scroll)
       }catch(cause:Exception){android.util.Log.w("OrvimWidgets","Scroll refresh failed",cause)}
     },700L)
   }
-
 }
 
 open class OrvimWidgetProvider:AppWidgetProvider(){
