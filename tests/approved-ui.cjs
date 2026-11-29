@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { JSDOM, VirtualConsole } = require("jsdom");
 const source = require("./fixture.cjs")().replace(
   "    })();",
-  "window.__approved={snapshotData,showPage};    })();",
+  "window.__approved={snapshotData,showPage,openEvent};    })();",
 );
 const errors = [];
 const console = new VirtualConsole();
@@ -57,6 +57,37 @@ const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
     assert.equal($("#event-dialog").hidden, true);
     completion().click();
     assert.equal(entry.done, false);
+    const midnight = {
+      ...entry,
+      id: 987656,
+      title: "Midnight edit",
+      start: "23:00",
+      end: "24:00",
+    };
+    data.events.push(midnight);
+    const submitEvent = () => $("#event-form").dispatchEvent(
+      new w.Event("submit", { bubbles: true, cancelable: true }),
+    );
+    w.__approved.openEvent(midnight);
+    assert.equal($("#event-end").value, "00:00");
+    $("#event-name").value = "Midnight edited";
+    submitEvent();
+    assert.equal($("#event-dialog").hidden, true);
+    assert.equal(midnight.end, "24:00");
+    assert.equal(midnight.duration, 60);
+    w.__approved.openEvent(midnight);
+    $("#event-end").value = "23:45";
+    submitEvent();
+    assert.equal(midnight.end, "23:45");
+    assert.equal(midnight.duration, 45);
+    w.__approved.openEvent(null);
+    $("#event-name").value = "Midnight created";
+    $("#event-start").value = "23:00";
+    $("#event-end").value = "00:00";
+    submitEvent();
+    const createdMidnight = data.events.find(row => row.title === "Midnight created");
+    assert.equal(createdMidnight?.end, "24:00");
+    assert.equal(createdMidnight?.start, "23:00");
     data.uiPreferences.financeAccounts = [
       {
         key: "cash-qa",
@@ -104,7 +135,7 @@ const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
     );
     assert.deepEqual(errors, []);
     process.stdout.write(
-      "Schedule completion toggles without editor; real finance form preserves account, rejects letters and saves a decimal-comma amount.\n",
+      "Schedule completion toggles without editor; midnight can be created and reopened without losing 24:00; real finance form preserves account, rejects letters and saves a decimal-comma amount.\n",
     );
   } finally {
     w.close();

@@ -6389,7 +6389,7 @@ export function mountWorkspace(root, initialDocument, services) {
       String(value % 60).padStart(2, "0");
     $("#event-start").value = event ? event.start : formatTime(nextHalf);
     $("#event-end").value = event
-      ? event.end
+      ? (event.end === "24:00" ? "00:00" : event.end)
       : formatTime(Math.min(1439, nextHalf + (task?.duration || 30)));
     chooseTone(event?.tone || "sun");
     $("#event-delete").hidden = !event;
@@ -6405,7 +6405,8 @@ export function mountWorkspace(root, initialDocument, services) {
     const title = $("#event-name").value.trim(),
       date = $("#event-date").value,
       start = $("#event-start").value,
-      end = $("#event-end").value,
+      end =
+        $("#event-end").value === "00:00" ? "24:00" : $("#event-end").value,
       context = $("#event-context").value,
       description = $("#event-description").value.trim();
     if (!title || !date || !start || !end || minutes(end) <= minutes(start)) {
