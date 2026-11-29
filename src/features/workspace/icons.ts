@@ -46,6 +46,7 @@ import {
   Copy,
   Mic,
   ArrowUp,
+  ArrowLeft,
   Paperclip,
   ChevronLeft,
   Link,
@@ -67,6 +68,7 @@ import {
 } from "lucide";
 
 export const workspaceIcons = {
+  ArrowLeft,
   Usb,
   Wifi,
   Info,
