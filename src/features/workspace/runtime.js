@@ -19,6 +19,7 @@ import {
   setCompletionIcon,
   setScheduleCompletionIcon,
 } from "./completion-icon.js";
+import { calendarEventBox } from "./calendar-display.js";
 import { installScrollChaining } from "./scroll-chain.js";
 import { installExperience } from "./experience.js";
 import { wellbeingDue, nextWellbeingPeriod } from "./wellbeing.js";
@@ -2173,12 +2174,10 @@ export function mountWorkspace(root, initialDocument, services) {
     const scale =
       ($("#timeline").offsetHeight || calendarDayCount * 864) /
       (calendarDayCount * 1440);
-    drag.preview.style.top =
-      calendarMinute({ date: drag.date, start: clockLabel(drag.start / 60) }) *
-        scale +
-      "px";
-    drag.preview.style.height =
-      Math.max(5, (drag.end - drag.start) * scale) + "px";
+    const previewStart = calendarMinute({ date: drag.date, start: clockLabel(drag.start / 60) });
+    const previewBox = calendarEventBox(previewStart, previewStart + drag.end - drag.start, scale);
+    drag.preview.style.top = previewBox.top + "px";
+    drag.preview.style.height = previewBox.height + "px";
     const overlaps = events.filter(
       (item) =>
         item !== drag.item &&
@@ -5919,22 +5918,24 @@ export function mountWorkspace(root, initialDocument, services) {
           minutes(event.start) < 1440,
       )
       .sort((a, b) => calendarMinute(a) - calendarMinute(b));
+    const boxes = new Map(visible.map(event => [event, calendarEventBox(calendarMinute(event), calendarMinute(event, "end"))]));
+    visible.sort((a, b) => boxes.get(a).top - boxes.get(b).top || calendarMinute(a) - calendarMinute(b));
     const groups = [];
     visible.forEach((event) => {
       let group = groups[groups.length - 1];
-      if (!group || calendarMinute(event) >= group.end) {
+      if (!group || boxes.get(event).top >= group.end) {
         group = { events: [], end: 0 };
         groups.push(group);
       }
       group.events.push(event);
-      group.end = Math.max(group.end, calendarMinute(event, "end"));
+      group.end = Math.max(group.end, boxes.get(event).bottom);
     });
     groups.forEach((group) => {
       const laneEnds = [];
       const placements = group.events.map((event) => {
-          let lane = laneEnds.findIndex((end) => end <= calendarMinute(event));
+          let lane = laneEnds.findIndex((end) => end <= boxes.get(event).top);
           if (lane < 0) lane = laneEnds.length;
-          laneEnds[lane] = calendarMinute(event, "end");
+          laneEnds[lane] = boxes.get(event).bottom;
           return { event, lane };
         }),
         laneCount = Math.min(3, laneEnds.length),
@@ -5949,12 +5950,9 @@ export function mountWorkspace(root, initialDocument, services) {
           block.dataset.done = String(Boolean(event.done));
           block.setAttribute("role", "group");
           block.tabIndex = 0;
-          const top = Math.round(calendarMinute(event) * 0.6);
-          const height = Math.round(
-            (minutes(event.end) - minutes(event.start)) * 0.6,
-          );
-          block.style.top = top + 1 + "px";
-          block.style.height = Math.max(5, height - 2) + "px";
+          const { top, height } = boxes.get(event);
+          block.style.top = top + "px";
+          block.style.height = height + "px";
           block.style.left =
             "calc(" +
             (lane / laneCount) * 100 +
@@ -6116,16 +6114,13 @@ export function mountWorkspace(root, initialDocument, services) {
         cluster.type = "button";
         cluster.dataset.clusterCount = String(hidden.length);
         cluster.style.top =
-          Math.min(...hidden.map((event) => calendarMinute(event))) * 0.6 +
-          1 +
+          Math.min(...hidden.map((event) => boxes.get(event).top)) +
           "px";
         cluster.style.height =
           Math.max(
-            24,
-            (Math.max(...hidden.map((event) => minutes(event.end))) -
-              Math.min(...hidden.map((event) => minutes(event.start)))) *
-              0.6 -
-              2,
+            44,
+            Math.max(...hidden.map((event) => boxes.get(event).bottom)) -
+              Math.min(...hidden.map((event) => boxes.get(event).top)),
           ) + "px";
         cluster.style.left = "calc(66.6667% + 3px)";
         cluster.style.width = "calc(33.3333% - 3px)";

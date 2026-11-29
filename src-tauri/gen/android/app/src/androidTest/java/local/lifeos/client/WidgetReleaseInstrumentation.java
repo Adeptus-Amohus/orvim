@@ -15,6 +15,29 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
   private int dayWidth=300,dayHeight=400;
   private String appearance;
   private boolean testNow;
+  private boolean visualOnly,expectedFixed;
+  private void capture(View view,String name)throws Exception{
+    final Bitmap[] bitmap=new Bitmap[1];runOnMainSync(()->{bitmap[0]=Bitmap.createBitmap(view.getWidth(),view.getHeight(),Bitmap.Config.ARGB_8888);view.draw(new Canvas(bitmap[0]));});
+    File folder=getTargetContext().getExternalFilesDir("widget-release-qa");folder.mkdirs();try(FileOutputStream stream=new FileOutputStream(new File(folder,name))){bitmap[0].compress(Bitmap.CompressFormat.PNG,100,stream);}bitmap[0].recycle();
+  }
+  private void visualChecks(View widget)throws Exception{
+    ListView list=(ListView)inside(widget,"widget_timeline_list");runOnMainSync(()->list.setSelection(88));Thread.sleep(2000);
+    capture(widget,"visual-widget.png");
+    final int[] alpha=new int[2];runOnMainSync(()->{
+      View row=list.getChildAt(89-list.getFirstVisiblePosition());ImageView stripe=(ImageView)inside(row,"widget_schedule_stripe");
+      Bitmap image=Bitmap.createBitmap(stripe.getWidth(),stripe.getHeight(),Bitmap.Config.ARGB_8888);stripe.draw(new Canvas(image));int x=Math.max(0,Math.min(image.getWidth()-1,(int)(2*stripe.getResources().getDisplayMetrics().density)));
+      alpha[0]=Color.alpha(image.getPixel(x,0));alpha[1]=Color.alpha(image.getPixel(x,image.getHeight()/2));image.recycle();
+    });
+    ActivityMonitor monitor=addMonitor("local.lifeos.client.OrvimWidgetCaptureActivity",null,false);
+    View body=labeled(list,"Визуальная проверка QA",false);if(body==null)throw new AssertionError("Visual fixture missing: "+text(list));runOnMainSync(body::performClick);
+    Activity editor=waitForMonitorWithTimeout(monitor,6000);removeMonitor(monitor);if(editor==null)throw new AssertionError("Editor did not open");Thread.sleep(1000);
+    Rect date=new Rect(),start=new Rect(),end=new Rect();described(editor.getWindow().getDecorView(),"Дата").getGlobalVisibleRect(date);described(editor.getWindow().getDecorView(),"Начало").getGlobalVisibleRect(start);described(editor.getWindow().getDecorView(),"Конец").getGlobalVisibleRect(end);
+    File folder=getTargetContext().getExternalFilesDir("widget-release-qa");try(FileOutputStream stream=new FileOutputStream(new File(folder,"visual-editor.png"))){getUiAutomation().takeScreenshot().compress(Bitmap.CompressFormat.PNG,100,stream);}
+    org.json.JSONObject metrics=new org.json.JSONObject().put("dateToTimeGapPx",start.top-date.bottom).put("timeButtonGapPx",end.left-start.right).put("stripeTopAlpha",alpha[0]).put("stripeMiddleAlpha",alpha[1]);
+    try(FileOutputStream stream=new FileOutputStream(new File(folder,"visual-metrics.json"))){stream.write(metrics.toString(2).getBytes("UTF-8"));}
+    if(expectedFixed){float density=widget.getResources().getDisplayMetrics().density;if(start.top-date.bottom<8*density||end.left-start.right<8*density)throw new AssertionError("Editor controls still merge: "+metrics);if(alpha[0]!=alpha[1]||alpha[0]==0)throw new AssertionError("Middle stripe still has rounded hour seams: "+metrics);}
+    runOnMainSync(editor::finish);
+  }
   private View inside(View root,String name){
     if(root.getVisibility()!=View.VISIBLE)return null;
     if(root.getId()!=View.NO_ID){try{if(root.getResources().getResourceEntryName(root.getId()).equals(name))return root;}catch(Exception ignored){}}
@@ -120,7 +143,7 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
     runOnMainSync(()->labeled(root,"+ Добавить",false).performClick());Thread.sleep(1200);
     if(!editor.isFinishing()&&!editor.isDestroyed())throw new AssertionError("Meal not committed: "+text(root));
   }
-  @Override public void onCreate(Bundle args){super.onCreate(args);exerciseMeals=args!=null&&"true".equals(args.getString("exerciseMeals"));if(args!=null){dayWidth=Integer.parseInt(args.getString("dayWidth","300"));dayHeight=Integer.parseInt(args.getString("dayHeight","400"));appearance=args.getString("appearance");testNow="true".equals(args.getString("testNow"));}start();}
+  @Override public void onCreate(Bundle args){super.onCreate(args);exerciseMeals=args!=null&&"true".equals(args.getString("exerciseMeals"));if(args!=null){dayWidth=Integer.parseInt(args.getString("dayWidth","300"));dayHeight=Integer.parseInt(args.getString("dayHeight","400"));appearance=args.getString("appearance");testNow="true".equals(args.getString("testNow"));visualOnly="true".equals(args.getString("visualOnly"));expectedFixed="true".equals(args.getString("expectedFixed"));}start();}
   @Override public void onStart(){
     Bundle result=new Bundle();Activity activity=null;AppWidgetHost host=null;int outcome=Activity.RESULT_CANCELED;
     try{
@@ -131,7 +154,7 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
       Context context=getTargetContext();AppWidgetManager manager=AppWidgetManager.getInstance(context);
       if("light".equals(appearance)||"dark".equals(appearance))context.getSharedPreferences("orvim_widgets",Context.MODE_PRIVATE).edit().putString("appearance",appearance).commit();
       host=new AppWidgetHost(context,38124);host.deleteHost();host.startListening();int passed=0;StringBuilder errors=new StringBuilder();
-      for(boolean compat:new boolean[]{false,true})for(String suffix:new String[]{"Day","Thought","Food"}){
+      for(boolean compat:visualOnly?new boolean[]{false}:new boolean[]{false,true})for(String suffix:visualOnly?new String[]{"Day"}:new String[]{"Day","Thought","Food"}){
         int id=host.allocateAppWidgetId();ComponentName component=new ComponentName(context.getPackageName(),"local.lifeos.client.Orvim"+suffix+"Widget");
         if(!manager.bindAppWidgetIdIfAllowed(id,component))throw new AssertionError("Cannot bind "+component);
         final Activity owner=activity;final AppWidgetHost widgetHost=host;
@@ -146,6 +169,7 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
         });
         context.sendBroadcast(new Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,new int[]{id}));
         Thread.sleep(4000);
+        if(visualOnly)visualChecks(view[0]);
         runOnMainSync(()->{
           try{Bitmap bitmap=Bitmap.createBitmap(Math.max(1,view[0].getWidth()),Math.max(1,view[0].getHeight()),Bitmap.Config.ARGB_8888);view[0].draw(new Canvas(bitmap));
             File folder=context.getExternalFilesDir("widget-release-qa");folder.mkdirs();try(FileOutputStream stream=new FileOutputStream(new File(folder,suffix+"-"+compat+".png"))){bitmap.compress(Bitmap.CompressFormat.PNG,100,stream);}}

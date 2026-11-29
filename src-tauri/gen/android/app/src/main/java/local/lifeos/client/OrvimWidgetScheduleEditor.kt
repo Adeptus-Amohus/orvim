@@ -23,7 +23,7 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
     setPadding(dp(12),dp(8),dp(12),dp(8))
     background=GradientDrawable().apply{setColor(theme.surface);setStroke(dp(1),theme.line);cornerRadius=dp(12).toFloat()}
   }
-  private fun button(value:String)=Button(activity).apply{text=value;isAllCaps=false;stateListAnimator=null;setTextColor(theme.accentText);background=GradientDrawable().apply{setColor(theme.soft);cornerRadius=dp(22).toFloat()}}
+  private fun button(value:String)=Button(activity).apply{text=value;isAllCaps=false;stateListAnimator=null;minHeight=dp(52);setPadding(dp(12),dp(10),dp(12),dp(10));setTextColor(theme.accentText);background=GradientDrawable().apply{setColor(theme.soft);cornerRadius=dp(12).toFloat()}}
   init{
     val ref=runCatching{require(raw!=null && raw.length<=1000);JSONObject(raw)}.getOrNull()
     var found:JSONObject?=null;var selectedDate=LocalDate.now()
@@ -35,13 +35,14 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
     else{
       val item=found!!;var selectedTime=runCatching{LocalTime.parse(item.optString("start"))}.getOrDefault(LocalTime.now().withSecond(0).withNano(0))
       val title=field(item.optString("title"));title.contentDescription=t("Название","Title");content.addView(title)
-      val date=button(selectedDate.toString());val time=button(selectedTime.toString());val endTime=button("")
+      fun dateLabel()=t("Дата · ","Date · ")+selectedDate.toString()
+      val date=button(dateLabel());val time=button(selectedTime.toString());val endTime=button("")
       date.contentDescription=t("Дата","Date");time.contentDescription=t("Начало","Start");endTime.contentDescription=t("Конец","End")
-      content.addView(date)
-      val timeRow=LinearLayout(activity);timeRow.addView(time,LinearLayout.LayoutParams(0,dp(48),1f));timeRow.addView(endTime,LinearLayout.LayoutParams(0,dp(48),1f).apply{marginStart=dp(8)});content.addView(timeRow)
+      content.addView(date,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12);bottomMargin=dp(12)})
+      val timeRow=LinearLayout(activity);timeRow.addView(time,LinearLayout.LayoutParams(0,-2,1f));timeRow.addView(endTime,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(12)});content.addView(timeRow,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
       val at=selectedTime.toSecondOfDay()/60
       val minutes=OrvimWidgetSchedule.end(item,at)-at
-      content.addView(TextView(activity).apply{text=t("Длительность, минут","Duration, minutes");setTextColor(theme.muted)})
+      content.addView(TextView(activity).apply{text=t("Длительность, минут","Duration, minutes");setTextColor(theme.muted);setPadding(0,0,0,dp(4))})
       val duration=field(minutes.coerceAtLeast(1).toString(),true);duration.contentDescription=t("Длительность","Duration");content.addView(duration)
       var synchronizing=false
       lateinit var grid:OrvimScheduleTimeGrid
@@ -56,7 +57,7 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
       fun applyRange(start:Int,length:Int){grid.updateRange(start,length);synchronize(grid.start,grid.duration)}
       val scroll=ScrollView(activity).apply{isFillViewport=false;isNestedScrollingEnabled=true;addView(grid)}
       content.addView(scroll,LinearLayout.LayoutParams(-1,dp(320)).apply{topMargin=dp(12);bottomMargin=dp(8)})
-      date.setOnClickListener{DatePickerDialog(activity,{_,y,m,d->selectedDate=LocalDate.of(y,m+1,d);date.text=selectedDate.toString();updateDay()},selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).show()}
+      date.setOnClickListener{DatePickerDialog(activity,{_,y,m,d->selectedDate=LocalDate.of(y,m+1,d);date.text=dateLabel();updateDay()},selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).show()}
       time.setOnClickListener{TimePickerDialog(activity,{_,h,m->applyRange(h*60+m,grid.duration);grid.scrollToTask()},selectedTime.hour,selectedTime.minute,true).show()}
       endTime.setOnClickListener{val end=grid.start+grid.duration;TimePickerDialog(activity,{_,h,m->val minute=if(h==0&&m==0)1440 else h*60+m;if(minute>grid.start)applyRange(grid.start,minute-grid.start)else Toast.makeText(activity,t("Конец должен быть позже начала","End must follow start"),Toast.LENGTH_SHORT).show()},end/60%24,end%60,true).show()}
       duration.addTextChangedListener(object:TextWatcher{

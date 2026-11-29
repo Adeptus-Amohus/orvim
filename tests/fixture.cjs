@@ -14,6 +14,7 @@ module.exports = function fixture() {
     "finance-period",
     "changes",
     "completion-icon",
+    "calendar-display",
     "scroll-chain",
     "interactions",
     "finance-ledger",

@@ -139,6 +139,7 @@ class OrvimWidgetListService : RemoteViewsService() {
         val accent=if(item.optString("tone")=="custom")theme.accentText else Color.parseColor(palette.first)
         val soft=if(item.optString("tone")=="custom")theme.soft else Color.parseColor(palette.second)
         block.setImageViewResource(R.id.widget_schedule_background,when{start<range.start && end>range.end->R.drawable.widget_schedule_middle;start<range.start->R.drawable.widget_schedule_end;end>range.end->R.drawable.widget_schedule_start;else->R.drawable.widget_schedule_background})
+        block.setImageViewResource(R.id.widget_schedule_stripe,when{start<range.start && end>range.end->R.drawable.widget_schedule_stripe_middle;start<range.start->R.drawable.widget_schedule_stripe_end;end>range.end->R.drawable.widget_schedule_stripe_start;else->R.drawable.widget_schedule_stripe})
         block.setInt(R.id.widget_schedule_background,"setColorFilter",soft)
         block.setInt(R.id.widget_schedule_stripe,"setColorFilter",accent)
         block.setInt(R.id.widget_schedule_stripe,"setImageLevel",(4f/((width-43f)/lanes).coerceAtLeast(44f)*10000).toInt().coerceIn(1,10000))

@@ -41,6 +41,7 @@ for (const file of [
   "assistant.test.mjs",
   "security.test.mjs",
   "completion-icon.test.mjs",
+  "calendar-display.test.mjs",
   "scroll-chain.test.mjs",
   "interactions.test.mjs",
   "database-cover.test.mjs",
