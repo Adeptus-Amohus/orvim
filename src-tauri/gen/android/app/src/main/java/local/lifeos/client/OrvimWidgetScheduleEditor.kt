@@ -61,7 +61,7 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
       endTime.setOnClickListener{val end=grid.start+grid.duration;TimePickerDialog(activity,{_,h,m->val minute=if(h==0&&m==0)1440 else h*60+m;if(minute>grid.start)applyRange(grid.start,minute-grid.start)else Toast.makeText(activity,t("Конец должен быть позже начала","End must follow start"),Toast.LENGTH_SHORT).show()},end/60%24,end%60,true).show()}
       duration.addTextChangedListener(object:TextWatcher{
         override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
-        override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){if(synchronizing)return;val length=s.toString().toIntOrNull() ?: return;if(length in 1..(1440-grid.start)){grid.updateRange(grid.start,length);time.text=t("Начало ","Start ")+selectedTime.toString();endTime.text=t("Конец ","End ")+String.format(java.util.Locale.US,"%02d:%02d",(grid.start+length)/60,(grid.start+length)%60)}}
+        override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){if(synchronizing)return;val length=s.toString().toIntOrNull() ?: return;if(length in 1..grid.maximumDuration()){grid.updateRange(grid.start,length);time.text=t("Начало ","Start ")+selectedTime.toString();endTime.text=t("Конец ","End ")+String.format(java.util.Locale.US,"%02d:%02d",(grid.start+length)/60,(grid.start+length)%60)}}
         override fun afterTextChanged(s:Editable?){}
       })
       applyRange(at,minutes.coerceAtLeast(1));updateDay();grid.scrollToTask()
@@ -70,7 +70,7 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
       save.setOnClickListener{
         val name=title.text.toString().trim();val length=duration.text.toString().toIntOrNull()
         if(name.isEmpty() || name.length>180){title.error=t("Название: 1–180 символов","Title: 1–180 characters");return@setOnClickListener}
-        if(length==null || length !in 1..(1440-grid.start)){duration.error=t("Конец не позже 24:00","End no later than 24:00");return@setOnClickListener}
+        if(length==null || length !in 1..grid.maximumDuration()){duration.error=t("Конец не позже 24:00","End no later than 24:00");return@setOnClickListener}
         val command=JSONObject(ref.toString()).put("action","edit").put("text",name).put("date",selectedDate.toString()).put("time",selectedTime.toString()).put("duration",length).put("at",System.currentTimeMillis())
         save.isEnabled=false
         Thread{try{OrvimWidgets.enqueue(activity,listOf(command));activity.runOnUiThread{activity.finish()}}catch(_:Exception){activity.runOnUiThread{save.isEnabled=true;status.text=t("Не сохранено. Повторите.","Not saved. Try again.")}}}.start()

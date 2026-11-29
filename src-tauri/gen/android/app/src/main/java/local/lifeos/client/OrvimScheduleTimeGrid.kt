@@ -29,7 +29,8 @@ internal class OrvimScheduleTimeGrid(
   var duration=30;private set
   private var mode=0;private var initialY=0f;private var initialStart=0;private var initialDuration=0;private var rawY=0f
   init{tag="orvim-schedule-time-grid";isFocusable=true;minimumWidth=dp(200f).toInt();setWillNotDraw(false)}
-  fun updateRange(at:Int,length:Int){start=at.coerceIn(0,1439);duration=length.coerceIn(1,1440-start);contentDescription=(if(OrvimWidgetLanguage.english(context))"Time grid · " else "Временная сетка · ")+clock(start)+"–"+clock(start+duration);invalidate()}
+  fun maximumDuration(at:Int=start)=minOf(1440-at,if(item.optString("kind")=="task")1439 else 1440)
+  fun updateRange(at:Int,length:Int){start=at.coerceIn(0,1439);duration=length.coerceIn(1,maximumDuration());contentDescription=(if(OrvimWidgetLanguage.english(context))"Time grid · " else "Временная сетка · ")+clock(start)+"–"+clock(start+duration);invalidate()}
   fun scrollToTask(){(parent as? ScrollView)?.post{(parent as? ScrollView)?.scrollTo(0,((start-60).coerceAtLeast(0)*perMinute).toInt())}}
   override fun onMeasure(widthSpec:Int,heightSpec:Int){setMeasuredDimension(MeasureSpec.getSize(widthSpec),(1440*perMinute+dp(90f)).toInt())}
   private fun clock(value:Int)="%02d:%02d".format(java.util.Locale.US,value/60,value%60)
@@ -58,7 +59,7 @@ internal class OrvimScheduleTimeGrid(
     // Exposes the same hit rectangles to the dependency-free packaged UI test.
     setTag(R.id.widget_schedule_card,arrayOf(RectF(moveHit),RectF(resizeHit)))
   }
-  private fun drag(y:Float){val delta=(((y-initialY)/perMinute/5).roundToInt()*5);if(mode==1){start=(initialStart+delta).coerceIn(0,1440-initialDuration);duration=initialDuration}else{start=initialStart;duration=(initialDuration+delta).coerceIn(1,1440-start)};changed(start,duration);invalidate()}
+  private fun drag(y:Float){val delta=(((y-initialY)/perMinute/5).roundToInt()*5);if(mode==1){start=(initialStart+delta).coerceIn(0,1440-initialDuration);duration=initialDuration}else{start=initialStart;duration=(initialDuration+delta).coerceIn(1,maximumDuration())};changed(start,duration);invalidate()}
   private val autoScroll=object:Runnable{override fun run(){if(mode==0)return;val scroll=parent as? ScrollView ?: return;val visible=Rect();scroll.getGlobalVisibleRect(visible);val direction=if(rawY<visible.top+dp(30f))-1 else if(rawY>visible.bottom-dp(30f))1 else 0;if(direction!=0){scroll.scrollBy(0,(dp(5f)*direction).toInt());val location=IntArray(2);getLocationOnScreen(location);drag(rawY-location[1])};postDelayed(this,24)}}
   override fun onTouchEvent(event:MotionEvent):Boolean{
     when(event.actionMasked){
@@ -69,6 +70,6 @@ internal class OrvimScheduleTimeGrid(
     };return super.onTouchEvent(event)
   }
   override fun performClick():Boolean{super.performClick();return true}
-  override fun onKeyDown(keyCode:Int,event:KeyEvent):Boolean{if(keyCode !in listOf(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN))return super.onKeyDown(keyCode,event);val delta=if(keyCode==KeyEvent.KEYCODE_DPAD_UP)-5 else 5;if(event.isShiftPressed)duration=(duration+delta).coerceIn(1,1440-start)else start=(start+delta).coerceIn(0,1440-duration);changed(start,duration);invalidate();return true}
+  override fun onKeyDown(keyCode:Int,event:KeyEvent):Boolean{if(keyCode !in listOf(KeyEvent.KEYCODE_DPAD_UP,KeyEvent.KEYCODE_DPAD_DOWN))return super.onKeyDown(keyCode,event);val delta=if(keyCode==KeyEvent.KEYCODE_DPAD_UP)-5 else 5;if(event.isShiftPressed)duration=(duration+delta).coerceIn(1,maximumDuration())else start=(start+delta).coerceIn(0,1440-duration);changed(start,duration);invalidate();return true}
   override fun onDetachedFromWindow(){removeCallbacks(autoScroll);super.onDetachedFromWindow()}
 }

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { JSDOM, VirtualConsole } = require("jsdom");
 const source = require("./fixture.cjs")().replace(
   "    })();",
-  "window.__approved={snapshotData,showPage,openEvent};    })();",
+  "window.__approved={snapshotData,showPage,openEvent,validateBackup};    })();",
 );
 const errors = [];
 const console = new VirtualConsole();
@@ -88,6 +88,14 @@ const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
     const createdMidnight = data.events.find(row => row.title === "Midnight created");
     assert.equal(createdMidnight?.end, "24:00");
     assert.equal(createdMidnight?.start, "23:00");
+    const backup = {
+      format: "life-os-backup", schemaVersion: 1,
+      data: JSON.parse(JSON.stringify(w.__approved.snapshotData())), covers: [],
+    };
+    assert.doesNotThrow(() => w.__approved.validateBackup(backup));
+    const badBackup = JSON.parse(JSON.stringify(backup));
+    badBackup.data.events[0].end = "24:01";
+    assert.throws(() => w.__approved.validateBackup(badBackup));
     data.uiPreferences.financeAccounts = [
       {
         key: "cash-qa",

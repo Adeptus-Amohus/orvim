@@ -103,6 +103,9 @@ fn minutes(value: &Value, field: &str) -> Result<u32> {
     }
     let hour = (bytes[0] - b'0') as u32 * 10 + (bytes[1] - b'0') as u32;
     let minute = (bytes[3] - b'0') as u32 * 10 + (bytes[4] - b'0') as u32;
+    if field == "end" && hour == 24 && minute == 0 {
+        return Ok(1440);
+    }
     if hour > 23 || minute > 59 {
         return Err(invalid("Некорректное время."));
     }
@@ -221,7 +224,17 @@ pub fn validate_workspace(document: &WorkspaceDocument) -> Result<()> {
                 if collection == "tasks" && item.get("createdDate").is_some() {
                     day(item, "createdDate")?;
                 }
-                number(item, "duration", 1.0, 1439.0, true)?;
+                number(
+                    item,
+                    "duration",
+                    1.0,
+                    if collection == "events" {
+                        1440.0
+                    } else {
+                        1439.0
+                    },
+                    true,
+                )?;
                 if item.get("done").is_some_and(|done| !done.is_boolean()) {
                     return Err(invalid("Некорректный статус задачи."));
                 }

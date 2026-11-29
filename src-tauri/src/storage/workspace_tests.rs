@@ -5,6 +5,37 @@ use std::path::PathBuf;
 struct WorkspaceFile(PathBuf);
 
 #[test]
+fn midnight_event_roundtrip_and_invalid_times_preserve_database() {
+    let file = WorkspaceFile::new();
+    let mut repo = file.open();
+    let mut doc = repo.load_workspace().unwrap();
+    doc.data["events"] = json!([{"id":1,"title":"Midnight","context":"Личное","date":"2026-11-29","start":"23:00","end":"24:00","duration":60,"done":false}]);
+    doc.data["nextId"] = json!(2);
+    repo.save_workspace(&doc).unwrap();
+    drop(repo);
+    let mut repo = file.open();
+    let stored = repo.load_workspace().unwrap();
+    assert_eq!(stored.data["events"], doc.data["events"]);
+    for (field, time) in [("start", "24:00"), ("end", "24:01"), ("end", "25:00")] {
+        let mut bad = stored.clone();
+        bad.data["events"][0][field] = json!(time);
+        assert!(repo.save_workspace(&bad).is_err());
+        assert_eq!(
+            repo.load_workspace().unwrap().data["events"],
+            stored.data["events"]
+        );
+    }
+    let mut full_day = stored;
+    full_day.data["events"][0]["start"] = json!("00:00");
+    full_day.data["events"][0]["duration"] = json!(1440);
+    repo.save_workspace(&full_day).unwrap();
+    assert_eq!(
+        repo.load_workspace().unwrap().data["events"],
+        full_day.data["events"]
+    );
+}
+
+#[test]
 fn personal_day_and_optional_health_records_roundtrip_and_validate() {
     let file = WorkspaceFile::new();
     let mut repo = file.open();

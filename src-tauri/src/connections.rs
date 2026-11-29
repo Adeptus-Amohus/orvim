@@ -696,6 +696,9 @@ fn calendar_export_id(app: &tauri::AppHandle, id: i64) -> Result<String, String>
 
 fn local_timestamp(day: &str, time: &str) -> Result<String, String> {
     use chrono::TimeZone;
+    if time == "24:00" {
+        return local_timestamp(&next_day(day)?, "00:00");
+    }
     let date = chrono::NaiveDateTime::parse_from_str(&format!("{day} {time}"), "%Y-%m-%d %H:%M")
         .map_err(|_| "Некорректная дата или время.")?;
     chrono::Local
@@ -703,6 +706,22 @@ fn local_timestamp(day: &str, time: &str) -> Result<String, String> {
         .single()
         .map(|d| d.to_rfc3339())
         .ok_or("Неоднозначное время перехода часового пояса. Выберите другое время.".into())
+}
+
+#[cfg(test)]
+mod midnight_calendar_tests {
+    use super::*;
+
+    #[test]
+    fn calendar_midnight_uses_the_next_date_without_accepting_invalid_times() {
+        for (day, next) in [("2026-11-29", "2026-11-30"), ("2026-12-31", "2027-01-01")] {
+            assert_eq!(
+                local_timestamp(day, "24:00").unwrap(),
+                local_timestamp(next, "00:00").unwrap()
+            );
+        }
+        assert!(local_timestamp("2026-11-29", "24:01").is_err());
+    }
 }
 #[tauri::command]
 pub async fn google_login(

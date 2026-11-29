@@ -2626,7 +2626,7 @@ export function mountWorkspace(root, initialDocument, services) {
         text(item.context) &&
         date(item.date) &&
         time(item.start) &&
-        time(item.end) &&
+        (time(item.end) || item.end === "24:00") &&
         minutes(item.end) > minutes(item.start) &&
         tone(item.tone || "sun") &&
         optionalText(item.description) &&
