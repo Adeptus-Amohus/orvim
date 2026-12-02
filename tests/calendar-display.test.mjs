@@ -11,12 +11,12 @@ test("short appointments retain a visible hit area without changing their times"
     assert.equal(end - start, duration);
   }
 });
-test("minimum display rectangles stay inside their own day", () => {
+test("late short appointments keep their exact time anchor", () => {
   for (const day of [0, 1, 2]) {
     const box = calendarEventBox(day * 1440 + 1435, (day + 1) * 1440);
     assert.equal(box.height, 44);
-    assert.ok(box.top >= day * 864);
-    assert.ok(box.bottom < (day + 1) * 864);
+    assert.equal(box.top, Math.round((day * 1440 + 1435) * 0.6) + 1);
+    assert.ok(box.bottom <= (day + 1) * 864 + 44);
   }
 });
 test("long appointments preserve the time-grid scale", () => {

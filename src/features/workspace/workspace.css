@@ -1801,8 +1801,16 @@
 #life-os-workspace .timeline {
   height: 864px;
 }
+#life-os-workspace .timeline::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  width: 1px;
+  height: 44px;
+  pointer-events: none;
+}
 #life-os-workspace .calendar-body[data-range="day"] .timeline-window {
-  height: 864px;
+  height: 908px;
   overflow: visible;
 }
 #life-os-workspace .time-scrubber input::-webkit-slider-thumb {

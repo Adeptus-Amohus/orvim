@@ -332,6 +332,7 @@ const life = async (page, tab) => {
       "Last project is reachable",
     );
     if (viewport.width < 500) {
+      await run.page.locator("#project-materials details > summary").click();
       await run.page
         .getByRole("button", { name: "Из базы данных", exact: true })
         .click();
@@ -385,18 +386,18 @@ const life = async (page, tab) => {
     "Add account is a visible action",
   );
   await m.locator("#finance-options > summary").click();
-  await m.locator("#finance-add").click();
-  await m.locator("#finance-account").selectOption("cash");
+  await m.getByRole("button",{name:"+ Расход",exact:true}).click();
+  await m.locator(".finance-payment-option").filter({hasText:"Кошелёк"}).click();
   check(
     await m.locator("#finance-entry-currency").isDisabled(),
     "Currency belongs to the selected account",
   );
-  await m.locator("#finance-account").selectOption("usd");
+  await m.locator(".finance-payment-option").filter({hasText:"Доллары"}).click();
   check(
     (await m.locator("#finance-entry-currency").inputValue()) === "USD",
     "Account choice sets its currency",
   );
-  await m.locator("#finance-account").selectOption("cash");
+  await m.locator(".finance-payment-option").filter({hasText:"Кошелёк"}).click();
   await m.locator(".finance-category-trigger").click();
   check(
     await m.locator(".finance-category-popover").isVisible(),
@@ -445,8 +446,8 @@ const life = async (page, tab) => {
   await k.goto(origin + "/tests/browser-harness.html?mobile=1");
   await k.waitForFunction(() => window.testRuntime);
   await life(k, "finances");
-  await k.locator("#finance-add").click();
-  await k.locator("#finance-account").selectOption("cash");
+  await k.getByRole("button",{name:"+ Расход",exact:true}).click();
+  await k.locator(".finance-payment-option").filter({hasText:"Кошелёк"}).click();
   await k.locator(".finance-category-trigger").click();
   await k.locator(".finance-category-popover input").fill("Категория");
   await k.evaluate(() => {
@@ -536,7 +537,7 @@ const life = async (page, tab) => {
   await f.goto(origin + "/tests/browser-harness.html?mobile=1");
   await f.waitForFunction(() => window.testRuntime);
   await life(f, "finances");
-  await f.locator("#finance-add").click();
+  await f.getByRole("button",{name:"+ Расход",exact:true}).click();
   await f.setViewportSize({ width: 390, height: 380 });
   const fallbackHeight = await f.locator("#finance-dialog").boundingBox();
   check(

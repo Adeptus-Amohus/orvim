@@ -485,11 +485,10 @@ async function scenario(label, run) {
     await page
       .locator('#finance-accounts-dialog button[type="submit"]')
       .click();
-    await page.locator("#finance-add").click();
-    await page.locator("#finance-type").selectOption("income");
-    await page
-      .locator("#finance-account")
-      .selectOption({ label: "Счёт проверки · KZT" });
+    await page.getByRole("button", {name:"+ Доход",exact:true}).click();
+
+
+    await page.locator(".finance-payment-option").filter({hasText:"Счёт проверки"}).click();
     await page.locator(".finance-category-trigger").click();
     check(
       (await page.locator(".finance-category-options").boundingBox()).height <=

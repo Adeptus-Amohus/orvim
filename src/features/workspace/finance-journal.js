@@ -170,6 +170,7 @@ export function installFinanceJournal(ctx, api) {
     );
   }
   function render() {
+    advanced.querySelector("summary").textContent = t("Графики и настройки", "Charts and settings");
     journal.replaceChildren();
     const balances = accountBalances(
       api.accounts(),

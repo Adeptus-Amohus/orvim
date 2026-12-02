@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "application": { "name": "orvim", "version": "0.4.54" },
+  "application": { "name": "orvim", "version": "0.4.55" },
   "cargoTargets": ["x86_64-pc-windows-msvc", "aarch64-linux-android"],
   "npmScope": "Installed lockfile-matched packages, including development tools and host-specific optional packages.",
   "androidScope": "Direct dependencies checked; cached Maven notices may include extra versions. Audit releaseRuntimeClasspath separately.",
@@ -403,6 +403,22 @@
       "license": "MIT",
       "source": "https://www.npmjs.com/package/picomatch/v/4.0.7",
       "noticeFiles": ["LICENSE"]
+    },
+    {
+      "ecosystem": "npm",
+      "name": "playwright",
+      "version": "1.65.2",
+      "license": "Apache-2.0",
+      "source": "https://www.npmjs.com/package/playwright/v/1.65.2",
+      "noticeFiles": ["LICENSE", "NOTICE"]
+    },
+    {
+      "ecosystem": "npm",
+      "name": "playwright-core",
+      "version": "1.65.2",
+      "license": "Apache-2.0",
+      "source": "https://www.npmjs.com/package/playwright-core/v/1.65.2",
+      "noticeFiles": ["LICENSE", "NOTICE"]
     },
     {
       "ecosystem": "npm",

@@ -40,6 +40,8 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: npm run test:ui
+      - run: npx playwright install chromium
+      - run: node scripts/test-browser.mjs
       - run: npm run rust:test
       - run: npm run rust:fmt
       - run: npm run rust:lint

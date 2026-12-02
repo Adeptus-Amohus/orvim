@@ -252,7 +252,7 @@ object OrvimWidgets {
       views.setPendingIntentTemplate(R.id.widget_timeline_list,launch(context,id,"item"))
       if(preferences(context).getString("scroll-date-$id",null)!=selected.toString() || preferences(context).getString("scroll-layout-$id",null)!="continuous-6"){
         val at=if(selected==today)LocalDateTime.now().hour*60 else 9*60
-        val position=OrvimWidgetSchedule.blocks(selected).indexOfFirst{it.date==selected && at in it.start until it.end}.coerceAtLeast(0)
+        val position=OrvimWidgetSchedule.blocks(selected,data).indexOfFirst{it.date==selected && at in it.start until it.end}.coerceAtLeast(0)
         views.setScrollPosition(R.id.widget_timeline_list,position)
         preferences(context).edit().putString("scroll-date-$id",selected.toString()).putString("scroll-layout-$id","continuous-6").putBoolean("scroll-pending-$id",true).apply()
       }

@@ -7,12 +7,17 @@ import { JSDOM } from "jsdom";
 const root = fileURLToPath(new URL("../site/", import.meta.url));
 const source = await fs.readFile(path.join(root, "index.html"), "utf8");
 const script = await fs.readFile(path.join(root, "app.js"), "utf8");
-const { version: releaseVersion } = JSON.parse(
-  await fs.readFile(new URL("../package.json", import.meta.url), "utf8"),
-);
+// The website advertises the latest published release, which may precede the
+// application version being developed. Check the actual deployment config.
+const releaseConfig = JSON.parse(await fs.readFile(path.join(root,"release.json"),"utf8"));
+const releaseVersion = releaseConfig.version;
 const initialDocument = new JSDOM(source).window.document;
 const fallbackWindows = initialDocument.getElementById("windows-download").href;
 const fallbackAndroid = initialDocument.getElementById("android-download").href;
+assert.equal(fallbackWindows, releaseConfig.windows, "Windows fallback and release.json disagree");
+assert.equal(fallbackAndroid, releaseConfig.android, "Android fallback and release.json disagree");
+for(const link of [fallbackWindows, fallbackAndroid, releaseConfig.notes])
+  assert.ok(link.includes(`/v${releaseVersion}`), "Published version and URLs disagree");
 const localFiles = new Set();
 for (const filename of ["index.html", "privacy.html", "help.html"]) {
   const html = await fs.readFile(path.join(root, filename), "utf8");

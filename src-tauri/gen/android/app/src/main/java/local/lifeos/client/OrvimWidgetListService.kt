@@ -34,7 +34,7 @@ class OrvimWidgetListService : RemoteViewsService() {
       data = OrvimWidgets.read(context)
       selected = OrvimWidgets.selectedDate(context, widgetId)
       items = OrvimWidgets.rows(OrvimWidgets.day(data, selected.toString())).sortedBy { it.optBoolean("done") }
-      blocks = OrvimWidgetSchedule.blocks(selected)
+      blocks = OrvimWidgetSchedule.blocks(selected,data)
       if(section=="hours")OrvimWidgets.applyPendingScroll(context,widgetId,blocks)
       theme = OrvimWidgetTheme.load(context)
       checked = OrvimWidgets.checkIcon(context, true)
@@ -51,6 +51,9 @@ class OrvimWidgetListService : RemoteViewsService() {
     private fun completion(item: JSONObject, date: LocalDate) = reference(item).put("action", "complete")
       .put("done", !item.optBoolean("done")).put("date", date.toString())
     private fun minute(value: String): Int? = OrvimWidgetSchedule.minute(value)
+    private fun completionLabel(item:JSONObject):String = (if(OrvimWidgetLanguage.english(context)) {
+      if(item.optBoolean("done"))"Undo completion: " else "Complete: "
+    }else if(item.optBoolean("done"))"Вернуть: " else "Выполнить: ") + item.optString("title")
     private fun label(item:JSONObject,withTime:Boolean=false):CharSequence {
       val title=item.optString("title")
       val start=minute(item.optString("start")) ?: 0
@@ -66,7 +69,7 @@ class OrvimWidgetListService : RemoteViewsService() {
         row.setTextViewText(R.id.widget_task_text, label(item))
         row.setTextColor(R.id.widget_task_text, theme.ink)
         row.setImageViewBitmap(R.id.widget_task_check, if (item.optBoolean("done")) checked else unchecked)
-        row.setContentDescription(R.id.widget_task_check, (if (item.optBoolean("done")) "Вернуть: " else "Выполнить: ") + item.optString("title"))
+        row.setContentDescription(R.id.widget_task_check, completionLabel(item))
         row.setOnClickFillInIntent(R.id.widget_task_check, Intent().putExtra("widgetRowAction", completion(item, selected).toString()))
         return row
       }
@@ -98,7 +101,7 @@ class OrvimWidgetListService : RemoteViewsService() {
       val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300).coerceAtLeast(220) - 28
       val visible = scheduled.filter { item ->
         val start = minute(item.optString("start"))!!
-        val end = OrvimWidgetSchedule.end(item,start)
+        val end = OrvimWidgetSchedule.displayEnd(item,start)
         start < range.end && end > range.start
       }
       // Assign columns to the whole overlap group, so a continued card never
@@ -110,13 +113,13 @@ class OrvimWidgetListService : RemoteViewsService() {
         if(start>=groupEnd){occupied.clear();group++;groupEnd=start}
         var lane=occupied.indexOfFirst{it<=start}
         if(lane<0){lane=occupied.size;occupied.add(0)}
-        occupied[lane]=OrvimWidgetSchedule.end(item,start)
+        occupied[lane]=OrvimWidgetSchedule.displayEnd(item,start)
         groupEnd=maxOf(groupEnd,occupied[lane]);laneCounts[group]=occupied.size
         Triple(lane,group,item)
       }.filter{it.third in visible}
       for ((lane, groupId, item) in positioned) {
         val start = minute(item.optString("start"))!!
-        val end = OrvimWidgetSchedule.end(item,start)
+        val end = OrvimWidgetSchedule.displayEnd(item,start)
         val top = (start - range.start).coerceAtLeast(0)
         val height = (end.coerceAtMost(range.end) - range.start.coerceAtLeast(start)).coerceAtLeast(1)
         // A long record may span the current-hour scroll anchor. Render its title and
@@ -126,10 +129,10 @@ class OrvimWidgetListService : RemoteViewsService() {
         val primary=anchor in range.start until range.end
         val slot = RemoteViews(context.packageName, R.layout.widget_schedule_position)
         val lanes = (laneCounts[groupId] ?: 1).coerceAtLeast(1)
-        slot.setViewPadding(R.id.widget_schedule_position, dp(43+(width-43)*lane/lanes), dp(top), dp((width-43)*(lanes-lane-1)/lanes), 0)
+        slot.setViewPadding(R.id.widget_schedule_position, dp(43+(width-43)*lane/lanes+(if(lane>0)2 else 0)), dp(top), dp((width-43)*(lanes-lane-1)/lanes+(if(lane<lanes-1)2 else 0)), 0)
         val block = RemoteViews(context.packageName, R.layout.widget_schedule_card)
-        block.setInt(R.id.widget_schedule_card, "setMinimumHeight", dp(height.coerceAtLeast(44)))
-        if (Build.VERSION.SDK_INT >= 31) block.setViewLayoutHeight(R.id.widget_schedule_card, height.coerceAtLeast(44).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
+        block.setInt(R.id.widget_schedule_card, "setMinimumHeight", dp(height))
+        if (Build.VERSION.SDK_INT >= 31) block.setViewLayoutHeight(R.id.widget_schedule_card, height.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
         val palette = when (item.optString("tone")) {
           "pine" -> if (theme.dark) "#68c596" to "#23372c" else "#177b51" to "#e8f3ec"
           "winter" -> if (theme.dark) "#82d5f2" to "#223846" else "#1684b6" to "#e9f5fb"
@@ -150,7 +153,7 @@ class OrvimWidgetListService : RemoteViewsService() {
         block.setContentDescription(R.id.widget_hour_event, item.optString("title")+" · "+item.optString("start")+"–"+item.optString("end"))
         block.setViewVisibility(R.id.widget_task_check,if(primary)View.VISIBLE else View.GONE)
         block.setImageViewBitmap(R.id.widget_task_check, if(item.optBoolean("done"))checked else unchecked)
-        block.setContentDescription(R.id.widget_task_check,(if(item.optBoolean("done"))"Вернуть: " else "Выполнить: ")+item.optString("title"))
+        block.setContentDescription(R.id.widget_task_check,completionLabel(item))
         block.setOnClickFillInIntent(R.id.widget_task_check, Intent().putExtra("widgetRowAction",completion(item,date).toString()))
         val edit = Intent().putExtra("widgetEditItem",reference(item).toString())
         block.setOnClickFillInIntent(R.id.widget_hour_event,edit)

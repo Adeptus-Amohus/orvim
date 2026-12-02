@@ -15,7 +15,25 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
   private int dayWidth=300,dayHeight=400;
   private String appearance;
   private boolean testNow;
-  private boolean visualOnly,expectedFixed;
+  private boolean visualOnly,expectedFixed,shortOnly;
+  private void shortChecks(View widget)throws Exception {
+    ListView list=(ListView)inside(widget,"widget_timeline_list");
+    runOnMainSync(()->inside(widget,"widget_now").performClick());Thread.sleep(2500);
+    Rect[] boxes=new Rect[3];
+    for(int i=0;i<3;i++){
+      View title=labeled(list,"Short QA "+i,false);if(title==null)throw new AssertionError("Short card missing: "+i+" / "+text(list));
+      View card=title;while(card.getParent() instanceof View && (card.getId()==View.NO_ID || !"widget_schedule_card".equals(card.getResources().getResourceEntryName(card.getId()))))card=(View)card.getParent();
+      boxes[i]=new Rect();if(!card.getGlobalVisibleRect(boxes[i]))throw new AssertionError("Card not visible");
+    }
+    for(int i=0;i<3;i++)for(int j=i+1;j<3;j++)if(Rect.intersects(boxes[i],boxes[j]))throw new AssertionError("Short cards overlap: "+boxes[i]+" / "+boxes[j]);
+    capture(widget,"short-widget.png");
+    boolean late=false;
+    for(int index=0;index<list.getCount();index++){
+      final int row=index;runOnMainSync(()->list.setSelection(row));Thread.sleep(80);
+      if(labeled(list,"Late QA",false)!=null){late=true;capture(widget,"late-widget.png");break;}
+    }
+    if(!late)throw new AssertionError("Late card missing");
+  }
   private void capture(View view,String name)throws Exception{
     final Bitmap[] bitmap=new Bitmap[1];runOnMainSync(()->{bitmap[0]=Bitmap.createBitmap(view.getWidth(),view.getHeight(),Bitmap.Config.ARGB_8888);view.draw(new Canvas(bitmap[0]));});
     File folder=getTargetContext().getExternalFilesDir("widget-release-qa");folder.mkdirs();try(FileOutputStream stream=new FileOutputStream(new File(folder,name))){bitmap[0].compress(Bitmap.CompressFormat.PNG,100,stream);}bitmap[0].recycle();
@@ -111,12 +129,12 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
     runOnMainSync(()->{View viewport=(View)grid.getParent();viewport.requestRectangleOnScreen(new Rect(0,0,viewport.getWidth(),viewport.getHeight()),true);});Thread.sleep(800);
     File editorImage=new File(getTargetContext().getExternalFilesDir("widget-release-qa"),"editor.png");try(FileOutputStream stream=new FileOutputStream(editorImage)){getUiAutomation().takeScreenshot().compress(Bitmap.CompressFormat.PNG,100,stream);}
     String beforeStart=text(described(edit.getWindow().getDecorView(),"Начало"));String beforeDuration=text(described(edit.getWindow().getDecorView(),"Длительность"));float density=grid.getResources().getDisplayMetrics().density;
-    dragGrid(grid,0,36*density);Thread.sleep(250);
+    dragGrid(grid,0,-36*density);Thread.sleep(250);
     if(beforeStart.equals(text(described(edit.getWindow().getDecorView(),"Начало"))))throw new AssertionError("Native drag did not change start");
     if(!beforeDuration.equals(text(described(edit.getWindow().getDecorView(),"Длительность"))))throw new AssertionError("Moving changed duration");
-    dragGrid(grid,1,36*density);Thread.sleep(250);
+    dragGrid(grid,1,-12*density);Thread.sleep(250);
     if(beforeDuration.equals(text(described(edit.getWindow().getDecorView(),"Длительность"))))throw new AssertionError("Native resize did not change duration");
-    runOnMainSync(()->((EditText)described(edit.getWindow().getDecorView(),"Длительность")).setText("150"));
+    runOnMainSync(()->((EditText)described(edit.getWindow().getDecorView(),"Длительность")).setText("15"));
     runOnMainSync(()->labeled(edit.getWindow().getDecorView(),"Сохранить",false).performClick());
     for(int attempt=0;attempt<25&&!edit.isFinishing()&&!edit.isDestroyed();attempt++)Thread.sleep(200);
     if(!edit.isFinishing()&&!edit.isDestroyed())throw new AssertionError("Schedule edit not saved: "+text(edit.getWindow().getDecorView()));
@@ -143,7 +161,7 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
     runOnMainSync(()->labeled(root,"+ Добавить",false).performClick());Thread.sleep(1200);
     if(!editor.isFinishing()&&!editor.isDestroyed())throw new AssertionError("Meal not committed: "+text(root));
   }
-  @Override public void onCreate(Bundle args){super.onCreate(args);exerciseMeals=args!=null&&"true".equals(args.getString("exerciseMeals"));if(args!=null){dayWidth=Integer.parseInt(args.getString("dayWidth","300"));dayHeight=Integer.parseInt(args.getString("dayHeight","400"));appearance=args.getString("appearance");testNow="true".equals(args.getString("testNow"));visualOnly="true".equals(args.getString("visualOnly"));expectedFixed="true".equals(args.getString("expectedFixed"));}start();}
+  @Override public void onCreate(Bundle args){super.onCreate(args);exerciseMeals=args!=null&&"true".equals(args.getString("exerciseMeals"));if(args!=null){dayWidth=Integer.parseInt(args.getString("dayWidth","300"));dayHeight=Integer.parseInt(args.getString("dayHeight","400"));appearance=args.getString("appearance");testNow="true".equals(args.getString("testNow"));shortOnly="true".equals(args.getString("shortOnly"));visualOnly=shortOnly||"true".equals(args.getString("visualOnly"));expectedFixed="true".equals(args.getString("expectedFixed"));}start();}
   @Override public void onStart(){
     Bundle result=new Bundle();Activity activity=null;AppWidgetHost host=null;int outcome=Activity.RESULT_CANCELED;
     try{
@@ -169,7 +187,8 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
         });
         context.sendBroadcast(new Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS,new int[]{id}));
         Thread.sleep(4000);
-        if(visualOnly)visualChecks(view[0]);
+        if(visualOnly&&!shortOnly)visualChecks(view[0]);
+        if(shortOnly)shortChecks(view[0]);
         runOnMainSync(()->{
           try{Bitmap bitmap=Bitmap.createBitmap(Math.max(1,view[0].getWidth()),Math.max(1,view[0].getHeight()),Bitmap.Config.ARGB_8888);view[0].draw(new Canvas(bitmap));
             File folder=context.getExternalFilesDir("widget-release-qa");folder.mkdirs();try(FileOutputStream stream=new FileOutputStream(new File(folder,suffix+"-"+compat+".png"))){bitmap.compress(Bitmap.CompressFormat.PNG,100,stream);}}
@@ -177,7 +196,7 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
         });
         if(inside(view[0],"widget_title")==null)errors.append(suffix+" compat="+compat+": "+text(view[0])+"\n");
         if(text(view[0]).contains("Couldn't add widget"))errors.append(suffix+" compat="+compat+": row inflation failed\n");
-        if(exerciseMeals&&suffix.equals("Day")&&inside(inside(view[0],"widget_timeline_list"),"widget_task_check")==null)errors.append("Timeline task cards missing compat="+compat+"\n");
+        if(exerciseMeals&&suffix.equals("Day")){runOnMainSync(()->inside(view[0],"widget_now").performClick());Thread.sleep(3000);if(inside(inside(view[0],"widget_timeline_list"),"widget_task_check")==null)errors.append("Timeline task cards missing after Now compat="+compat+"\n");}
         if(suffix.equals("Day")){View list=inside(view[0],"widget_timeline_list");if(!(list instanceof ListView)||(((ListView)list).getCount()<7 || ((ListView)list).getCount()>175))errors.append("Hours not loaded compat="+compat+": "+text(view[0])+"\n");}
         if(exerciseMeals&&suffix.equals("Day")&&!compat)scheduleChecks(view[0]);
         if(testNow&&suffix.equals("Day"))nowChecks(view[0]);

@@ -1,10 +1,11 @@
 const assert = require("node:assert/strict");
 const fs = require("fs");
+fs.mkdirSync(".artifacts", { recursive: true });
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",
   });
   try {
     const p = await browser.newPage({

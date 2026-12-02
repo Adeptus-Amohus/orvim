@@ -1,6 +1,8 @@
 import { englishExtraLabels } from "./english-extra-labels.js";
 export const englishLabels = {
   ...englishExtraLabels,
+  "Зарплата": "Salary",
+  "Графики и настройки": "Charts and settings",
   "Сворачивать в трей при закрытии": "Minimize to tray on close",
   "При закрытии Orvim остаётся рядом с часами Windows. Для полного выхода выберите «Выйти» в меню значка. Только на этом ПК.":
     "Closing Orvim keeps it in the Windows system tray. Choose Exit from its icon menu to quit. Only on this PC.",
