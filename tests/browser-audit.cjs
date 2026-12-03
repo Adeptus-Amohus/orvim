@@ -376,10 +376,15 @@ async function scenario(label, run) {
       (await page.locator(".training-goal-card").textContent()).includes("75%"),
       "Goal follows actual result",
     );
-    await page.locator(".training-workout-name").first().click();
     const planRow = page.locator(
       '.training-workout-row[data-workout-id="103"]',
     );
+    await planRow.locator(".training-workout-summary").click();
+    // The details toggle mounts the exercise controls asynchronously.
+    await planRow
+      .locator(".training-exercise-check")
+      .last()
+      .waitFor({ state: "visible" });
     const completed = planRow.locator(
       ':scope > .task-check[aria-pressed="true"], .training-exercise-check[aria-pressed="true"]',
     );
