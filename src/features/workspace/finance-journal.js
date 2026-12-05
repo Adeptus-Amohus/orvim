@@ -3,7 +3,10 @@ import { inFinancePeriod } from "./finance-period.js";
 
 export function installFinanceJournal(ctx, api) {
   const { $, make, action, listen, extraState: state } = ctx;
-  const t = (ru, en) => ctx.translate(ru, en);
+  const t = (ru, en) => {
+    ctx.translations[ru] = en;
+    return ctx.translate(ru, en);
+  };
   const panel = $(".finance-panel");
   const journal = make("div", "finance-journal");
   const advanced = make("details", "finance-advanced");
@@ -14,10 +17,13 @@ export function installFinanceJournal(ctx, api) {
   advanced.append(head.querySelector(".finance-period"));
   for (const node of [...panel.children])
     if (node !== head) advanced.append(node);
+  advanced.hidden = true;
   panel.append(journal, advanced);
   let period = "week",
     category = "",
-    query = "";
+    query = "",
+    customFrom = ctx.todayKey,
+    customUntil = ctx.todayKey;
   const money = (value, currency = state.financeCurrency) =>
     new Intl.NumberFormat(ctx.displayLocale(), {
       style: "currency",
@@ -36,7 +42,10 @@ export function installFinanceJournal(ctx, api) {
       start = new Date(end + "T12:00:00");
     if (period === "week") start.setDate(start.getDate() - 6);
     if (period === "month") start.setDate(1);
-    if (period === "custom") return ctx.financePeriod();
+    if (period === "custom")
+      return customFrom && customUntil && customFrom <= customUntil
+        ? { from: customFrom, until: customUntil }
+        : { from: "9999-12-31", until: "0000-01-01" };
     return {
       from: [
         start.getFullYear(),
@@ -192,30 +201,36 @@ export function installFinanceJournal(ctx, api) {
         ),
       ),
     );
-    const spent =
-      state.financeLogs
-        .filter(
-          (row) =>
-            row.currency === state.financeCurrency &&
-            row.date === today() &&
-            row.type === "expense",
-        )
-        .reduce((n, row) => n + Math.round(row.amount * 100), 0) / 100;
-    hero.append(
-      make(
-        "small",
-        "aux-note",
-        t("Сегодня потрачено ", "Spent today ") + money(spent),
-      ),
+    const manage = action(
+      "",
+      (event) => api.manageAccounts(event.currentTarget),
+      "button icon-button finance-manage-accounts",
     );
-    journal.append(
-      hero,
-      make(
-        "small",
-        "aux-note",
-        t("Показать операции по счёту", "Show transactions in account"),
-      ),
+    manage.setAttribute(
+      "aria-label",
+      t("Управлять счетами", "Manage accounts"),
     );
+    const manageIcon = make("i");
+    manageIcon.dataset.lucide = "banknote";
+    manageIcon.setAttribute("aria-hidden", "true");
+    manage.append(manageIcon);
+    const currency = make("select", "finance-journal-currency");
+    currency.setAttribute("aria-label", t("Валюта", "Currency"));
+    for (const source of $("#finance-currency").options)
+      currency.append(source.cloneNode(true));
+    currency.value = state.financeCurrency;
+    listen(currency, "change", () => {
+      const source = $("#finance-currency");
+      source.value = currency.value;
+      source.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const currencyControl = make("div", "finance-currency-control");
+    currencyControl.append(currency);
+    const balanceHeading = make("div", "finance-balance-heading");
+    balanceHeading.append(hero.firstElementChild, currencyControl);
+    hero.prepend(balanceHeading);
+    hero.append(manage);
+    journal.append(hero);
     const accounts = make("div", "finance-journal-accounts");
     for (const account of balances) {
       const control = action(
@@ -252,12 +267,11 @@ export function installFinanceJournal(ctx, api) {
     const actions = make("div", "finance-journal-actions");
     actions.append(
       action(
-        t("+ Расход", "+ Expense"),
+        t("Расход", "Expense"),
         () => openNew("expense"),
         "button button-primary",
       ),
-      action(t("+ Доход", "+ Income"), () => openNew("income"), "button"),
-      action(t("Счета", "Accounts"), () => api.manageAccounts(), "text-button"),
+      action(t("Доход", "Income"), () => openNew("income"), "button"),
     );
     journal.append(actions);
     const recent = new Map();
@@ -295,7 +309,7 @@ export function installFinanceJournal(ctx, api) {
         );
         control.append(
           make("strong", "", row.note || row.category),
-          make("small", "", money(row.amount)),
+          make("small", "finance-repeat-amount", "−" + money(row.amount)),
           make(
             "small",
             "aux-note",
@@ -317,7 +331,50 @@ export function installFinanceJournal(ctx, api) {
       query = search.value;
       renderHistory();
     });
-    journal.append(search);
+    const searchBar = make("div", "finance-search-bar"),
+      filterMenu = make("details", "finance-category-filter");
+    const filterSummary = make("summary", "button icon-button");
+    filterSummary.setAttribute(
+      "aria-label",
+      t("Фильтр категорий", "Category filter"),
+    );
+    const filterIcon = make("i");
+    filterIcon.dataset.lucide = "sliders-horizontal";
+    filterIcon.setAttribute("aria-hidden", "true");
+    filterSummary.append(filterIcon);
+    const select = make("select");
+    select.id = "finance-journal-category";
+    select.setAttribute("aria-label", t("Категория", "Category"));
+    for (const value of ["", ...ctx.financeCategoryNames()]) {
+      const option = make(
+        "option",
+        "",
+        value || t("Все категории", "All categories"),
+      );
+      option.value = value;
+      select.append(option);
+    }
+    select.value = category;
+    filterSummary.dataset.active = String(Boolean(category));
+    listen(select, "change", () => {
+      category = select.value;
+      filterSummary.dataset.active = String(Boolean(category));
+      filterMenu.open = false;
+      filterSummary.focus();
+      renderHistory();
+    });
+    listen(filterMenu, "keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      filterMenu.open = false;
+      filterSummary.focus();
+    });
+    const filterBody = make("div", "finance-category-filter-body");
+    filterBody.append(select);
+    filterMenu.append(filterSummary, filterBody);
+    searchBar.append(search, filterMenu);
+    journal.append(searchBar);
     const periods = make("div", "segments");
     for (const [key, ru, en] of [
       ["today", "Сегодня", "Today"],
@@ -329,11 +386,6 @@ export function installFinanceJournal(ctx, api) {
         t(ru, en),
         () => {
           period = key;
-          if (key === "custom") {
-            advanced.open = true;
-            const options = $("#finance-options");
-            if (options) options.open = true;
-          }
           render();
         },
         "text-button",
@@ -342,20 +394,49 @@ export function installFinanceJournal(ctx, api) {
       periods.append(control);
     }
     journal.append(periods);
-    const categories = make("div", "finance-journal-categories");
-    for (const name of ["", ...ctx.financeCategoryNames()]) {
-      const control = action(
-        name || t("Все категории", "All categories"),
-        () => {
-          category = name;
-          render();
-        },
-        "text-button",
+    if (period === "custom") {
+      const customRange = make("div", "finance-journal-custom-range"),
+        error = make("p", "error");
+      const from = make("input"),
+        until = make("input");
+      from.type = until.type = "date";
+      from.id = "finance-journal-from";
+      until.id = "finance-journal-until";
+      from.value = customFrom;
+      until.value = customUntil;
+      for (const [input, ru, en] of [
+        [from, "С даты", "From"],
+        [until, "По дату", "Until"],
+      ]) {
+        const label = make("label", "field", t(ru, en));
+        label.append(input);
+        customRange.append(label);
+      }
+      function updateRange() {
+        customFrom = from.value;
+        customUntil = until.value;
+        error.hidden = Boolean(
+          customFrom && customUntil && customFrom <= customUntil,
+        );
+        error.textContent = t(
+          "Укажите корректный период",
+          "Choose a valid date range",
+        );
+        renderHistory();
+      }
+      listen(from, "change", updateRange);
+      listen(until, "change", updateRange);
+      error.hidden = Boolean(
+        customFrom && customUntil && customFrom <= customUntil,
       );
-      control.setAttribute("aria-pressed", String(name === category));
-      categories.append(control);
+      error.textContent = t(
+        "Укажите корректный период",
+        "Choose a valid date range",
+      );
+      journal.append(customRange, error);
     }
-    journal.append(categories, totals, history);
+    journal.append(totals, history);
+    ctx.services.refreshIcons(journal);
     renderHistory();
   }
   const input = $("#finance-amount");

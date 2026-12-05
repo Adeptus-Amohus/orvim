@@ -485,14 +485,13 @@ async function scenario(label, run) {
       (await page.locator(".finance-flow-ring").count()) === 2,
       "Separate income / spending shares",
     );
-    await page.locator("#finance-options > summary").click();
-    await page.locator("#finance-account-add").click();
+    await page.locator(".finance-manage-accounts").click();
     await page.locator("#account-name").fill("Счёт проверки");
     await page.locator("#account-currency").fill("KZT");
     await page
       .locator('#finance-accounts-dialog button[type="submit"]')
       .click();
-    await page.getByRole("button", { name: "+ Доход", exact: true }).click();
+    await page.getByRole("button", { name: "Доход", exact: true }).click();
 
     await page
       .locator(".finance-payment-option")

@@ -383,13 +383,13 @@ const life = async (page, tab) => {
   );
   const m = mobile.page;
   await life(m, "finances");
-  await m.locator("#finance-options > summary").click();
+  await m.locator(".finance-manage-accounts").click();
   check(
-    await m.locator("#finance-account-add").isVisible(),
-    "Add account is a visible action",
+    await m.locator("#account-name").isVisible(),
+    "Account icon opens the account manager",
   );
-  await m.locator("#finance-options > summary").click();
-  await m.getByRole("button", { name: "+ Расход", exact: true }).click();
+  await m.locator("#finance-accounts-dialog .close").click();
+  await m.getByRole("button", { name: "Расход", exact: true }).click();
   await m
     .locator(".finance-payment-option")
     .filter({ hasText: "Кошелёк" })
@@ -458,7 +458,7 @@ const life = async (page, tab) => {
   await k.goto(origin + "/tests/browser-harness.html?mobile=1");
   await k.waitForFunction(() => window.testRuntime);
   await life(k, "finances");
-  await k.getByRole("button", { name: "+ Расход", exact: true }).click();
+  await k.getByRole("button", { name: "Расход", exact: true }).click();
   await k
     .locator(".finance-payment-option")
     .filter({ hasText: "Кошелёк" })
@@ -552,7 +552,7 @@ const life = async (page, tab) => {
   await f.goto(origin + "/tests/browser-harness.html?mobile=1");
   await f.waitForFunction(() => window.testRuntime);
   await life(f, "finances");
-  await f.getByRole("button", { name: "+ Расход", exact: true }).click();
+  await f.getByRole("button", { name: "Расход", exact: true }).click();
   await f.setViewportSize({ width: 390, height: 380 });
   const fallbackHeight = await f.locator("#finance-dialog").boundingBox();
   check(

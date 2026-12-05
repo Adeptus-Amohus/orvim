@@ -21,6 +21,34 @@ export function installUsability(ctx) {
   let noticeTimer,
     pendingUndo = null;
   const t = (ru, en) => ctx.translate(ru, en);
+  root.dataset.inputMode = "pointer";
+  listen(
+    root,
+    "pointerdown",
+    () => {
+      root.dataset.inputMode = "pointer";
+    },
+    true,
+  );
+  listen(
+    root,
+    "keydown",
+    (event) => {
+      if (
+        [
+          "Tab",
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+          "Home",
+          "End",
+        ].includes(event.key)
+      )
+        root.dataset.inputMode = "keyboard";
+    },
+    true,
+  );
   Object.assign(ctx.translations, {
     "Все разделы": "All sections",
     Раздел: "Section",
@@ -667,6 +695,35 @@ export function installUsability(ctx) {
   collectionMenuBody.append(categoryEdit, categoryDelete);
   collectionMenu.append(collectionMenuSummary, collectionMenuBody);
   $("#archive-item-add").before(collectionMenu);
+  const collectionTitle = $("#archive-category-title");
+  collectionTitle.tabIndex = 0;
+  collectionTitle.setAttribute("role", "button");
+  collectionTitle.setAttribute(
+    "aria-label",
+    t("Изменить коллекцию", "Edit collection"),
+  );
+  const deleteInEditor = action(
+    t("Удалить коллекцию", "Delete collection"),
+    (event) => ctx.deleteCollection(event.currentTarget),
+    "text-button collection-delete-from-editor",
+  );
+  deleteInEditor.hidden = true;
+  $("#archive-category-form .dialog-actions").prepend(deleteInEditor);
+  function editFromTitle() {
+    if (!ctx.archiveCategories.includes(ctx.selectedCollection())) return;
+    deleteInEditor.hidden = false;
+    ctx.editCollection(collectionTitle);
+  }
+  listen(collectionTitle, "click", editFromTitle);
+  listen(collectionTitle, "keydown", (event) => {
+    if (["Enter", " "].includes(event.key)) {
+      event.preventDefault();
+      editFromTitle();
+    }
+  });
+  listen($("#archive-category-add"), "click", () => {
+    deleteInEditor.hidden = true;
+  });
   const addEntry = $("#archive-item-add");
   addEntry.className = "button button-primary db-add-entry cursor-interaction";
   addEntry.textContent = "+ Добавить запись";

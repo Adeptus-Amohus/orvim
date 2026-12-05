@@ -133,7 +133,9 @@ export function installProjectWorkflow(ctx, dialog) {
         meaning.value = entry[key === "statuses" ? "phase" : "base"];
         meaning.setAttribute(
           "aria-label",
-          t("Смысл для приложения", "Meaning in the app"),
+          key === "statuses"
+            ? t("Тип статуса", "Status type")
+            : t("Важность", "Importance"),
         );
         listen(name, "input", () => (entry.label = name.value));
         listen(color, "input", () => (entry.color = color.value));

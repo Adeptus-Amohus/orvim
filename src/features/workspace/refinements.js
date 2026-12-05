@@ -59,6 +59,7 @@ export function installRefinements(ctx) {
     summary = make("summary", "refinement-icon"),
     body = make("div", "finance-options-body");
   controls.id = "finance-options";
+  controls.hidden = true;
   summary.append(icon("sliders-horizontal"));
   summary.setAttribute(
     "aria-label",

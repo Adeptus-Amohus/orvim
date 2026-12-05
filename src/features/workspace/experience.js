@@ -1474,7 +1474,11 @@ export function installExperience(ctx) {
     accounts,
     selectedAccount: () => selectedAccount,
     selectAccount,
-    manageAccounts: () => accountButton.click(),
+    manageAccounts: (opener) => {
+      renderAccountManager();
+      fillAccount();
+      ctx.openDialog("finance-accounts-dialog", opener || accountButton);
+    },
   });
   renderFinance();
   return {

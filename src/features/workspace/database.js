@@ -563,7 +563,6 @@ export function installDatabase(ctx) {
       node.append(
         text("span", "", name),
         make("small", "", String(counts.get(name) || 0)),
-        icon("chevron-right"),
       );
       const handle = iconButton(
         "grip-vertical",

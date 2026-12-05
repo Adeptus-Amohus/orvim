@@ -444,3 +444,161 @@
   :is(.control-caption, .control-chevron) {
   display: none;
 }
+#life-os-workspace[data-input-mode="pointer"] :focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+#life-os-workspace[data-input-mode="keyboard"]
+  :is(button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--lo-accent);
+  outline-offset: 2px;
+}
+#life-os-workspace .collection-menu,
+#life-os-workspace .finance-advanced,
+#life-os-workspace #finance-options {
+  display: none !important;
+}
+#life-os-workspace #archive-category-title[role="button"] {
+  cursor: pointer;
+  border-radius: 6px;
+}
+#life-os-workspace .collection-delete-from-editor {
+  margin-right: auto;
+  color: var(--lo-danger, #b52f3b);
+}
+#life-os-workspace .thought-feed-capture-footer {
+  justify-content: flex-start;
+}
+#life-os-workspace #thought-capture-topic {
+  order: -1;
+  margin-right: auto;
+}
+#life-os-workspace .thought-feed-capture-footer > button {
+  margin-left: auto;
+}
+#life-os-workspace .rating-slider {
+  cursor: pointer;
+}
+#life-os-workspace .event-resize {
+  height: 20px;
+  bottom: -3px;
+  left: 10%;
+  right: 10%;
+}
+#life-os-workspace .event-resize::after {
+  bottom: 4px;
+}
+#life-os-workspace #finance-dialog .experience-choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#life-os-workspace #finance-dialog input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  min-width: 18px;
+  flex: 0 0 18px;
+  padding: 0;
+  margin: 0;
+}
+#life-os-workspace {
+  --finance-expense: #b52f3b;
+  --finance-income: #16734d;
+}
+#life-os-workspace[data-rendered-appearance="dark"] {
+  --finance-expense: #ff949d;
+  --finance-income: #72d7ac;
+}
+#life-os-workspace .finance-journal-amount[data-type="expense"] {
+  color: var(--finance-expense);
+}
+#life-os-workspace .finance-journal-amount[data-type="income"] {
+  color: var(--finance-income);
+}
+#life-os-workspace .finance-journal-hero {
+  position: relative;
+  padding-right: 52px;
+}
+#life-os-workspace .finance-manage-accounts {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+#life-os-workspace .finance-search-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 8px;
+  align-items: center;
+}
+#life-os-workspace .finance-search-bar input {
+  width: 100%;
+  min-width: 0;
+}
+#life-os-workspace .finance-category-filter {
+  position: relative;
+}
+#life-os-workspace .finance-category-filter > summary {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  list-style: none;
+}
+#life-os-workspace .finance-category-filter > summary::-webkit-details-marker {
+  display: none;
+}
+#life-os-workspace .finance-category-filter > summary[data-active="true"] {
+  background: var(--lo-accent-soft);
+  color: var(--lo-accent);
+}
+#life-os-workspace .finance-category-filter-body {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(260px, calc(100vw - 64px));
+  padding: 10px;
+  border: 1px solid var(--lo-line);
+  border-radius: 12px;
+  background: var(--lo-surface);
+  box-shadow: 0 8px 20px #0002;
+}
+#life-os-workspace .finance-category-filter-body select {
+  width: 100%;
+  min-height: 44px;
+}
+#life-os-workspace .finance-journal-custom-range {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#life-os-workspace .finance-journal-custom-range input {
+  min-width: 0;
+  width: 100%;
+}
+#life-os-workspace .water-bottle :is(.bottle-cap, .bottle-neck) {
+  left: 50%;
+  transform: translateX(-50%);
+}
+#life-os-workspace .finance-journal-currency {
+  width: fit-content;
+  min-height: 36px;
+}
+#life-os-workspace .finance-balance-heading {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#life-os-workspace .finance-currency-control {
+  width: 90px;
+}
+#life-os-workspace[data-input-mode="pointer"]
+  .score-choice:has(input:focus-visible) {
+  outline: none;
+}
+#life-os-workspace .score-choice:has(input:focus-visible),
+#life-os-workspace .tone-options button[aria-pressed="true"],
+#life-os-workspace .life-day-cell[aria-pressed="true"] {
+  outline-color: var(--lo-accent);
+}
