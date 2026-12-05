@@ -97,6 +97,13 @@ export function installRoundedControls(ctx) {
     const { source, trigger, caption } = record,
       text = textOf(source);
     if (caption.textContent !== text) caption.textContent = text;
+    if (source.matches(".project-stage-select,.project-priority-select")) {
+      trigger.classList.add("project-property-tag");
+      trigger.dataset.property = source.matches(".project-stage-select")
+        ? "status"
+        : "priority";
+      trigger.dataset.value = source.value;
+    }
     const disabled = Boolean(source.disabled || source.readOnly);
     if (trigger.disabled !== disabled) trigger.disabled = disabled;
     if (trigger.hidden !== source.hidden) trigger.hidden = source.hidden;

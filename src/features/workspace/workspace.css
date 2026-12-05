@@ -5195,21 +5195,18 @@
   }
 }
 /* Project views: shared records, quiet surfaces and visible form options. */
-#life-os-workspace .project-section-tabs,
-#life-os-workspace #project-view-switch {
+#life-os-workspace .project-section-tabs {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin: 16px 0;
 }
-#life-os-workspace .project-section-tabs button,
-#life-os-workspace #project-view-switch button {
+#life-os-workspace .project-section-tabs button {
   min-height: 44px;
   padding: 8px 14px;
   border-radius: 10px;
 }
-#life-os-workspace .project-section-tabs [aria-pressed="true"],
-#life-os-workspace #project-view-switch [aria-pressed="true"] {
+#life-os-workspace .project-section-tabs [aria-pressed="true"] {
   background: var(--lo-soft);
   font-weight: 700;
 }
@@ -5270,10 +5267,9 @@
 #life-os-workspace .project-table-head,
 #life-os-workspace .project-table .project-board-card {
   display: grid;
-  grid-template-columns: minmax(180px, 2fr) minmax(115px, 1fr) minmax(
-      160px,
-      1.3fr
-    ) minmax(110px, 0.8fr);
+  grid-template-columns:
+    minmax(180px, 2fr) minmax(115px, 1fr) minmax(160px, 1.3fr)
+    minmax(110px, 0.8fr);
   gap: 12px;
   align-items: center;
   padding: 12px 4px;

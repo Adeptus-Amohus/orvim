@@ -665,7 +665,9 @@ export function installExperience(ctx) {
   $("#project-task-list").before(projectTools);
   const nextTask = make("div", "project-next-task"),
     relatedThoughts = make("div", "project-related-thoughts");
-  $("#project-hero").append(nextTask, relatedThoughts);
+  const summary = make("div", "project-compact-summary");
+  summary.append($(".project-progress"), nextTask, relatedThoughts);
+  $("#project-hero").append(summary);
   listen(projectSearch, "input", () => renderProject());
   listen(projectSearch, "keydown", (event) => {
     if (event.key === "Enter") {

@@ -4220,8 +4220,8 @@ export function mountWorkspace(root, initialDocument, services) {
     if (table) {
       const header = make("div", "project-table-head");
       for (const label of effectiveLanguage() === "en"
-        ? ["Task", "Date / time", "Status / actions", "Priority"]
-        : ["Задача", "Дата / время", "Статус / действия", "Приоритет"])
+        ? ["Task", "Status", "Date / time", "Priority"]
+        : ["Задача", "Статус", "Дата / время", "Приоритет"])
         header.append(make("span", "", label));
       host.append(header);
     }
@@ -4327,6 +4327,8 @@ export function mountWorkspace(root, initialDocument, services) {
           select.append(option);
         });
         select.value = stageOf(item);
+        const statusControl = make("div", "project-status-control");
+        statusControl.append(select);
         listen(select, "change", () => {
           item.status = select.value;
           item.done = select.value === "done";
@@ -4337,7 +4339,7 @@ export function mountWorkspace(root, initialDocument, services) {
           renderWins();
           persistState();
         });
-        footer.append(select);
+        card.append(statusControl);
         const more = action(
           "⋯",
           () => usability?.itemMenu(kind, item, more),
@@ -4389,7 +4391,9 @@ export function mountWorkspace(root, initialDocument, services) {
           priority.dataset.priority = priority.value;
           persistState();
         });
-        card.append(footer, priority);
+        const priorityControl = make("div", "project-priority-control");
+        priorityControl.append(priority);
+        card.append(priorityControl, footer);
         attachProjectDrag(card, kind, item);
         body.append(card);
       });

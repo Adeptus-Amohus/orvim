@@ -515,3 +515,354 @@
 #life-os-workspace .life-tile {
   border-radius: 28px;
 }
+/* Compact project workspace; scoped to projects to preserve other forms. */
+#life-os-workspace #projects-screen .projects-layout {
+  gap: 10px;
+}
+#life-os-workspace #projects-screen .project-list-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+#life-os-workspace #projects-screen .project-list-panel .panel-head {
+  margin: 0;
+  justify-content: flex-start;
+  gap: 12px;
+}
+#life-os-workspace #projects-screen .project-selector {
+  width: auto;
+  max-width: min(70vw, 480px);
+  min-height: 40px;
+  padding: 8px 12px;
+  background: transparent;
+}
+#life-os-workspace #projects-screen .project-hero {
+  padding: 8px 0 0;
+  margin: 0;
+  position: relative;
+}
+#life-os-workspace #projects-screen .project-hero-top {
+  position: absolute;
+  right: 0;
+  top: 6px;
+}
+#life-os-workspace #projects-screen .project-kicker {
+  display: none;
+}
+#life-os-workspace #projects-screen .project-hero h2 {
+  font-size: 28px;
+  margin: 0 100px 6px 0;
+}
+#life-os-workspace #projects-screen .project-description {
+  margin: 0 0 10px;
+  max-width: 80ch;
+}
+#life-os-workspace #projects-screen .project-compact-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 4px 0 8px;
+}
+#life-os-workspace #projects-screen .project-progress {
+  margin: 0;
+  flex: 0 1 auto;
+  gap: 8px;
+}
+#life-os-workspace #projects-screen .project-progress-track {
+  width: 90px;
+  flex: none;
+}
+#life-os-workspace #projects-screen .project-next-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+#life-os-workspace #projects-screen .project-next-title {
+  margin: 0;
+  font-size: 14px;
+}
+#life-os-workspace #projects-screen .project-related-thoughts {
+  margin: 0;
+}
+#life-os-workspace #projects-screen .project-related-thoughts > small {
+  width: auto;
+}
+#life-os-workspace #projects-screen .project-section-tabs {
+  margin: 4px 0 16px;
+  padding: 0;
+  gap: 12px;
+  border-bottom: 1px solid var(--lo-line);
+}
+#life-os-workspace #projects-screen .project-section-tabs button {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 4px;
+  font-size: 15px;
+  color: var(--lo-muted);
+  border-bottom: 2px solid transparent;
+}
+#life-os-workspace
+  #projects-screen
+  .project-section-tabs
+  [aria-pressed="true"] {
+  border-bottom-color: var(--lo-accent);
+  color: var(--lo-ink);
+}
+#life-os-workspace #projects-screen .project-content > .panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  min-height: 0;
+}
+#life-os-workspace #projects-screen .project-section-head,
+#life-os-workspace #projects-screen .experience-project-tools {
+  display: contents;
+}
+#life-os-workspace #projects-screen .project-section-head h3 {
+  display: none;
+}
+#life-os-workspace #projects-screen .project-search-field {
+  order: -2;
+  flex: 1 1 220px;
+  max-width: 400px;
+  margin-right: auto;
+}
+#life-os-workspace
+  #projects-screen
+  .experience-project-tools
+  .experience-chips {
+  order: -1;
+  margin: 0;
+}
+#life-os-workspace #projects-screen #project-task-list {
+  flex: 0 0 100%;
+  width: 100%;
+  margin-top: 8px;
+}
+#life-os-workspace #projects-screen .project-column {
+  min-height: 180px;
+  padding: 10px;
+}
+#life-os-workspace #projects-screen .project-board-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  padding: 14px 12px;
+  border-radius: 10px;
+  content-visibility: visible;
+}
+#life-os-workspace #projects-screen .project-card-title {
+  grid-column: 1/-1;
+  padding-right: 20px;
+  align-items: center;
+}
+#life-os-workspace #projects-screen .project-item-name {
+  font-size: 16px;
+  line-height: 1.45;
+}
+#life-os-workspace #projects-screen .project-card-meta {
+  grid-column: 1/-1;
+  margin: 0 0 0 28px;
+  font-size: 13px;
+}
+#life-os-workspace #projects-screen .project-card-footer {
+  justify-content: flex-end;
+  margin: 0;
+  grid-column: 2;
+  grid-row: 3/5;
+}
+#life-os-workspace #projects-screen .project-status-control,
+#life-os-workspace #projects-screen .project-priority-control {
+  min-width: 0;
+}
+#life-os-workspace #projects-screen .project-property-tag {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--lo-soft);
+  color: var(--lo-ink);
+  font-size: 13px;
+  gap: 6px;
+  box-shadow: none;
+}
+#life-os-workspace #projects-screen .project-property-tag .control-chevron {
+  display: none;
+}
+#life-os-workspace #projects-screen .project-property-tag[data-value="planned"],
+#life-os-workspace #projects-screen .project-property-tag[data-value="medium"] {
+  background: light-dark(#f9edc6, #493e23);
+}
+#life-os-workspace #projects-screen .project-property-tag[data-value="active"] {
+  background: light-dark(#dceef9, #233f50);
+}
+#life-os-workspace #projects-screen .project-property-tag[data-value="done"],
+#life-os-workspace #projects-screen .project-property-tag[data-value="low"] {
+  background: light-dark(#dcefe2, #263f32);
+}
+#life-os-workspace #projects-screen .project-property-tag[data-value="high"] {
+  background: light-dark(#fae1dc, #502e2b);
+}
+#life-os-workspace #projects-screen .project-board .project-status-control {
+  grid-column: 1;
+}
+#life-os-workspace #projects-screen .project-board .project-priority-control {
+  grid-column: 1;
+}
+#life-os-workspace
+  #projects-screen
+  .project-board
+  .project-status-control
+  .control-caption {
+  font-size: 12px;
+}
+#life-os-workspace #projects-screen .project-table-head,
+#life-os-workspace #projects-screen .project-table .project-board-card {
+  grid-template-columns:
+    minmax(200px, 2.5fr) minmax(100px, 0.9fr) minmax(110px, 1fr)
+    minmax(110px, 0.9fr) 68px;
+  gap: 12px;
+  padding: 10px 4px;
+}
+#life-os-workspace #projects-screen .project-table .project-card-title {
+  grid-column: 1;
+  padding: 0;
+}
+#life-os-workspace #projects-screen .project-table .project-status-control {
+  grid-column: 2;
+  grid-row: 1;
+}
+#life-os-workspace #projects-screen .project-table .project-card-meta {
+  grid-column: 3;
+  grid-row: 1;
+  margin: 0;
+}
+#life-os-workspace #projects-screen .project-table .project-priority-control {
+  grid-column: 4;
+  grid-row: 1;
+}
+#life-os-workspace #projects-screen .project-table .project-card-footer {
+  grid-column: 5;
+  grid-row: 1;
+  padding-right: 18px;
+}
+#life-os-workspace #projects-screen .project-table .project-drag-handle {
+  top: 50%;
+  transform: translateY(-50%);
+  right: 0;
+}
+#life-os-workspace #projects-screen .project-table .project-board-card {
+  border-radius: 0;
+}
+#life-os-workspace #projects-screen .project-material-empty {
+  padding: 24px 0;
+  color: var(--lo-muted);
+}
+#life-os-workspace #projects-screen .project-card-title .task-check {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  position: relative;
+}
+#life-os-workspace #projects-screen .project-card-title .task-check::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+#life-os-workspace
+  #projects-screen
+  .project-board-card[data-done="true"]
+  .project-item-name {
+  text-decoration: line-through;
+}
+@media (max-width: 720px) {
+  #life-os-workspace #projects-screen .project-hero h2 {
+    font-size: 24px;
+  }
+  #life-os-workspace #projects-screen .project-section-tabs {
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  #life-os-workspace #projects-screen .project-section-tabs button {
+    flex-shrink: 0;
+    font-size: 14px;
+  }
+  #life-os-workspace #projects-screen .project-search-field {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  #life-os-workspace #projects-screen .project-table .project-board-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 12px 0;
+  }
+  #life-os-workspace #projects-screen .project-table .project-card-title {
+    grid-column: 1/-1;
+  }
+  #life-os-workspace #projects-screen .project-table .project-status-control {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #life-os-workspace #projects-screen .project-table .project-card-meta {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  #life-os-workspace #projects-screen .project-table .project-priority-control {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #life-os-workspace #projects-screen .project-table .project-card-footer {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+#life-os-workspace #projects-screen .project-board .project-board-card {
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+}
+#life-os-workspace #projects-screen .project-board .project-status-control {
+  grid-column: 1;
+  grid-row: 3;
+}
+#life-os-workspace #projects-screen .project-board .project-priority-control {
+  grid-column: 2;
+  grid-row: 3;
+}
+#life-os-workspace #projects-screen .project-board .project-card-footer {
+  grid-column: 3;
+  grid-row: 3;
+}
+#life-os-workspace #projects-screen .project-next-task {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 240px;
+}
+#life-os-workspace #projects-screen .project-next-task > small {
+  flex-shrink: 0;
+}
+#life-os-workspace #projects-screen .project-next-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+  flex: 1 1 150px;
+}
+#life-os-workspace #projects-screen .project-card-title {
+  align-items: flex-start;
+}
+#life-os-workspace #projects-screen .project-card-title .task-check {
+  margin-top: 2px;
+}

@@ -1777,7 +1777,7 @@ export function installDatabase(ctx) {
     if (!tabs) {
       tabs = make("div", "project-section-tabs");
       tabs.id = "project-section-tabs";
-      $("#project-description").after(tabs);
+      $("#project-hero").after(tabs);
     }
     const refs = (project?.materialIds || [])
       .map((id) => items.find((item) => item.id === id))
@@ -1790,10 +1790,8 @@ export function installDatabase(ctx) {
           : "docs";
     const available = [
       ["tasks", "Задачи", "Tasks"],
-      ...[
-        ["docs", "Документы", "Docs"],
-        ["links", "Ссылки", "Links"],
-      ].filter(([key]) => refs.some((item) => category(item) === key)),
+      ["docs", "Документы", "Docs"],
+      ["links", "Ссылки", "Links"],
     ];
     // Keep a real entry point for adding the first material to an empty project.
     available.push(["materials", "Материалы", "Materials"]);
@@ -1816,7 +1814,7 @@ export function installDatabase(ctx) {
     if (!host) {
       host = make("div");
       host.id = "project-materials";
-      $("#project-description").after(host);
+      tabs.after(host);
     }
     host.replaceChildren();
     host.hidden = !project || projectTab === "tasks";
@@ -1833,6 +1831,36 @@ export function installDatabase(ctx) {
       );
       row.hidden = !item || category(item) !== projectTab;
     });
+    const add = host.querySelector(".project-material-add");
+    if (add)
+      add.textContent =
+        projectTab === "docs"
+          ? t("+ Документ", "+ Document")
+          : projectTab === "links"
+            ? t("+ Ссылка", "+ Link")
+            : t("+ Материал", "+ Material");
+    if (!refs.some((item) => category(item) === projectTab)) {
+      block?.append(
+        make(
+          "p",
+          "project-material-empty",
+          projectTab === "docs"
+            ? t(
+                "Документов пока нет. Добавьте заметку или описание.",
+                "No documents yet. Add a note or description.",
+              )
+            : projectTab === "links"
+              ? t(
+                  "Ссылок пока нет. Добавьте адрес полезного ресурса.",
+                  "No links yet. Add a useful resource URL.",
+                )
+              : t(
+                  "Файлов пока нет. Добавьте материал с вложением.",
+                  "No files yet. Add a material with an attachment.",
+                ),
+        ),
+      );
+    }
     $("#project-actions-open").disabled = !project;
   }
   listen(window, "pagehide", saveDraft);
