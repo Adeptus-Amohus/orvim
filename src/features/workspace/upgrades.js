@@ -1934,37 +1934,36 @@ export function installUpgrades(ctx) {
   const updateSettings = installUpdateSettings(ctx, dataPanel);
   const allTasks = installAllTasks(ctx, { dialog });
   installLicenseSettings(ctx, dataPanel, { dialog });
-  for (const card of [...dataPanel.children].filter((node) =>
+  const dataCards = [...dataPanel.children].filter((node) =>
     node.matches("section"),
-  )) {
+  );
+  for (const [title, english, glyph, selector] of [
+    [
+      "Копии и перенос",
+      "Backups and transfer",
+      "hard-drive-download",
+      ".backup-card,.file-transfer-card,.lan-card",
+    ],
+    [
+      "Приложение",
+      "Application",
+      "info",
+      ".update-card,.settings-data-card:not(.backup-card,.file-transfer-card,.lan-card,.settings-wipe-card)",
+    ],
+    ["Удаление данных", "Delete data", "trash-2", ".settings-wipe-card"],
+  ]) {
+    const cards = dataCards.filter((card) => card.matches(selector));
+    if (!cards.length) continue;
     const disclosure = make("details", "settings-disclosure"),
       summary = make("summary"),
-      copy = make("span", "settings-disclosure-copy"),
-      hint = make("small", "aux-note");
-    const heading = card.querySelector("h3");
-    const [glyph, description] = card.matches(".lan-card")
-      ? ["wifi", "ПК и телефон в одной сети"]
-      : card.matches(".file-transfer-card")
-        ? ["usb", "Передать файл по кабелю и объединить записи"]
-        : card.matches(".backup-card")
-          ? [
-              "hard-drive-download",
-              "Копия для восстановления и таблицы для анализа",
-            ]
-          : card.matches(".settings-wipe-card")
-            ? ["trash-2", "Очистить только это устройство"]
-            : card.matches(".update-card")
-              ? ["download", "Проверка и установка новых версий"]
-              : ["info", "Возможности и версия Orvim"];
-    hint.textContent = description;
-    copy.append(
-      make("strong", "", heading?.textContent || "Копии и экспорт"),
-      hint,
-    );
-    if (heading) heading.hidden = true;
+      copy = make("span", "settings-disclosure-copy");
+    ctx.translations[title] = english;
+    copy.append(make("strong", "", title));
     summary.append(icon(glyph), copy, icon("chevron-down"));
-    card.before(disclosure);
-    disclosure.append(summary, card);
+    dataPanel.append(disclosure);
+    disclosure.append(summary, ...cards);
+    if (cards.length === 1)
+      cards[0].querySelector("h3")?.setAttribute("hidden", "");
     listen(disclosure, "toggle", () => ctx.fitDialog());
   }
   dataPanel.prepend(dataPanel.querySelector(".settings-panel-title"));

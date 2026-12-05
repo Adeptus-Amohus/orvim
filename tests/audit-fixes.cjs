@@ -302,7 +302,8 @@ const set = (selector, value, type = "change") => {
       "Food entry precedes history",
     );
     check(
-      all(".settings-disclosure").length >= 5 &&
+      all(".settings-disclosure").length === 3 &&
+        all(".settings-disclosure > .settings-data-card").length === 6 &&
         all(".settings-disclosure").every((node) => !node.open),
       "Data settings start as compact closed sections",
     );

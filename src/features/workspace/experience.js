@@ -616,6 +616,10 @@ export function installExperience(ctx) {
   }
 
   // Project views reuse the same draggable cards and records.
+  const projectTitleRow = make("div", "project-title-row");
+  const projectName = $("#project-name");
+  projectName.before(projectTitleRow);
+  projectTitleRow.append(projectName, $(".project-list-panel"));
   const projectTools = make("div", "experience-project-tools"),
     projectSearch = make("input");
   const searchField = make("div", "project-search-field"),
