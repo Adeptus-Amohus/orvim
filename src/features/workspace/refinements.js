@@ -159,6 +159,32 @@ export function installRefinements(ctx) {
   );
   timerRow.append(timerLabel, preview);
   notifications.append(timerRow);
+  const permission = $("#notifications-permission"),
+    notificationStatus = $("#notification-status"),
+    master = $("#notifications-enabled").closest(".settings-card");
+  const notificationDetails = make("details", "notification-details"),
+    detailsBody = make("div", "notification-details-body");
+  notificationDetails.open = true;
+  ctx.translations["Напоминания и звуки"] = "Reminders and sounds";
+  notificationDetails.append(
+    make(
+      "summary",
+      "",
+      ctx.translate("Напоминания и звуки", "Reminders and sounds"),
+    ),
+    detailsBody,
+  );
+  for (const node of [...notifications.children])
+    if (![permission, notificationStatus, master].includes(node))
+      detailsBody.append(node);
+  permission.className = "button button-primary notification-permission";
+  notifications.replaceChildren(
+    permission,
+    notificationStatus,
+    master,
+    notificationDetails,
+  );
+  listen(notificationDetails, "toggle", () => ctx.fitDialog());
   listen(timer, "change", () => {
     prefs().timerSound = timer.checked;
     audio.pause();

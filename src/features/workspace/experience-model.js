@@ -104,6 +104,14 @@ export function validateExperienceData(data) {
   }
   const prefs = data.uiPreferences || {};
   if (
+    prefs.thoughtOrder !== undefined &&
+    (!Array.isArray(prefs.thoughtOrder) ||
+      prefs.thoughtOrder.length > 100000 ||
+      new Set(prefs.thoughtOrder).size !== prefs.thoughtOrder.length ||
+      prefs.thoughtOrder.some((id) => !Number.isSafeInteger(id) || id <= 0))
+  )
+    throw Error("Некорректный порядок мыслей.");
+  if (
     prefs.taskDatesVersion === 1 &&
     !(data.projects || []).some(
       (row) =>

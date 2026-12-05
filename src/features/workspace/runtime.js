@@ -795,6 +795,11 @@ export function mountWorkspace(root, initialDocument, services) {
     for (const key of ["lifeOrder", "lifeHidden"])
       if (!Array.isArray(extraState.uiPreferences[key]))
         extraState.uiPreferences[key] = [];
+    extraState.uiPreferences.thoughtOrder = Array.isArray(
+      state.uiPreferences?.thoughtOrder,
+    )
+      ? [...state.uiPreferences.thoughtOrder]
+      : [];
     // An old backup must be migrated even when the current session already uses the new ledger.
     extraState.uiPreferences.financeLedgerVersion =
       state.uiPreferences?.financeLedgerVersion === 1 ? 1 : 0;
@@ -2797,56 +2802,78 @@ export function mountWorkspace(root, initialDocument, services) {
     validateLifeTracking(data);
     return backup;
   }
+  function showBackupPreview(document) {
+    pendingBackup = validateBackup(document);
+    const status = $("#backup-status");
+    const data = pendingBackup.data,
+      preview = $("#backup-preview");
+    preview.replaceChildren(
+      make(
+        "p",
+        "",
+        data.tasks.length +
+          " задач · " +
+          data.events.length +
+          " событий · " +
+          data.checkins.length +
+          " отметок самочувствия · " +
+          data.foodLogs.length +
+          " записей питания",
+      ),
+      make("p", "aux-note", "Восстановление заменит текущие данные."),
+    );
+    preview.append(
+      action("Восстановить", async (event) => {
+        if (!pendingBackup) return;
+        const chosen = pendingBackup,
+          restoreButton = event.currentTarget;
+        restoreButton.disabled = true;
+        try {
+          await services.flush();
+          if (services.localSync)
+            await services.backups("create", "before-file-restore");
+          if (pendingBackup !== chosen) return;
+          backupUndo = JSON.parse(JSON.stringify(makeBackup()));
+          applyBackup(pendingBackup);
+          pendingBackup = null;
+          preview.hidden = true;
+          $("#backup-undo").hidden = false;
+          status.textContent = "Данные восстановлены.";
+        } catch (error) {
+          status.textContent = String(error);
+        } finally {
+          restoreButton.disabled = false;
+        }
+      }),
+    );
+    preview.hidden = false;
+    status.textContent = "Резервная копия готова к восстановлению.";
+    fitDialog();
+  }
   function readBackupFile(file) {
     if (!file) return;
     const status = $("#backup-status");
     pendingBackup = null;
     $("#backup-preview").hidden = true;
-    if (file.size > 100 * 1024 * 1024) {
-      status.textContent = "Выберите JSON до 100 МБ.";
+    if (file.size > 160 * 1024 * 1024) {
+      status.textContent = "Выберите файл копии до 160 МБ.";
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        pendingBackup = validateBackup(
-          JSON.parse(String(reader.result), (key, value) =>
-            ["__proto__", "constructor", "prototype"].includes(key)
-              ? undefined
-              : value,
-          ),
+        const parsed = JSON.parse(String(reader.result), (key, value) =>
+          ["__proto__", "constructor", "prototype"].includes(key)
+            ? undefined
+            : value,
         );
-        const data = pendingBackup.data,
-          preview = $("#backup-preview");
-        preview.replaceChildren(
-          make(
-            "p",
-            "",
-            data.tasks.length +
-              " задач · " +
-              data.events.length +
-              " событий · " +
-              data.checkins.length +
-              " отметок самочувствия · " +
-              data.foodLogs.length +
-              " записей питания",
-          ),
-          make("p", "aux-note", "Восстановление заменит текущие данные."),
-        );
-        preview.append(
-          action("Восстановить", () => {
-            if (!pendingBackup) return;
-            backupUndo = JSON.parse(JSON.stringify(makeBackup()));
-            applyBackup(pendingBackup);
-            pendingBackup = null;
-            preview.hidden = true;
-            $("#backup-undo").hidden = false;
-            status.textContent = "Данные восстановлены.";
-          }),
-        );
-        preview.hidden = false;
-        status.textContent = "Резервная копия готова к восстановлению.";
-        fitDialog();
+        if (parsed?.format === "orvim-encrypted-backup") {
+          workspaceContext.openEncryptedBackup(String(reader.result));
+          return;
+        }
+        if (file.size > 100 * 1024 * 1024)
+          throw Error("Выберите JSON до 100 МБ.");
+        showBackupPreview(parsed);
       } catch (error) {
         status.textContent = error.message;
         pendingBackup = null;
@@ -7554,6 +7581,8 @@ export function mountWorkspace(root, initialDocument, services) {
     },
     restoreState,
     validateBackup,
+    readBackupFile,
+    showBackupPreview,
     personalDay: () => personalDay(Date.now(), extraState),
     refreshPersonalDay: () => training?.refreshDayBoundary(),
     resetLifeToday: () => {

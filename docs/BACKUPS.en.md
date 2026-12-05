@@ -2,48 +2,49 @@
 
 English | [Русский](BACKUPS.md)
 
-## Choose a backup type
+## Create or restore
 
-For a reinstall or a move to another device, use **Settings → Data → Encrypted backup**. Save it outside the app and store the password separately. Orvim does not save the password. This is the backup to use when following the [old Android test build migration guide](INSTALLATION.en.md#migrating-from-an-older-test-apk).
+In the current local interface, open **Settings → Data → Backup**. It has two actions:
 
-Since 0.4.24, the installed app encrypts its database and automatic backups with a device key. Reinstalling the app can lose that key. Automatic mirroring to external storage is disabled because device-key backups cannot be restored after uninstalling the app. Older external backups may still be unencrypted.
+- **Save** creates a portable copy of records and images protected with a password of at least 12 characters. Repeat the password and save the file outside the app directory. Orvim does not store the password.
+- **Choose file** opens either a plain JSON backup or a password-protected backup through the same file picker. For a protected copy, enter its password first. Review the preview and confirm restoration: this replaces the current workspace. Records stay unchanged until confirmation.
 
-| Type               | Use                                                                    | Limits                                                                   |
-| ------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Encrypted backup   | Move your records and cover images, or restore them after reinstalling | Keep the password and verify a restore first.                            |
-| JSON export        | Transfer workspace records and cover images through the app            | Unencrypted. Read the replacement preview before restoring.              |
-| Automatic snapshot | Recover from a mistake or a problem with a recent change               | The app retains the latest 24 snapshots protected by the device key.     |
-| SQLite snapshot    | Preserve a consistent database before a version change or migration    | Created with `VACUUM INTO`. Use the app’s recovery flow to restore data. |
-| CSV export         | View or analyze exported records                                       | Unencrypted and incomplete as a backup.                                  |
-| LAN sync           | Exchange records between paired installations                          | Changes and mistakes can propagate. Keep independent backups.            |
+Before replacing records, the installed app creates an internal safety snapshot. If it fails, restoration stops. After a successful restore, **Undo restore** is available during the current session. A wrong password, damaged file or unsupported format must not replace records.
 
-Managed backups include records and cover images. The app excludes connection settings and secrets when preparing snapshots. A password typed into a note is treated as ordinary text. Restore an encrypted backup through Settings or from the startup screen if the app cannot open its database. Versions older than 0.4.24 cannot read the encrypted SQLite file directly. [Encryption details (Russian)](ENCRYPTION.md)
+Previously exported plain JSON backups remain supported. New user backups are created with a password only. Plain JSON is limited to 100 MB; a protected file is limited to 160 MB, matching the native reader and decryption service. Document validation still applies. CSV and exchange files are not complete backups. The extra JSON/CSV export, history manager and file exchange controls have been removed from this settings interface.
 
-## Where backups are stored
+Managed backups include records and cover images, excluding connection settings and secrets. A password typed into a note remains ordinary text. [Encryption details (Russian)](ENCRYPTION.md)
 
-- **Windows:** Orvim uses the existing `Documents/Life OS/backups` folder if present, otherwise `Documents/Orvim/backups`. Windows can redirect the Documents folder.
-- **Android:** Automatic backups are in the private `automatic-backups` directory. When creating an **Encrypted backup**, use the system file picker to save it outside the app.
-- **Exports:** You choose where to save the file. Keep a separate copy off the device.
+## Sync is separate
 
-The change from Life OS to Orvim preserves the existing database location.
+**Settings → Data → Sync** exchanges records between paired Windows/Android devices on the local network. API keys and device settings stay on each device. Deletions and mistakes may propagate, so sync does not replace an independent password-protected backup.
 
-## Verify a transfer or restore
+## Automatic safety snapshots and locations
 
-1. Wait for your changes to finish saving on the original device.
-2. In **Settings → Data**, create an **Encrypted backup**.
-3. Save it somewhere independent of the app and check its date and file size.
-4. Install a compatible version on the receiving device.
-5. Start the restore and read the replacement preview before confirming it.
-6. Check your records and cover images, then restart Orvim and check them again.
+Since 0.4.24, the installed app encrypts its database and automatic snapshots with a device key. Reinstalling may lose that key. Create a separate password-protected backup before reinstalling or moving to another device. Automatic mirroring to external folders is disabled; older external files may still be unencrypted.
 
-Keep the original installation until you have verified the result. Enter provider API keys separately on the receiving device.
+During normal use, changes create at most one snapshot per hour. Starting the app or performing an important operation may create extra snapshots. The latest 24 snapshots are retained. These automatic safeguards remain active even though the extra history manager is no longer shown in settings.
 
-## Compatibility and recovery
+- **Windows:** the existing `Documents/Life OS/backups` folder is retained; otherwise `Documents/Orvim/backups` is used. Windows may redirect Documents.
+- **Android:** internal snapshots are in the private app directory. Save independent password-protected copies elsewhere through the system file picker.
+- **User backup:** your chosen location. Keep an additional copy off the device.
 
-The current SQLite schema version is 3 and the workspace document version is 32. Check compatibility before opening newer data with an older installation.
+The name change from Life OS to Orvim preserves the existing database location.
 
-If Orvim opens to an empty workspace or shows an error, stop syncing. Keep the source files and any backups, and write down the version and the steps that led to the issue. Use the built-in recovery manager. Create another snapshot before replacing data and keep the SQLite and associated WAL/SHM files together while the database is open.
+## Verify a transfer
 
-Android can block downgrades to a lower `versionCode`. [Manual installation and rollback (Russian)](UPDATES.md#установка-и-откат)
+1. Wait for records to finish saving on the source device.
+2. Create and independently save a password-protected backup.
+3. Install a compatible version on the receiving device.
+4. Use Choose file, enter the password, review the preview and confirm replacement.
+5. Check records and images, restart Orvim and check again. Enter provider API keys separately.
 
-Automatic history saves at most one snapshot an hour after changes during normal use. Starting the app or performing an important operation may create extra snapshots. New snapshots replace older ones once the app reaches 24. For a reinstall or transfer, keep a separate password-protected backup.
+Keep the original installation until the result is verified.
+
+## Compatibility and startup recovery
+
+The SQLite schema is 3 and the workspace document version is 32. Unsupported newer data must produce an error. Versions older than 0.4.24 cannot read the encrypted SQLite file directly.
+
+If the app opens empty or reports an error, stop syncing and preserve source files and backups. Do not uninstall or replace an open SQLite database together with its WAL/SHM files. If the database cannot open, use the startup screen's protected-backup recovery flow.
+
+Android may block downgrades to a lower versionCode. [Manual installation and signing requirements (Russian)](UPDATES.md#установка-и-откат).

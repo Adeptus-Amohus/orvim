@@ -1738,7 +1738,7 @@ export function installUpgrades(ctx) {
       control.checked = state.notificationSettings[key] !== false;
       control.disabled = key !== "enabled" && !enabled;
     }
-    $("#notifications-permission").disabled = !enabled;
+    $("#notifications-permission").disabled = false;
   }
   refreshNotificationSettings();
   for (const [id, key] of notificationControls)
@@ -1922,6 +1922,10 @@ export function installUpgrades(ctx) {
   const backupSettings = installBackupSettings(ctx, dataPanel, {
     dialog,
     exports: backup,
+    openDataSettings: () => {
+      openDialog("settings-dialog");
+      selectSettingsSection("data");
+    },
   });
   const fileTransfer = installFileTransfer(ctx, dataPanel, {
     dialog,
@@ -1934,16 +1938,26 @@ export function installUpgrades(ctx) {
   const updateSettings = installUpdateSettings(ctx, dataPanel);
   const allTasks = installAllTasks(ctx, { dialog });
   installLicenseSettings(ctx, dataPanel, { dialog });
+  const aboutCard = dataPanel.querySelector(".about-card"),
+    updateCard = dataPanel.querySelector(".update-card");
+  const applicationActions = make("div", "application-actions");
+  applicationActions.append(
+    aboutCard.querySelector("button"),
+    updateSettings.check,
+  );
+  aboutCard.append(updateCard, applicationActions);
+  dataPanel.querySelector(".file-transfer-card").hidden = true;
   const dataCards = [...dataPanel.children].filter((node) =>
     node.matches("section"),
   );
   for (const [title, english, glyph, selector] of [
     [
-      "Копии и перенос",
-      "Backups and transfer",
+      "Резервная копия",
+      "Backup",
       "hard-drive-download",
-      ".backup-card,.file-transfer-card,.lan-card",
+      ".backup-card,.file-transfer-card",
     ],
+    ["Синхронизация", "Sync", "wifi", ".lan-card"],
     [
       "Приложение",
       "Application",
@@ -1962,7 +1976,7 @@ export function installUpgrades(ctx) {
     summary.append(icon(glyph), copy, icon("chevron-down"));
     dataPanel.append(disclosure);
     disclosure.append(summary, ...cards);
-    if (cards.length === 1)
+    if (cards.length === 1 && title !== "Приложение")
       cards[0].querySelector("h3")?.setAttribute("hidden", "");
     listen(disclosure, "toggle", () => ctx.fitDialog());
   }
@@ -1973,6 +1987,7 @@ export function installUpgrades(ctx) {
     panel.classList.add("life-entry-panel");
   }
   connectionsPanel.append(make("h3", "settings-panel-title", "Подключения"));
+  connectionForm.querySelector(".connection-tabs").hidden = true;
   const connectionChoices = make("div", "settings-connection-choices");
   for (const [tab, name, description, glyph] of [
     [

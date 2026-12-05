@@ -247,7 +247,10 @@ try {
   await page.locator(".finance-journal-currency").selectOption("USD");
   assert.ok(
     (
-      await page.locator(".finance-journal .finance-account-card").innerText()
+      await page
+        .locator(".finance-journal .finance-account-card")
+        .filter({ hasText: "Доллары" })
+        .innerText()
     ).includes("Доллары"),
   );
   await page.locator(".finance-journal-currency").selectOption("KZT");

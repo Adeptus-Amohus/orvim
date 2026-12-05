@@ -1,6 +1,6 @@
 export function installLicenseSettings(ctx, panel, ui) {
   const { make, action, services } = ctx,
-    card = make("section", "settings-data-card"),
+    card = make("section", "settings-data-card about-card"),
     form = ui.dialog("license-dialog", "Лицензии");
   const text = make("pre", "license-text");
   form.append(

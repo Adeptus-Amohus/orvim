@@ -19,8 +19,49 @@ export function installThoughtFeed(ctx) {
     editOriginal = null,
     lastEditorBody = "",
     listFilter = "";
-  const t = (ru, en) => ctx.translate(ru, en);
+  const t = (ru, en) => {
+    ctx.translations[ru] = en;
+    return ctx.translate(ru, en);
+  };
   const items = () => state.thoughts;
+  let reorder = null;
+  function orderedThoughts() {
+    const order = new Map(
+      (state.uiPreferences.thoughtOrder || []).map((id, index) => [id, index]),
+    );
+    return [...items()].sort(
+      (a, b) =>
+        Number(b.pinned === true) - Number(a.pinned === true) ||
+        (a.pinned === true
+          ? 0
+          : (order.get(a.id) ?? -1) - (order.get(b.id) ?? -1)) ||
+        (b.date || "").localeCompare(a.date || "") ||
+        b.id - a.id,
+    );
+  }
+  function moveThought(id, targetId, after) {
+    const ordered = orderedThoughts().filter((item) => item.pinned !== true);
+    const item = ordered.find((item) => item.id === id),
+      target = ordered.find((item) => item.id === targetId);
+    if (!item || !target || item === target) return;
+    const remaining = ordered.filter((row) => row !== item);
+    remaining.splice(remaining.indexOf(target) + (after ? 1 : 0), 0, item);
+    state.uiPreferences.thoughtOrder = remaining.map((row) => row.id);
+    ctx.persistState();
+    renderList();
+  }
+  function clearReorder() {
+    const drag = reorder;
+    reorder = null;
+    if (!drag) return;
+    drag.ghost?.remove();
+    delete drag.node.dataset.orderDragging;
+    root.classList.remove("thought-ordering");
+    for (const node of screen.querySelectorAll("[data-order-target]"))
+      delete node.dataset.orderTarget;
+    if (drag.node.hasPointerCapture(drag.pointerId))
+      drag.node.releasePointerCapture(drag.pointerId);
+  }
   const current = () => items().find((item) => item.id === selected);
   const $ = (selector) => screen.querySelector(selector);
   const icon = (name) => {
@@ -163,6 +204,7 @@ export function installThoughtFeed(ctx) {
       });
   }
   function renderList() {
+    clearReorder();
     if (swipe?.moved) suppressOpenUntil = Date.now() + 500;
     if (swipe?.node.hasPointerCapture(swipe.id))
       swipe.node.releasePointerCapture(swipe.id);
@@ -176,27 +218,36 @@ export function installThoughtFeed(ctx) {
     }
     if (topic && !items().some((item) => item.topic === topic)) topic = "";
     const normalized = query.trim().toLocaleLowerCase(ctx.displayLocale());
-    const rows = items()
-      .filter(
-        (item) =>
-          (!pinnedOnly || item.pinned === true) &&
-          (!topic || item.topic === topic) &&
-          (!normalized ||
-            [item.title, item.body, item.topic]
-              .filter(Boolean)
-              .join(" ")
-              .toLocaleLowerCase(ctx.displayLocale())
-              .includes(normalized)),
-      )
-      .sort(
-        (a, b) =>
-          Number(b.pinned === true) - Number(a.pinned === true) ||
-          (b.date || "").localeCompare(a.date || "") ||
-          b.id - a.id,
-      );
+    const rows = orderedThoughts().filter(
+      (item) =>
+        (!pinnedOnly || item.pinned === true) &&
+        (!topic || item.topic === topic) &&
+        (!normalized ||
+          [item.title, item.body, item.topic]
+            .filter(Boolean)
+            .join(" ")
+            .toLocaleLowerCase(ctx.displayLocale())
+            .includes(normalized)),
+    );
     for (const item of rows.slice(0, limit)) {
       const node = button("", "open", "thought-feed-note");
       node.dataset.thoughtId = String(item.id);
+      node.dataset.pinned = String(item.pinned === true);
+      const grip = make("span", "thought-order-grip");
+      grip.append(icon(item.pinned === true ? "pin" : "grip-vertical"));
+      grip.setAttribute("aria-hidden", "true");
+      const dragHint =
+        item.pinned === true
+          ? t(
+              "Закреплённую мысль нельзя переместить. Сначала открепите её.",
+              "Pinned thoughts cannot be moved. Unpin first.",
+            )
+          : t(
+              "Перетащите мысль. С клавиатуры: Alt + ↑/↓.",
+              "Drag to reorder. Keyboard: Alt + Up/Down.",
+            );
+      grip.title = dragHint;
+      node.append(grip);
       node.setAttribute("aria-pressed", String(item.id === selected));
       node.setAttribute("data-tooltip", item.title);
       const heading = userText(
@@ -204,7 +255,6 @@ export function installThoughtFeed(ctx) {
         "thought-feed-note-title",
         item.title || autoTitle(item.body),
       );
-      if (item.pinned === true) heading.prepend(icon("pin"));
       node.append(heading);
       const preview = normalized
         ? searchFragment(item.body, query)
@@ -1000,12 +1050,134 @@ export function installThoughtFeed(ctx) {
       ctx.onChange?.();
     });
   }
+  // Whole-card mouse drag; touch uses the grip so vertical scrolling and swipe-delete remain available.
+  listen(screen, "pointerdown", (event) => {
+    const node = event.target.closest(".thought-feed-note");
+    if (!node || event.button !== 0 || event.isPrimary === false) return;
+    if (
+      event.pointerType === "touch" &&
+      !event.target.closest(".thought-order-grip")
+    )
+      return;
+    reorder = {
+      node,
+      id: Number(node.dataset.thoughtId),
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      blocked: node.dataset.pinned === "true",
+      started: false,
+    };
+  });
+  listen(root, "pointermove", (event) => {
+    const drag = reorder;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (
+      !drag.started &&
+      Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6
+    )
+      return;
+    if (!drag.started) {
+      drag.started = true;
+      suppressOpenUntil = Date.now() + 600;
+      drag.node.setPointerCapture(event.pointerId);
+      if (drag.blocked) {
+        ctx.notify(
+          t(
+            "Закреплённую мысль нельзя переместить. Сначала открепите её.",
+            "Pinned thoughts cannot be moved. Unpin first.",
+          ),
+        );
+        return;
+      }
+      drag.node.dataset.orderDragging = "true";
+      root.classList.add("thought-ordering");
+      drag.ghost = make(
+        "div",
+        "thought-order-ghost",
+        items().find((item) => item.id === drag.id)?.title || "",
+      );
+      drag.ghost.setAttribute("aria-hidden", "true");
+      root.append(drag.ghost);
+    }
+    event.preventDefault();
+    if (drag.blocked) return;
+    drag.ghost.style.left = event.clientX + 12 + "px";
+    drag.ghost.style.top = event.clientY + 12 + "px";
+    for (const node of screen.querySelectorAll("[data-order-target]"))
+      delete node.dataset.orderTarget;
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest(".thought-feed-note");
+    drag.targetId = null;
+    if (
+      !target ||
+      target === drag.node ||
+      !screen.contains(target) ||
+      target.dataset.pinned === "true"
+    )
+      return;
+    const box = target.getBoundingClientRect();
+    drag.after = event.clientY > box.y + box.height / 2;
+    drag.targetId = Number(target.dataset.thoughtId);
+    target.dataset.orderTarget = drag.after ? "after" : "before";
+  });
+  function finishReorder(event, cancel = false) {
+    if (!reorder || reorder.pointerId !== event.pointerId) return;
+    const drag = reorder;
+    clearReorder();
+    if (!drag.started) return;
+    suppressOpenUntil = Date.now() + 600;
+    if (!cancel && !drag.blocked && drag.targetId)
+      moveThought(drag.id, drag.targetId, drag.after);
+  }
+  listen(window, "blur", clearReorder);
+  listen(root, "pointerup", (event) => finishReorder(event));
+  listen(root, "pointercancel", (event) => finishReorder(event, true));
+  listen(screen, "keydown", (event) => {
+    if (event.key === "Escape" && reorder) {
+      event.preventDefault();
+      clearReorder();
+      return;
+    }
+    const node = event.target.closest(".thought-feed-note");
+    if (!node || !event.altKey || !["ArrowUp", "ArrowDown"].includes(event.key))
+      return;
+    event.preventDefault();
+    if (node.dataset.pinned === "true") {
+      ctx.notify(
+        t(
+          "Закреплённую мысль нельзя переместить. Сначала открепите её.",
+          "Pinned thoughts cannot be moved. Unpin first.",
+        ),
+      );
+      return;
+    }
+    const visible = [
+        ...screen.querySelectorAll('.thought-feed-note[data-pinned="false"]'),
+      ],
+      index = visible.indexOf(node),
+      next = visible[index + (event.key === "ArrowUp" ? -1 : 1)];
+    if (!next) return;
+    const id = Number(node.dataset.thoughtId);
+    moveThought(id, Number(next.dataset.thoughtId), event.key === "ArrowDown");
+    screen
+      .querySelector(`.thought-feed-note[data-thought-id="${id}"]`)
+      ?.focus();
+  });
   listen(root, "pointerdown", (event) => {
     if (event.target.closest("[data-format]")) event.preventDefault();
     const node = event.target.closest(
       ".thought-feed-note,.thought-swipe-row > .thought-card",
     );
     if (event.target.closest(".thought-swipe-delete")) return;
+    if (
+      node &&
+      screen.contains(node) &&
+      (event.pointerType !== "touch" ||
+        event.target.closest(".thought-order-grip"))
+    )
+      return;
     if (!node || event.target.closest(".entity-more")) {
       for (const row of root.querySelectorAll(
         '.thought-swipe-row[data-open="true"]',
@@ -1313,6 +1485,7 @@ export function installThoughtFeed(ctx) {
       render();
     },
     dispose() {
+      clearReorder();
       clearTimeout(timer);
       clearTimeout(draftTimer);
     },

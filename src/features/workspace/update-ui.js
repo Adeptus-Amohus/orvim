@@ -1,6 +1,7 @@
 import { renderAssistantMarkdown } from "./assistant.js";
 
 export function installUpdateSettings(ctx, panel) {
+  (ctx.translations ||= {})["Проверить обновление"] = "Check for updates";
   const { make, action, services } = ctx,
     card = make("section", "settings-data-card update-card"),
     status = make("p", "connection-status"),
@@ -10,7 +11,11 @@ export function installUpdateSettings(ctx, panel) {
   progress.hidden = true;
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
-  const versionLabel = make("p", "aux-note", "Версия приложения"),
+  const versionLabel = make(
+      "p",
+      "aux-note update-installed",
+      "Версия приложения",
+    ),
     checkedLabel = make("small", "aux-note");
   let busy = false,
     checkStarted = false,
@@ -19,6 +24,7 @@ export function installUpdateSettings(ctx, panel) {
     if (busy) return;
     busy = true;
     check.disabled = true;
+    card.dataset.checked = "true";
     const controls = [...list.querySelectorAll("button:not(:disabled)")];
     controls.forEach((button) => (button.disabled = true));
     card.setAttribute("aria-busy", "true");
@@ -32,13 +38,13 @@ export function installUpdateSettings(ctx, panel) {
       busy = false;
       check.disabled = !services.localSync;
       controls.forEach((button) => (button.disabled = false));
-      check.textContent = "Проверить на GitHub";
+      check.textContent = "Проверить обновление";
       card.removeAttribute("aria-busy");
       progress.hidden = true;
     }
   }
   const check = action(
-    "Проверить на GitHub",
+    "Проверить обновление",
     () =>
       run(async () => {
         checkStarted = true;
@@ -170,7 +176,7 @@ export function installUpdateSettings(ctx, panel) {
     versionLabel,
     make(
       "p",
-      "aux-note",
+      "aux-note update-help",
       "Если доступно подписанное обновление, нажмите «Скачать и установить». Orvim проверит пакет и создаст резервную копию. На Android установку нужно подтвердить в системном окне.",
     ),
     status,
@@ -181,6 +187,7 @@ export function installUpdateSettings(ctx, panel) {
   );
   panel.append(card);
   return {
+    check,
     dispose: () => {
       disposed = true;
       window.removeEventListener("life-os:update-progress", listener);

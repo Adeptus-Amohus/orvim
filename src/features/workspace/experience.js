@@ -922,9 +922,15 @@ export function installExperience(ctx) {
   function renderAccountManager() {
     accountList.replaceChildren();
     for (const account of accounts()) {
-      const row = make("div", "experience-choice");
+      const row = make("div", "experience-choice finance-account-manager-row");
       row.append(
-        user(make("span", "", account.name + " · " + account.currency)),
+        user(
+          make(
+            "span",
+            "finance-account-name",
+            account.name + " · " + account.currency,
+          ),
+        ),
         action(
           "Изменить",
           () => {

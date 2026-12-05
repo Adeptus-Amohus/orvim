@@ -461,6 +461,12 @@ function runtime(state) {
       "Import preview does not overwrite data",
     );
     click("#backup-preview button");
+    for (
+      let i = 0;
+      i < 100 && qa.snapshotData().tasks[0]?.title !== "Восстановленная задача";
+      i++
+    )
+      await pause(10);
     check(
       qa.snapshotData().tasks[0].title === "Восстановленная задача",
       "Restore applies imported records",

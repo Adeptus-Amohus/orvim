@@ -602,3 +602,147 @@
 #life-os-workspace .life-day-cell[aria-pressed="true"] {
   outline-color: var(--lo-accent);
 }
+#life-os-workspace .finance-account-manager-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px 64px;
+  gap: 12px;
+  align-items: center;
+}
+#life-os-workspace .finance-account-manager-row .finance-account-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace .finance-account-manager-row > .text-button {
+  margin: 0;
+  justify-self: start;
+}
+#life-os-workspace .finance-currency-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+#life-os-workspace .finance-currency-total {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  text-align: left;
+  border: 1px solid var(--lo-line);
+  border-radius: 12px;
+  background: var(--lo-surface);
+  color: var(--lo-ink);
+}
+#life-os-workspace .finance-currency-total[aria-pressed="true"] {
+  border-color: var(--lo-accent);
+  background: var(--lo-accent-soft);
+}
+#life-os-workspace .notification-permission {
+  justify-self: start;
+  min-height: 44px;
+}
+#life-os-workspace .notification-details {
+  margin-top: 8px;
+}
+#life-os-workspace .notification-details > summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-weight: 700;
+}
+#life-os-workspace .notification-details-body {
+  display: grid;
+  gap: 10px;
+}
+#life-os-workspace .application-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+#life-os-workspace .about-card > .update-card {
+  border: 0;
+  padding: 0;
+  margin-top: 12px;
+}
+#life-os-workspace .about-card .update-card > h3,
+#life-os-workspace .about-card .update-help {
+  display: none;
+}
+#life-os-workspace
+  .about-card
+  .update-card:not([data-checked="true"])
+  > :not(.update-installed) {
+  display: none;
+}
+#life-os-workspace .backup-card > h3 {
+  display: none;
+}
+#life-os-workspace .file-transfer-card[hidden],
+#life-os-workspace .connection-tabs[hidden] {
+  display: none !important;
+}
+#life-os-workspace .thought-feed-note {
+  position: relative;
+  padding-right: 40px;
+}
+#life-os-workspace .thought-order-grip {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--lo-muted);
+  cursor: grab;
+  touch-action: none;
+}
+#life-os-workspace .thought-order-grip svg {
+  width: 14px;
+  height: 14px;
+}
+#life-os-workspace .thought-feed-note[data-pinned="true"] .thought-order-grip {
+  cursor: not-allowed;
+}
+#life-os-workspace .thought-feed-note[data-order-dragging="true"] {
+  opacity: 0.4;
+}
+#life-os-workspace .thought-feed-note[data-order-target]::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  height: 3px;
+  background: var(--lo-accent);
+  border-radius: 3px;
+}
+#life-os-workspace .thought-feed-note[data-order-target="before"]::after {
+  top: 0;
+}
+#life-os-workspace .thought-feed-note[data-order-target="after"]::after {
+  bottom: 0;
+}
+#life-os-workspace.thought-ordering,
+#life-os-workspace.thought-ordering * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+#life-os-workspace .thought-order-ghost {
+  position: fixed;
+  z-index: 1200;
+  pointer-events: none;
+  padding: 12px 16px;
+  max-width: min(320px, 70vw);
+  max-height: 120px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--lo-line);
+  border-radius: 12px;
+  box-shadow: 0 6px 22px #0003;
+  background: var(--lo-surface);
+  color: var(--lo-ink);
+}
+@media (max-width: 420px) {
+  #life-os-workspace .finance-account-manager-row {
+    grid-template-columns: minmax(0, 1fr) 72px 56px;
+    gap: 6px;
+  }
+}

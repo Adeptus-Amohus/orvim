@@ -33,13 +33,13 @@ try {
   await p.locator("#settings-tab-data").click();
   assert.equal(
     await p.locator("#settings-panel-data > .settings-disclosure").count(),
-    3,
+    4,
   );
   assert.deepEqual(
     await p
       .locator("#settings-panel-data > .settings-disclosure > summary strong")
       .allTextContents(),
-    ["Копии и перенос", "Приложение", "Удаление данных"],
+    ["Резервная копия", "Синхронизация", "Приложение", "Удаление данных"],
   );
   assert.equal(
     await p
@@ -47,7 +47,7 @@ try {
         "#settings-panel-data > .settings-disclosure > .settings-data-card",
       )
       .count(),
-    6,
+    5,
   );
   const state = await p.evaluate(() => window.testRuntime.snapshot());
   await p.screenshot({ path: out + "/settings-collapsed.png" });
@@ -67,7 +67,11 @@ try {
     "delete-all-data",
   ])
     assert.equal(await p.locator("#" + id).count(), 1, id + " retained once");
-  assert.ok(await p.locator("#file-transfer-export").isVisible());
+  assert.equal(await p.locator("#file-transfer-export").isVisible(), false);
+  await p
+    .locator("#settings-panel-data > .settings-disclosure > summary")
+    .nth(1)
+    .click();
   assert.ok(await p.locator("#lan-settings").isVisible());
   await p.screenshot({ path: out + "/settings-transfer.png" });
   for (const width of [1280, 390])
@@ -93,7 +97,7 @@ try {
       {
         passed: true,
         scope:
-          "Chromium synthetic data: arrow right at two widths; 6 original settings sections in 3 groups; controls retained once; transfer/network visible; light/dark desktop/mobile; records unchanged. Native services mocked.",
+          "Chromium synthetic data: arrow right at two widths; Separated backup/sync/application/deletion groups; one restore entry; legacy controls hidden; network visible; light/dark desktop/mobile; records unchanged. Native services mocked.",
       },
       null,
       2,

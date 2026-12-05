@@ -184,12 +184,13 @@ export function installFinanceJournal(ctx, api) {
       "Charts and settings",
     );
     journal.replaceChildren();
-    const balances = accountBalances(
+    const allBalances = accountBalances(
       api.accounts(),
       state.financeLogs,
       null,
       today(),
-    ).filter((a) => a.currency === state.financeCurrency);
+    );
+    const balances = allBalances;
     const hero = make("section", "finance-journal-hero");
     hero.append(
       make("small", "aux-note", t("Всего на счетах", "Total in accounts")),
@@ -197,7 +198,9 @@ export function installFinanceJournal(ctx, api) {
         "strong",
         "finance-journal-balance",
         money(
-          balances.reduce((n, a) => n + Math.round(a.balance * 100), 0) / 100,
+          balances
+            .filter((a) => a.currency === state.financeCurrency)
+            .reduce((n, a) => n + Math.round(a.balance * 100), 0) / 100,
         ),
       ),
     );
@@ -231,6 +234,50 @@ export function installFinanceJournal(ctx, api) {
     hero.prepend(balanceHeading);
     hero.append(manage);
     journal.append(hero);
+    const currencies = [...new Set(allBalances.map((a) => a.currency))];
+    if (currencies.length > 1) {
+      const overview = make("section", "finance-currency-overview");
+      overview.setAttribute(
+        "aria-label",
+        t("Итоги по валютам", "Totals by currency"),
+      );
+      for (const code of currencies) {
+        const total =
+          allBalances
+            .filter((a) => a.currency === code)
+            .reduce((sum, a) => sum + Math.round(a.balance * 100), 0) / 100;
+        const control = action(
+          "",
+          () => {
+            const select = $("#finance-currency");
+            select.value = code;
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+          },
+          "finance-currency-total",
+        );
+        control.dataset.currency = code;
+        control.setAttribute(
+          "aria-pressed",
+          String(code === state.financeCurrency),
+        );
+        control.append(
+          make("small", "", code),
+          make("strong", "", money(total, code)),
+        );
+        overview.append(control);
+      }
+      journal.append(
+        overview,
+        make(
+          "p",
+          "aux-note",
+          t(
+            "Валюты показаны отдельно, без пересчёта по курсу.",
+            "Currencies are shown separately, without exchange-rate conversion.",
+          ),
+        ),
+      );
+    }
     const accounts = make("div", "finance-journal-accounts");
     for (const account of balances) {
       const control = action(

@@ -2,6 +2,13 @@ export function installBackupSettings(ctx, panel, ui) {
   const { make, action, services } = ctx;
   Object.assign(ctx.translations, {
     "Сохранить копию": "Save a backup",
+    "Открыть копию": "Open backup",
+    "Введите пароль, затем проверьте содержимое копии перед восстановлением. До подтверждения данные не меняются.":
+      "Enter the password, then review the backup before restoring. Data stays unchanged until confirmation.",
+    "Резервная копия": "Backup",
+    "Выберите файл копии до 160 МБ.": "Choose a backup file up to 160 MB.",
+    "Из файла JSON — с паролем или без":
+      "From a JSON file — with or without a password",
     "Все записи и изображения · с паролем":
       "All records and images · password protected",
     "Восстановить данные": "Restore data",
@@ -254,7 +261,7 @@ export function installBackupSettings(ctx, panel, ui) {
     entry.append(icon, copy, control);
     return entry;
   }
-  card.append(make("h3", "", "Копии и экспорт"));
+  card.append(make("h3", "", "Резервная копия"));
   const managerSummary = make("p", "aux-note");
   const protectedForm = ui.dialog(
       "protected-backup-dialog",
@@ -303,10 +310,10 @@ export function installBackupSettings(ctx, panel, ui) {
             schemaVersion: 1,
             ...restored,
           });
-          ctx.applyDocument(validated);
-          ctx.persistState();
-          await services.flush();
           ctx.closeDialog();
+          ui.openDataSettings();
+          card.closest("details").open = true;
+          ctx.showBackupPreview(validated);
         } else {
           const result = await services.backups(
             "exportEncrypted",
@@ -362,9 +369,9 @@ export function installBackupSettings(ctx, panel, ui) {
     password.value = repeat.value = "";
     protectedStatus.textContent = "";
     repeatField.hidden = Boolean(content);
-    protectedGo.textContent = content ? "Восстановить" : "Сохранить копию";
+    protectedGo.textContent = content ? "Открыть копию" : "Сохранить копию";
     protectedInfo.textContent = content
-      ? "Текущие записи будут заменены. Перед заменой сохранится внутренняя копия. Неверный пароль или повреждённый файл не изменят данные."
+      ? "Введите пароль, затем проверьте содержимое копии перед восстановлением. До подтверждения данные не меняются."
       : "Эта копия открывается на другом устройстве. Сохраните пароль отдельно: без него восстановить данные нельзя. Ключи API не включаются.";
     ctx.openDialog("protected-backup-dialog");
     ctx.fitDialog();
@@ -377,21 +384,7 @@ export function installBackupSettings(ctx, panel, ui) {
   saveProtected.id = "save-protected-backup";
   const restoreProtected = action(
     "Выбрать файл",
-    async () => {
-      importStatus.textContent = "";
-      try {
-        const file = await services.openFile("backup");
-        if (!file) return;
-        const content = await file.text();
-        if (JSON.parse(content).format !== "orvim-encrypted-backup")
-          throw Error(
-            "Выберите защищённую копию Orvim. Обычные JSON импортируются через импорт данных.",
-          );
-        openProtected(content);
-      } catch (error) {
-        importStatus.textContent = String(error);
-      }
-    },
+    () => ctx.root.querySelector("#backup-file").click(),
     "button",
   );
   restoreProtected.id = "restore-protected-backup";
@@ -404,50 +397,27 @@ export function installBackupSettings(ctx, panel, ui) {
     ),
     row(
       "Восстановить данные",
-      "Из сохранённой копии с паролем",
+      "Из файла JSON — с паролем или без",
       restoreProtected,
       "rotate-ccw",
     ),
   );
   if (ui.exports) {
-    const csv = ui.exports.querySelector("#export-csv"),
-      oldRow = csv?.closest("section");
-    if (csv) {
-      csv.textContent = "Скачать CSV";
-      card.append(
-        row(
-          "Таблица для анализа",
-          "Для Excel · без изображений и настроек",
-          csv,
-          "table-2",
-        ),
-      );
-      oldRow?.remove();
+    const restoreArea = make("div", "backup-restore-preview");
+    for (const id of ["backup-preview", "backup-status", "backup-undo"]) {
+      const node = ui.exports.querySelector("#" + id);
+      if (node) restoreArea.append(node);
     }
-    const formats = make("details", "settings-secondary backup-formats");
-    formats.append(
-      make("summary", "", "Дополнительные форматы"),
-      make(
-        "p",
-        "aux-note",
-        "JSON без пароля для переноса данных. Эти файлы не зашифрованы.",
-      ),
-      ui.exports,
-    );
-    card.append(formats);
+    const legacyControls = ["backup-download", "export-csv", "backup-file"]
+      .map((id) => ui.exports.querySelector("#" + id))
+      .filter(Boolean);
+    ui.exports.replaceChildren(...legacyControls);
+    ui.exports.hidden = true;
+    card.append(restoreArea, ui.exports);
   }
-  const policy = make("details", "settings-secondary backup-policy");
-  policy.append(
-    make("summary", "", "Как работает история восстановления?"),
-    summary,
-    folder,
-  );
-  card.append(
-    row("История восстановления", "", manageCopies, "history", historyInfo),
-    policy,
-    importStatus,
-  );
-  saveProtected.disabled = restoreProtected.disabled = !services.localSync;
+  ctx.openEncryptedBackup = openProtected;
+  card.append(importStatus);
+  saveProtected.disabled = !services.localSync;
   form.append(
     managerSummary,
     action(
