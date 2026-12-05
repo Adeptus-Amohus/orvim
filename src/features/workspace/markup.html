@@ -257,14 +257,16 @@
               class="project-selector cursor-interaction"
               id="project-list-toggle"
               aria-expanded="false"
-              aria-controls="project-list"
+              aria-controls="project-menu"
               aria-label="Выбрать проект"
             >
               <span id="project-selected-name" data-user-content
                 >Выберите проект</span
               >
-              <i data-lucide="chevron-right" aria-hidden="true"></i>
+              <i data-lucide="folder" aria-hidden="true"></i>
             </button>
+          </div>
+          <div class="project-menu" id="project-menu" hidden>
             <button
               type="button"
               class="text-button cursor-interaction"
@@ -272,8 +274,8 @@
             >
               + Проект
             </button>
+            <div class="project-list" id="project-list"></div>
           </div>
-          <div class="project-list" id="project-list" hidden></div>
         </section>
         <section class="project-detail">
           <div class="panel project-hero" id="project-hero" data-tone="pine">

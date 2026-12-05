@@ -1794,7 +1794,7 @@ export function installDatabase(ctx) {
       ["links", "Ссылки", "Links"],
     ];
     // Keep a real entry point for adding the first material to an empty project.
-    available.push(["materials", "Материалы", "Materials"]);
+    available.push(["materials", "Файлы", "Files"]);
     if (!available.some(([key]) => key === projectTab)) projectTab = "tasks";
     tabs.replaceChildren();
     for (const [key, ru, en] of available) {

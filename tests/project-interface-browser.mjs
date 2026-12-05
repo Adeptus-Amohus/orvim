@@ -193,7 +193,7 @@ try {
   await p.screenshot({ path: root + "/desktop-tabs.png", fullPage: true });
   await p
     .locator("#project-section-tabs button")
-    .filter({ hasText: "Материалы", exact: true })
+    .filter({ hasText: "Файлы", exact: true })
     .click();
   assert.equal(
     await p.locator("#project-materials .db-material-row:visible").count(),
@@ -217,13 +217,11 @@ try {
       (t) => t.priority === "high",
     ),
   );
-  await p
-    .locator("#backup-file")
-    .setInputFiles({
-      name: "projects-roundtrip.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(exported)),
-    });
+  await p.locator("#backup-file").setInputFiles({
+    name: "projects-roundtrip.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(exported)),
+  });
   await p.waitForFunction(
     () => !document.querySelector("#backup-preview").hidden,
   );

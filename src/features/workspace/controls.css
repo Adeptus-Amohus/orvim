@@ -866,3 +866,104 @@
 #life-os-workspace #projects-screen .project-card-title .task-check {
   margin-top: 2px;
 }
+/* Match the selected Orvim appearance, including production CSS on a dark OS. */
+#life-os-workspace[data-rendered-appearance="light"] #projects-screen {
+  --project-plan-bg: #fbf4db;
+  --project-plan-dot: #9b7619;
+  --project-active-bg: #e5f3fa;
+  --project-active-dot: #237da0;
+  --project-done-bg: #e4f2e9;
+  --project-done-dot: #177b51;
+  --project-tag-yellow: #f9edc6;
+  --project-tag-blue: #dceef9;
+  --project-tag-green: #dcefe2;
+  --project-tag-red: #fae1dc;
+}
+#life-os-workspace[data-rendered-appearance="dark"] #projects-screen {
+  --project-plan-bg: #393322;
+  --project-plan-dot: #e3be59;
+  --project-active-bg: #223846;
+  --project-active-dot: #82d5f2;
+  --project-done-bg: #23372c;
+  --project-done-dot: #68c596;
+  --project-tag-yellow: #493e23;
+  --project-tag-blue: #233f50;
+  --project-tag-green: #263f32;
+  --project-tag-red: #502e2b;
+}
+#life-os-workspace #projects-screen .project-column {
+  --stage-bg: var(--project-plan-bg);
+  --stage-color: var(--project-plan-dot);
+}
+#life-os-workspace #projects-screen .project-column[data-stage="active"] {
+  --stage-bg: var(--project-active-bg);
+  --stage-color: var(--project-active-dot);
+}
+#life-os-workspace #projects-screen .project-column[data-stage="done"] {
+  --stage-bg: var(--project-done-bg);
+  --stage-color: var(--project-done-dot);
+}
+#life-os-workspace #projects-screen .project-property-tag[data-value="planned"],
+#life-os-workspace #projects-screen .project-property-tag[data-value="medium"] {
+  background: var(--project-tag-yellow);
+}
+#life-os-workspace #projects-screen .project-property-tag[data-value="active"] {
+  background: var(--project-tag-blue);
+}
+#life-os-workspace #projects-screen .project-property-tag[data-value="done"],
+#life-os-workspace #projects-screen .project-property-tag[data-value="low"] {
+  background: var(--project-tag-green);
+}
+#life-os-workspace #projects-screen .project-property-tag[data-value="high"] {
+  background: var(--project-tag-red);
+}
+#life-os-workspace #projects-screen .projects-layout {
+  position: relative;
+}
+#life-os-workspace #projects-screen .project-list-panel {
+  position: absolute;
+  top: 6px;
+  right: 84px;
+  z-index: 15;
+}
+#life-os-workspace #projects-screen .project-selector {
+  width: 40px;
+  min-height: 40px;
+  padding: 8px;
+  display: grid;
+  place-items: center;
+}
+#life-os-workspace #projects-screen #project-selected-name {
+  display: none;
+}
+#life-os-workspace #projects-screen .project-selector svg {
+  width: 20px;
+  height: 20px;
+}
+#life-os-workspace #projects-screen .project-hero h2 {
+  margin-right: 140px;
+}
+#life-os-workspace #projects-screen .project-menu {
+  position: absolute;
+  top: 44px;
+  right: -70px;
+  width: min(340px, calc(100vw - 40px));
+  padding: 10px;
+  background: var(--lo-surface);
+  border: 1px solid var(--lo-line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #0002;
+}
+#life-os-workspace #projects-screen .project-menu #project-add {
+  width: 100%;
+  text-align: left;
+  min-height: 44px;
+  padding: 10px;
+  border-bottom: 1px solid var(--lo-line);
+  border-radius: 0;
+}
+#life-os-workspace #projects-screen .project-menu .project-list {
+  max-height: min(50vh, 400px);
+  overflow: auto;
+  margin-top: 6px;
+}

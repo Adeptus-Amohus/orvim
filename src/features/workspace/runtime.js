@@ -4120,11 +4120,11 @@ export function mountWorkspace(root, initialDocument, services) {
     return projects.find((project) => project.name === name)?.tone || "sun";
   }
   function collapseProjectList() {
-    $("#project-list").hidden = true;
+    $("#project-menu").hidden = true;
     $("#project-list-toggle").setAttribute("aria-expanded", "false");
   }
   listen($("#project-list-toggle"), "click", () => {
-    const list = $("#project-list");
+    const list = $("#project-menu");
     list.hidden = !list.hidden;
     $("#project-list-toggle").setAttribute(
       "aria-expanded",
@@ -4135,7 +4135,7 @@ export function mountWorkspace(root, initialDocument, services) {
     if (!event.target.closest(".project-list-panel")) collapseProjectList();
   });
   listen($(".project-list-panel"), "keydown", (event) => {
-    if (event.key !== "Escape" || $("#project-list").hidden) return;
+    if (event.key !== "Escape" || $("#project-menu").hidden) return;
     event.preventDefault();
     collapseProjectList();
     $("#project-list-toggle").focus();
@@ -4182,7 +4182,7 @@ export function mountWorkspace(root, initialDocument, services) {
     const project = projects.find((item) => item.id === selectedProjectId);
     $("#project-selected-name").textContent =
       project?.name || "Выберите проект";
-    $("#project-list-toggle").disabled = !projects.length;
+    $("#project-list-toggle").disabled = false;
     $("#project-name").textContent = project?.name || "Выберите проект";
     $("#project-description").textContent =
       project?.description ||
@@ -4671,9 +4671,10 @@ export function mountWorkspace(root, initialDocument, services) {
       event.preventDefault();
     }
   });
-  listen($("#project-add"), "click", (event) =>
-    openProjectDialog(null, event.currentTarget),
-  );
+  listen($("#project-add"), "click", (event) => {
+    collapseProjectList();
+    openProjectDialog(null, $("#project-list-toggle"));
+  });
   listen($("#project-edit"), "click", (event) =>
     openProjectDialog(
       projects.find((project) => project.id === selectedProjectId),
