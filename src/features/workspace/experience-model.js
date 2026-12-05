@@ -3,6 +3,53 @@ import { ledgerError } from "./finance-ledger.js";
 export const foodNumbers = ["calories", "protein", "fat", "carbs"];
 export const roundAmount = (value) => Math.round(value * 100) / 100;
 
+// Old definitions have no type. Infer custom categories from their history;
+// known spending categories must not become income defaults because of an old mistake.
+export function financeCategoryType(name, definitions = [], rows = []) {
+  const saved = definitions.find((item) => item.name === name)?.type;
+  if (["expense", "income", "both"].includes(saved)) return saved;
+  const key = String(name).trim().toLocaleLowerCase("ru");
+  if (["другое", "other"].includes(key)) return "both";
+  if (
+    [
+      "зарплата",
+      "работа",
+      "подработка",
+      "проценты",
+      "продажа",
+      "salary",
+      "income",
+      "interest",
+    ].includes(key)
+  )
+    return "income";
+  if (
+    [
+      "еда",
+      "питание",
+      "транспорт",
+      "дом",
+      "здоровье",
+      "покупки",
+      "подарки",
+      "food",
+      "transport",
+      "health",
+      "shopping",
+    ].includes(key)
+  )
+    return "expense";
+  const types = new Set(
+    rows
+      .filter(
+        (row) =>
+          row.category === name && ["income", "expense"].includes(row.type),
+      )
+      .map((row) => row.type),
+  );
+  return types.size === 2 ? "both" : types.has("income") ? "income" : "expense";
+}
+
 export function foodPortion(values, grams, basis) {
   const factor = basis === "100g" ? grams / 100 : 1;
   return Object.fromEntries(
@@ -53,6 +100,15 @@ export function accountBalances(accounts, rows, currency, through) {
 }
 
 export function validateExperienceData(data) {
+  if (
+    Array.isArray(data.financeCategories) &&
+    data.financeCategories.some(
+      (item) =>
+        item?.type !== undefined &&
+        !["income", "expense", "both"].includes(item.type),
+    )
+  )
+    throw Error("Некорректные категории финансов.");
   const number = (v, min, max) =>
     typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
   for (const item of [...(data.foodLogs || []), ...(data.savedMeals || [])]) {

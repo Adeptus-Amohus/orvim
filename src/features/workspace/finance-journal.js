@@ -78,10 +78,25 @@ export function installFinanceJournal(ctx, api) {
   }
   const totals = make("p", "finance-journal-totals");
   const history = make("div", "finance-journal-history");
+  history.tabIndex = 0;
+  history.setAttribute("role", "region");
+  history.setAttribute("aria-label", t("Операции", "Transactions"));
+  let historyLimit = 200,
+    matchedCount = 0;
+  listen(history, "scroll", () => {
+    if (
+      historyLimit < matchedCount &&
+      history.scrollTop + history.clientHeight >= history.scrollHeight - 80
+    ) {
+      historyLimit += 200;
+      renderHistory();
+    }
+  });
   function renderHistory() {
     const rows = state.financeLogs
       .filter(matches)
       .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    matchedCount = rows.length;
     const sum = (type) =>
       rows
         .filter((row) => row.type === type)
@@ -94,7 +109,7 @@ export function installFinanceJournal(ctx, api) {
       money(sum("income"));
     history.replaceChildren();
     let date = "";
-    for (const row of rows.slice(0, 200)) {
+    for (const row of rows.slice(0, historyLimit)) {
       if (date !== row.date) {
         date = row.date;
         history.append(
@@ -152,15 +167,15 @@ export function installFinanceJournal(ctx, api) {
           ),
         ),
       );
-    if (rows.length > 200)
+    if (rows.length > historyLimit)
       history.append(
-        make(
-          "p",
-          "aux-note",
-          t(
-            "Уточните период или поиск, чтобы увидеть остальные операции.",
-            "Narrow the period or search to see remaining transactions.",
-          ),
+        action(
+          t("Показать ещё", "Show more"),
+          () => {
+            historyLimit += 200;
+            renderHistory();
+          },
+          "button finance-history-more",
         ),
       );
   }
@@ -172,7 +187,11 @@ export function installFinanceJournal(ctx, api) {
         currency: state.financeCurrency,
         accountKey:
           api.selectedAccount() || state.uiPreferences.lastFinanceAccount,
-        category: category || "Еда",
+        category: ctx.financeCategoryNames(type).includes(category)
+          ? category
+          : type === "income"
+            ? "Зарплата"
+            : "Еда",
       },
       null,
       true,
@@ -376,6 +395,8 @@ export function installFinanceJournal(ctx, api) {
     search.value = query;
     listen(search, "input", () => {
       query = search.value;
+      historyLimit = 200;
+      history.scrollTop = 0;
       renderHistory();
     });
     const searchBar = make("div", "finance-search-bar"),
@@ -405,6 +426,8 @@ export function installFinanceJournal(ctx, api) {
     filterSummary.dataset.active = String(Boolean(category));
     listen(select, "change", () => {
       category = select.value;
+      historyLimit = 200;
+      history.scrollTop = 0;
       filterSummary.dataset.active = String(Boolean(category));
       filterMenu.open = false;
       filterSummary.focus();

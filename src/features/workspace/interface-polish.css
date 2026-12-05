@@ -746,3 +746,23 @@
     gap: 6px;
   }
 }
+#life-os-workspace .finance-journal-history {
+  block-size: clamp(220px, 44dvh, 480px);
+  min-block-size: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: auto;
+  overflow-anchor: none;
+}
+#life-os-workspace .finance-journal-day {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--lo-surface);
+  padding: 8px 0;
+}
+#life-os-workspace .finance-history-more {
+  margin: 12px 0;
+  min-height: 44px;
+}

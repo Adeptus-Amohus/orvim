@@ -1,3 +1,4 @@
+import { financeCategoryType } from "./experience-model.js";
 import { installBackdropClose } from "./backdrop-close.js";
 import { numberFormat } from "./formatters.js";
 import {
@@ -876,7 +877,7 @@ export function installUpgrades(ctx) {
       ? "Изменить операцию"
       : "Новая операция";
     ctx.experience()?.openFinance(item, copy);
-    renderCategoryOptions();
+    selectFinanceCategory(Boolean(editingFinance));
     openDialog("finance-dialog", opener);
     financeAmount.focus();
   }
@@ -978,7 +979,11 @@ export function installUpgrades(ctx) {
     state.financeCategories = Object.entries({
       ...categoryColors,
       Зарплата: "#379768",
-    }).map(([name, color]) => ({ name, color }));
+    }).map(([name, color]) => ({
+      name,
+      color,
+      type: financeCategoryType(name),
+    }));
   function categoryColor(name) {
     const saved = state.financeCategories.find((item) => item.name === name);
     if (saved) return saved.color;
@@ -1002,6 +1007,12 @@ export function installUpgrades(ctx) {
     ),
     categoryList = make("div", "finance-category-editor-list"),
     categoryName = field(categoryForm, "Название", "finance-category-name"),
+    categoryKind = field(
+      categoryForm,
+      "Тип категории",
+      "finance-category-type",
+      "select",
+    ),
     categoryTint = field(
       categoryForm,
       "Цвет",
@@ -1010,6 +1021,15 @@ export function installUpgrades(ctx) {
       "#478fca",
     );
   categoryForm.querySelector(".dialog-head").after(categoryList);
+  for (const [value, label] of [
+    ["expense", "Расход"],
+    ["income", "Доход"],
+    ["both", "Расход и доход"],
+  ]) {
+    const option = make("option", "", label);
+    option.value = value;
+    categoryKind.append(option);
+  }
   categoryName.required = true;
   categoryName.maxLength = 100;
   const categoryError = make("p", "error");
@@ -1024,6 +1044,8 @@ export function installUpgrades(ctx) {
     () => {
       editingCategoryName = null;
       categoryName.value = "";
+      categoryKind.value =
+        financeType.value === "income" ? "income" : "expense";
       categoryTint.value = "#478fca";
       categoryError.hidden = true;
       categoryName.focus();
@@ -1031,20 +1053,57 @@ export function installUpgrades(ctx) {
     "text-button",
   );
   categoryButtons.prepend(categoryCancelEdit);
-  function categoryNames() {
-    return [
+  function categoryNames(type) {
+    const names = [
       ...new Set([
         ...state.financeCategories.map((item) => item.name),
         "Другое",
         ...state.financeLogs.map((item) => financeCategoryName(item.category)),
       ]),
     ];
+    return ["expense", "income"].includes(type)
+      ? names.filter((name) =>
+          [type, "both"].includes(
+            financeCategoryType(
+              name,
+              state.financeCategories,
+              state.financeLogs,
+            ),
+          ),
+        )
+      : names;
   }
+  const categoryLegacy = make("small", "aux-note");
+  categoryLegacy.hidden = true;
+  categoryField.append(categoryLegacy);
+  function selectFinanceCategory(preserve = false) {
+    const type = financeType.value;
+    if (type === "transfer") return;
+    const names = categoryNames(type),
+      valid = names.includes(financeCategory.value);
+    categoryLegacy.hidden = !preserve || valid;
+    categoryLegacy.textContent = ctx.translate(
+      "Категория старой записи сохранена. Можно выбрать новую.",
+      "The original category is preserved. You can choose a new one.",
+    );
+    if (!preserve && !valid)
+      financeCategory.value =
+        names.find(
+          (name) => name === (type === "income" ? "Зарплата" : "Еда"),
+        ) ||
+        names[0] ||
+        "Другое";
+    renderCategoryOptions();
+  }
+  listen(financeType, "change", () => {
+    hideCategoryPicker();
+    selectFinanceCategory();
+  });
   function renderCategoryOptions() {
     categoryLabel.textContent = financeCategory.value || "Другое";
     categoryOptions.replaceChildren();
     const query = categorySearch.value.trim().toLocaleLowerCase();
-    for (const name of categoryNames().filter((name) =>
+    for (const name of categoryNames(financeType.value).filter((name) =>
       name.toLocaleLowerCase().includes(query),
     )) {
       const option = action(
@@ -1074,7 +1133,8 @@ export function installUpgrades(ctx) {
   function openCategoryManager(opener, fromEntry = false) {
     returnToFinance = fromEntry;
     editingCategoryName = null;
-    categoryName.value = fromEntry ? financeCategory.value : "";
+    categoryName.value = "";
+    categoryKind.value = financeType.value === "income" ? "income" : "expense";
     categoryTint.value = categoryColor(categoryName.value || "Другое");
     categoryError.hidden = true;
     renderCategoryManager();
@@ -1103,13 +1163,20 @@ export function installUpgrades(ctx) {
   );
   function renderCategoryManager() {
     categoryList.replaceChildren();
-    for (const name of categoryNames()) {
+    for (const name of categoryNames(
+      returnToFinance ? financeType.value : undefined,
+    )) {
       const row = make("div", "category-editor-row"),
         copy = action(
           "",
           () => {
             editingCategoryName = name;
             categoryName.value = name;
+            categoryKind.value = financeCategoryType(
+              name,
+              state.financeCategories,
+              state.financeLogs,
+            );
             categoryTint.value = categoryColor(name);
             categoryError.hidden = true;
             categoryName.focus();
@@ -1200,7 +1267,11 @@ export function installUpgrades(ctx) {
     const index = state.financeCategories.findIndex(
       (item) => item.name === editingCategoryName,
     );
-    const record = { name, color: categoryTint.value };
+    const record = {
+      name,
+      color: categoryTint.value,
+      type: categoryKind.value,
+    };
     if (index >= 0) state.financeCategories[index] = record;
     else state.financeCategories.push(record);
     if (editingCategoryName && editingCategoryName !== name)
@@ -1210,6 +1281,7 @@ export function installUpgrades(ctx) {
         if (financeCategoryName(item.category) === editingCategoryName)
           item.category = name;
     financeCategory.value = name;
+    selectFinanceCategory();
     editingCategoryName = name;
     renderCategoryOptions();
     renderFinances();
@@ -1227,6 +1299,11 @@ export function installUpgrades(ctx) {
   renderCategoryOptions();
   Object.assign(ctx.translations, {
     "Категории финансов": "Finance categories",
+    "Тип категории": "Category type",
+    "Расход и доход": "Expense and income",
+    "Некорректные категории финансов.": "Invalid finance categories.",
+    "Категория старой записи сохранена. Можно выбрать новую.":
+      "The original category is preserved. You can choose a new one.",
     Категории: "Categories",
     Цвет: "Color",
     "+ Своя категория": "+ Custom category",

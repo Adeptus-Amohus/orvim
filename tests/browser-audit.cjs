@@ -166,6 +166,7 @@ async function scenario(label, run) {
     }));
     d.financeCategories = Array.from({ length: 45 }, (_, i) => ({
       name: i < 2 ? ["Еда", "Работа"][i] : "Категория " + i,
+      type: i === 1 || i === 44 ? "income" : "expense",
       color: ["#31936b", "#ac7e47", "#678abb"][i % 3],
     }));
     d.thoughts = [

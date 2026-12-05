@@ -36,12 +36,13 @@ try {
     "workspace-followup-browser",
     "controls-finance-browser",
     "settings-data-browser",
+    "finance-scroll-browser",
   ]) {
     const code = await new Promise((resolve) => {
       const child = spawn(
         process.execPath,
         [
-          `tests/${name}.${name.startsWith("project-") || ["interface-polish-browser", "dialog-selection-browser", "settings-compact-browser", "workspace-followup-browser", "controls-finance-browser", "settings-data-browser"].includes(name) ? "mjs" : "cjs"}`,
+          `tests/${name}.${name.startsWith("project-") || ["interface-polish-browser", "dialog-selection-browser", "settings-compact-browser", "workspace-followup-browser", "controls-finance-browser", "settings-data-browser", "finance-scroll-browser"].includes(name) ? "mjs" : "cjs"}`,
         ],
         {
           stdio: "inherit",

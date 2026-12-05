@@ -7704,7 +7704,7 @@ export function mountWorkspace(root, initialDocument, services) {
       upgrades?.openFinance(item, opener, copy),
     renderFinances: () => upgrades?.renderFinances(),
     financePeriod: () => upgrades?.financePeriod(),
-    financeCategoryNames: () => upgrades?.categoryNames() || [],
+    financeCategoryNames: (type) => upgrades?.categoryNames(type) || [],
     experience: () => experience,
     moveEntityDay: (kind, item, date) => {
       const before = item.date;
