@@ -435,6 +435,7 @@ export function installDatabase(ctx) {
     (event) => ctx.openDialog("project-actions-dialog", event.currentTarget),
   );
   actionsOpen.id = "project-actions-open";
+  actionsOpen.hidden = true;
   $(".project-header-actions").append(actionsOpen);
   projectActions.append(
     button(t("Изменить проект", "Edit project"), () => {
@@ -1782,15 +1783,9 @@ export function installDatabase(ctx) {
     const refs = (project?.materialIds || [])
       .map((id) => items.find((item) => item.id === id))
       .filter(Boolean);
-    const category = (item) =>
-      safeUrl(item.url)
-        ? "links"
-        : item.attachments?.length
-          ? "materials"
-          : "docs";
+    const category = (item) => (safeUrl(item.url) ? "links" : "materials");
     const available = [
       ["tasks", "Задачи", "Tasks"],
-      ["docs", "Документы", "Docs"],
       ["links", "Ссылки", "Links"],
     ];
     // Keep a real entry point for adding the first material to an empty project.
@@ -1834,30 +1829,23 @@ export function installDatabase(ctx) {
     const add = host.querySelector(".project-material-add");
     if (add)
       add.textContent =
-        projectTab === "docs"
-          ? t("+ Документ", "+ Document")
-          : projectTab === "links"
-            ? t("+ Ссылка", "+ Link")
-            : t("+ Материал", "+ Material");
+        projectTab === "links"
+          ? t("+ Ссылка", "+ Link")
+          : t("+ Материал", "+ Material");
     if (!refs.some((item) => category(item) === projectTab)) {
       block?.append(
         make(
           "p",
           "project-material-empty",
-          projectTab === "docs"
+          projectTab === "links"
             ? t(
-                "Документов пока нет. Добавьте заметку или описание.",
-                "No documents yet. Add a note or description.",
+                "Ссылок пока нет. Добавьте адрес полезного ресурса.",
+                "No links yet. Add a useful resource URL.",
               )
-            : projectTab === "links"
-              ? t(
-                  "Ссылок пока нет. Добавьте адрес полезного ресурса.",
-                  "No links yet. Add a useful resource URL.",
-                )
-              : t(
-                  "Файлов пока нет. Добавьте материал с вложением.",
-                  "No files yet. Add a material with an attachment.",
-                ),
+            : t(
+                "Пока нет файлов и заметок. Добавьте материал проекта.",
+                "No files or notes yet. Add a project material.",
+              ),
         ),
       );
     }

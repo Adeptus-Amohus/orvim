@@ -170,7 +170,10 @@ export function installFinanceJournal(ctx, api) {
     );
   }
   function render() {
-    advanced.querySelector("summary").textContent = t("Графики и настройки", "Charts and settings");
+    advanced.querySelector("summary").textContent = t(
+      "Графики и настройки",
+      "Charts and settings",
+    );
     journal.replaceChildren();
     const balances = accountBalances(
       api.accounts(),
@@ -305,6 +308,7 @@ export function installFinanceJournal(ctx, api) {
     }
     journal.append(make("h3", "", t("Операции", "Transactions")));
     const search = make("input");
+    search.className = "finance-transaction-search";
     search.type = "search";
     search.placeholder = t("Название или категория", "Name or category");
     search.setAttribute("aria-label", search.placeholder);

@@ -37,6 +37,7 @@ import "../styles/application.css";
 import "../features/workspace/controls.css";
 import "../features/workspace/refinements.css";
 import "../features/workspace/approved-finance.css";
+import "../features/workspace/interface-polish.css";
 import "@fontsource/nunito/cyrillic-400.css";
 import "@fontsource/nunito/cyrillic-500.css";
 import "@fontsource/nunito/cyrillic-600.css";

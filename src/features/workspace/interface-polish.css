@@ -1,0 +1,247 @@
+/* Shared quiet surfaces; keep input boundaries, content and keyboard focus. */
+#life-os-workspace #projects-screen .project-list-panel {
+  left: 0;
+  right: auto;
+  top: 4px;
+}
+#life-os-workspace #projects-screen .project-selector {
+  border: 0;
+  background: transparent;
+}
+#life-os-workspace #projects-screen .project-menu {
+  left: 0;
+  right: auto;
+}
+#life-os-workspace #projects-screen #project-name {
+  display: block;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+  margin: 0 0 6px 48px;
+  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: 6px;
+}
+#life-os-workspace #projects-screen #project-name:focus {
+  outline: none;
+}
+#life-os-workspace #projects-screen #project-name:focus-visible {
+  outline: 2px solid var(--lo-accent);
+  outline-offset: 4px;
+}
+#life-os-workspace #projects-screen .project-header-actions {
+  display: none;
+}
+#life-os-workspace #projects-screen .project-table .project-column {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+#life-os-workspace #projects-screen .project-table .project-column-body {
+  display: block;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  gap: 0;
+  padding: 0;
+}
+#life-os-workspace
+  #projects-screen
+  .project-table
+  .project-column[data-stage="done"]
+  .project-column-head {
+  display: flex;
+  padding: 14px 4px 6px;
+  margin: 0;
+  border-top: 1px solid var(--lo-line);
+}
+#life-os-workspace
+  #projects-screen
+  .project-table
+  .project-column[data-stage="done"]
+  .project-column-head::after {
+  display: none;
+}
+#life-os-workspace #projects-screen .project-table .project-drag-handle {
+  display: none;
+}
+#life-os-workspace #projects-screen .project-table .project-item-name {
+  cursor: grab;
+  touch-action: none;
+}
+#life-os-workspace #projects-screen .project-sort-button {
+  border: 0;
+  background: transparent;
+  color: var(--lo-muted);
+  padding: 6px 0;
+  min-height: 36px;
+  text-align: left;
+  font-size: 13px;
+}
+#life-os-workspace #projects-screen .project-sort-button:hover {
+  color: var(--lo-ink);
+}
+#life-os-workspace .project-drag-ghost {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  background: var(--lo-surface);
+  color: var(--lo-ink);
+  border: 1px solid var(--lo-line);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px #0002;
+  max-height: 150px;
+  overflow: hidden;
+}
+#life-os-workspace .project-drag-ghost strong {
+  font-size: 15px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace .project-drag-ghost small {
+  color: var(--lo-muted);
+  font-size: 12px;
+}
+#life-os-workspace .project-drop-slot {
+  height: 6px;
+  flex: 0 0 6px;
+  opacity: 0.55;
+}
+#life-os-workspace :is(#life-screen, #archive-screen) .panel {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 14px 0;
+  min-height: 0;
+}
+#life-os-workspace #life-screen .life-tile {
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+  background: var(--lo-soft);
+}
+#life-os-workspace #archive-screen .db-collection-row {
+  border: 0;
+  border-bottom: 1px solid var(--lo-line);
+  border-radius: 0;
+  min-height: 48px;
+}
+#life-os-workspace #archive-screen .archive-card {
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+}
+#life-os-workspace #thoughts-screen .thought-feed-capture {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  margin-bottom: 16px;
+}
+#life-os-workspace #thoughts-screen .thought-feed-note {
+  border: 0;
+  border-bottom: 1px solid var(--lo-line);
+  border-radius: 0;
+  background: transparent;
+  padding: 14px 8px;
+}
+#life-os-workspace #thoughts-screen .thought-feed-note[aria-pressed="true"] {
+  background: var(--lo-soft);
+  border-radius: 8px;
+}
+#life-os-workspace #thoughts-screen .thought-feed-detail {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+#life-os-workspace .finance-journal .finance-transaction-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--lo-soft);
+  color: var(--lo-ink);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  box-shadow: none;
+}
+#life-os-workspace .finance-journal .finance-transaction-search:focus {
+  border-color: var(--lo-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--lo-accent-soft);
+}
+#life-os-workspace .finance-journal-history {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+@media (max-width: 720px) {
+  #life-os-workspace :is(#life-screen, #archive-screen) .panel {
+    padding: 10px 0;
+  }
+  #life-os-workspace #projects-screen #project-name {
+    font-size: 24px;
+  }
+}
+/* Life overview: compact, consistently aligned tiles and a separate check-in row. */
+#life-os-workspace #life-screen #life-overview {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0;
+  max-width: none;
+}
+#life-os-workspace #life-screen #life-overview .life-tile {
+  min-height: 155px;
+  padding: 20px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+}
+#life-os-workspace #life-screen #life-overview .life-core {
+  position: static;
+  transform: none;
+  grid-column: 1/-1;
+  width: auto;
+  height: auto;
+  min-height: 64px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--lo-soft);
+  flex-direction: row;
+  gap: 12px;
+  padding: 10px 16px;
+}
+#life-os-workspace #life-screen #life-overview .life-core-caption {
+  font-size: 14px;
+}
+@media (max-width: 900px) {
+  #life-os-workspace #life-screen #life-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+#life-os-workspace #life-screen #life-overview {
+  align-content: start;
+  padding: 0;
+  min-height: 0;
+  height: auto;
+}
+#life-os-workspace #projects-screen .project-selector svg {
+  transform: none;
+}
+#life-os-workspace
+  #projects-screen
+  .project-selector[aria-expanded="true"]
+  svg {
+  transform: rotate(180deg);
+}
+#life-os-workspace #life-screen:not(:has(.life-detail-header:not([hidden]))) {
+  min-height: 0;
+  justify-content: flex-start;
+}

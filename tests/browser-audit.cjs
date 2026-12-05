@@ -490,10 +490,12 @@ async function scenario(label, run) {
     await page
       .locator('#finance-accounts-dialog button[type="submit"]')
       .click();
-    await page.getByRole("button", {name:"+ Доход",exact:true}).click();
+    await page.getByRole("button", { name: "+ Доход", exact: true }).click();
 
-
-    await page.locator(".finance-payment-option").filter({hasText:"Счёт проверки"}).click();
+    await page
+      .locator(".finance-payment-option")
+      .filter({ hasText: "Счёт проверки" })
+      .click();
     await page.locator(".finance-category-trigger").click();
     check(
       (await page.locator(".finance-category-options").boundingBox()).height <=
@@ -566,11 +568,15 @@ async function scenario(label, run) {
       await layout("event-form", true);
       await close();
       await nav("projects");
+      await page.locator("#project-list-toggle").click();
       await page.locator("#project-add").click();
       await layout("project-form", true);
       await close();
       await nav("archive");
-      await page.locator("#archive-categories .archive-category").first().click();
+      await page
+        .locator("#archive-categories .archive-category")
+        .first()
+        .click();
       await page.locator("#archive-item-add").click();
       await layout("database-form", true);
       await close();

@@ -4140,6 +4140,8 @@ export function mountWorkspace(root, initialDocument, services) {
     collapseProjectList();
     $("#project-list-toggle").focus();
   });
+  let projectSort = "manual",
+    projectSortDirection = 1;
   function renderProjects() {
     if (activePage !== "projects") return;
     const list = $("#project-list");
@@ -4209,7 +4211,7 @@ export function mountWorkspace(root, initialDocument, services) {
       "Готово " + done + " из " + items.length;
     $("#project-task-add").disabled = !project;
     $("#project-edit").disabled = !project || project.system === "unassigned";
-    $("#project-remove").hidden = project?.system === "unassigned";
+    $("#project-remove").hidden = true;
     $("#project-remove").disabled = !project || project.system === "unassigned";
     $(".project-section-head h3").textContent =
       extraState.projectView === "list" ? "Задачи" : "Этапы";
@@ -4219,10 +4221,51 @@ export function mountWorkspace(root, initialDocument, services) {
     host.className = table ? "project-table" : "project-board";
     if (table) {
       const header = make("div", "project-table-head");
-      for (const label of effectiveLanguage() === "en"
-        ? ["Task", "Status", "Date / time", "Priority"]
-        : ["Задача", "Статус", "Дата / время", "Приоритет"])
-        header.append(make("span", "", label));
+      const labels =
+        effectiveLanguage() === "en"
+          ? ["Task", "Status", "Date / time", "Priority"]
+          : ["Задача", "Статус", "Дата / время", "Приоритет"];
+      labels.forEach((label, index) => {
+        const key = ["manual", "status", "date", "priority"][index];
+        const cell = make("span", "project-sort-cell");
+        if (index) {
+          const control = action(
+            label +
+              (projectSort === key
+                ? projectSortDirection === 1
+                  ? " ↑"
+                  : " ↓"
+                : " ↕"),
+            () => {
+              projectSortDirection =
+                projectSort === key ? -projectSortDirection : 1;
+              projectSort = key;
+              renderProjects();
+            },
+            "project-sort-button",
+          );
+          cell.setAttribute(
+            "aria-sort",
+            projectSort === key
+              ? projectSortDirection === 1
+                ? "ascending"
+                : "descending"
+              : "none",
+          );
+          cell.append(control);
+        } else
+          cell.append(
+            action(
+              label + " ↕",
+              () => {
+                projectSort = "manual";
+                renderProjects();
+              },
+              "project-sort-button",
+            ),
+          );
+        header.append(cell);
+      });
       host.append(header);
     }
 
@@ -4233,13 +4276,37 @@ export function mountWorkspace(root, initialDocument, services) {
       ],
       stageOf = (item) =>
         item.done ? "done" : item.status === "active" ? "active" : "planned";
-    stages.forEach(([stage, label]) => {
+    const groups = table
+      ? [
+          ["pending", effectiveLanguage() === "en" ? "Open" : "Не завершено"],
+          stages[2],
+        ]
+      : stages;
+    groups.forEach(([stage, label]) => {
       const column = make("section", "project-column"),
         group = items
-          .filter(({ item }) => stageOf(item) === stage)
-          .sort(
-            (a, b) => (a.item.order ?? Infinity) - (b.item.order ?? Infinity),
-          ),
+          .filter(({ item }) =>
+            stage === "pending" ? !item.done : stageOf(item) === stage,
+          )
+          .sort((a, b) => {
+            if (table && projectSort !== "manual") {
+              const value = (item) =>
+                projectSort === "date"
+                  ? (item.date || "9999-99-99") + (item.start || "")
+                  : projectSort === "status"
+                    ? item.status === "active"
+                      ? 1
+                      : 0
+                    : ({ high: 0, medium: 1, low: 2, none: 3 }[item.priority] ??
+                      3);
+              const av = value(a.item),
+                bv = value(b.item);
+              const result =
+                typeof av === "string" ? av.localeCompare(bv) : av - bv;
+              if (result) return result * projectSortDirection;
+            }
+            return (a.item.order ?? Infinity) - (b.item.order ?? Infinity);
+          }),
         heading = make("h4", "project-column-head", label);
       column.dataset.stage = stage;
       heading.replaceChildren();
@@ -4459,7 +4526,22 @@ export function mountWorkspace(root, initialDocument, services) {
     persistState();
     applyLanguage();
   });
-  let projectDrag = null;
+  let projectDrag = null,
+    projectSuppressClickUntil = 0;
+  listen(
+    root,
+    "click",
+    (event) => {
+      if (
+        performance.now() < projectSuppressClickUntil &&
+        event.target.closest(".project-board-card")
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    },
+    true,
+  );
   function projectStage(item) {
     return item.done ? "done" : item.status === "active" ? "active" : "planned";
   }
@@ -4480,10 +4562,9 @@ export function mountWorkspace(root, initialDocument, services) {
         projectDrag ||
         event.button !== 0 ||
         (event.target.closest("button,input,select,textarea") &&
-          !event.target.closest(".project-drag-handle"))
+          !event.target.closest(".project-drag-handle,.project-item-name"))
       )
         return;
-      event.preventDefault();
       projectDrag = {
         card,
         kind,
@@ -4494,9 +4575,6 @@ export function mountWorkspace(root, initialDocument, services) {
         started: false,
         handle,
       };
-      try {
-        card.setPointerCapture(event.pointerId);
-      } catch (error) {}
     });
   }
   function placeProjectDrag(event) {
@@ -4509,6 +4587,9 @@ export function mountWorkspace(root, initialDocument, services) {
       return;
     if (!drag.started) {
       drag.started = true;
+      try {
+        drag.card.setPointerCapture(event.pointerId);
+      } catch {}
       all('.project-column[data-stage="done"]').forEach((column) => {
         column.querySelector(".project-column-body").hidden = false;
         column.dataset.collapsed = "false";
@@ -4517,14 +4598,24 @@ export function mountWorkspace(root, initialDocument, services) {
       drag.width = rect.width;
       drag.offsetX = Math.min(rect.width, event.clientX - rect.left);
       drag.offsetY = Math.min(rect.height, event.clientY - rect.top);
-      drag.ghost = drag.card.cloneNode(true);
-      drag.ghost.classList.add("project-drag-ghost");
+      drag.ghost = make("div", "project-drag-ghost");
+      drag.ghost.append(
+        make("strong", "", drag.item.title),
+        make(
+          "small",
+          "",
+          (drag.item.date ? shortDate(drag.item.date) : "Без даты") +
+            (drag.item.start ? " · " + drag.item.start : ""),
+        ),
+      );
       drag.ghost.setAttribute("aria-hidden", "true");
-      drag.ghost.style.width = rect.width + "px";
+      drag.ghost.style.width = Math.min(rect.width, 360) + "px";
+      drag.offsetX = Math.min(drag.offsetX, 180);
+      drag.offsetY = Math.min(drag.offsetY, 35);
       root.append(drag.ghost);
       drag.card.dataset.dragging = "true";
       drag.slot = make("div", "project-drop-slot");
-      drag.slot.style.height = rect.height + "px";
+      drag.slot.style.height = "6px";
       drag.slot.setAttribute("aria-hidden", "true");
       root.style.userSelect = "none";
     }
@@ -4607,6 +4698,7 @@ export function mountWorkspace(root, initialDocument, services) {
       return;
     flushDragMove(drag, placeProjectDrag, cancel);
     projectDrag = null;
+    if (drag.started) projectSuppressClickUntil = performance.now() + 400;
     try {
       drag.card.releasePointerCapture(drag.pointerId);
     } catch (error) {}
@@ -4639,8 +4731,14 @@ export function mountWorkspace(root, initialDocument, services) {
       kind: drag.kind,
       item: drag.item,
     });
-    drag.item.status = stage;
-    drag.item.done = stage === "done";
+    if (stage === "pending") {
+      if (drag.item.done) drag.item.status = "planned";
+      drag.item.done = false;
+    } else {
+      drag.item.status = stage;
+      drag.item.done = stage === "done";
+    }
+    if (extraState.projectView === "list") projectSort = "manual";
     if (!drag.item.done) drag.item.win = false;
     entries.forEach(({ item }, index) => (item.order = index));
     renderProjects();

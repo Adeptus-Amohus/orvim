@@ -12,10 +12,12 @@ page.on("pageerror", (error) => errors.push(error.message));
 try {
   await page.goto("http://127.0.0.1:5180/tests/browser-harness.html");
   await page.locator('[data-page="projects"]:visible').first().click();
-  assert.equal(await page.locator("#project-section-tabs button").count(), 4);
+  assert.equal(await page.locator("#project-section-tabs button").count(), 3);
   await page.locator('[data-project-view="list"]').click();
   assert.deepEqual(
-    await page.locator(".project-table-head span").allTextContents(),
+    (await page.locator(".project-table-head > span").allTextContents()).map(
+      (t) => t.replace(/[↑↓↕]/g, "").trim(),
+    ),
     ["Задача", "Статус", "Дата / время", "Приоритет"],
   );
   const title = await page.locator(".project-item-name").first().innerText();
@@ -60,7 +62,7 @@ try {
   );
   await page
     .locator("#project-section-tabs button")
-    .filter({ hasText: "Документы", exact: true })
+    .filter({ hasText: "Файлы", exact: true })
     .click();
   assert.ok(await page.locator(".project-material-empty").isVisible());
   await page.locator(".project-material-add").click();
@@ -129,7 +131,7 @@ try {
     window.testRuntime.applyRemote(d);
   });
   await page.screenshot({ path: `${out}/empty-project.png` });
-  assert.equal(await page.locator("#project-section-tabs button").count(), 4);
+  assert.equal(await page.locator("#project-section-tabs button").count(), 3);
   assert.deepEqual(errors, []);
   fs.writeFileSync(
     `${out}/refinement-check.json`,

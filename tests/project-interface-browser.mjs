@@ -179,7 +179,7 @@ try {
   );
   await p
     .locator("#project-section-tabs button")
-    .filter({ hasText: "Документы", exact: true })
+    .filter({ hasText: "Файлы", exact: true })
     .click();
   assert.equal(
     await p.locator("#project-materials .db-material-row:visible").count(),
@@ -197,7 +197,7 @@ try {
     .click();
   assert.equal(
     await p.locator("#project-materials .db-material-row:visible").count(),
-    0,
+    1,
   );
   await p.evaluate(() => {
     window.testServices.saveFile = async (name, type, content) => {

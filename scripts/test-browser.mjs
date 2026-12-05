@@ -30,11 +30,14 @@ try {
     "interaction-browser",
     "project-interface-browser",
     "project-refinement-browser",
+    "interface-polish-browser",
   ]) {
     const code = await new Promise((resolve) => {
       const child = spawn(
         process.execPath,
-        [`tests/${name}.${name.startsWith("project-") ? "mjs" : "cjs"}`],
+        [
+          `tests/${name}.${name.startsWith("project-") || name === "interface-polish-browser" ? "mjs" : "cjs"}`,
+        ],
         {
           stdio: "inherit",
           env: {
