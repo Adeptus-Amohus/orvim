@@ -334,7 +334,7 @@ const life = async (page, tab) => {
     if (viewport.width < 500) {
       await run.page
         .locator("#project-section-tabs button")
-        .filter({ hasText: "Материалы" })
+        .filter({ hasText: "Файлы" })
         .click();
       await run.page
         .getByRole("button", { name: "Из базы данных", exact: true })
