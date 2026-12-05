@@ -42,7 +42,7 @@ async function scenario(label, run) {
     console.log("RUNTIME " + (error.stack || error.message));
   });
   await page.goto("http://127.0.0.1:5180/tests/browser-harness.html");
-  await page.locator("#all-tasks-open").waitFor();
+  await page.locator("#project-workflow-open").waitFor({ state: "attached" });
   const seed = await page.evaluate(() => {
     const snap = structuredClone(testRuntime.snapshot()),
       d = snap.data,
@@ -218,7 +218,7 @@ async function scenario(label, run) {
       localStorage.setItem("test-workspace", JSON.stringify(snap));
     }, snapshot);
     await page.reload();
-    await page.locator("#all-tasks-open").waitFor({ state: "attached" });
+    await page.locator("#project-workflow-open").waitFor({ state: "attached" });
     await page.evaluate(() => document.fonts.ready);
   }
   async function close() {
@@ -298,7 +298,9 @@ async function scenario(label, run) {
         "Disposed listeners ignore queued events",
       );
       await page.reload();
-      await page.locator("#all-tasks-open").waitFor();
+      await page
+        .locator("#project-workflow-open")
+        .waitFor({ state: "attached" });
     },
   );
   await scenario("Workout checks, quick results and persistence", async () => {
@@ -573,6 +575,7 @@ async function scenario(label, run) {
       await layout("project-form", true);
       await close();
       await nav("archive");
+      await page.locator("#db-collection-toggle").click();
       await page
         .locator("#archive-categories .archive-category")
         .first()
@@ -839,7 +842,9 @@ async function scenario(label, run) {
       await touch.goto(
         "http://127.0.0.1:5180/tests/browser-harness.html?mobile=1",
       );
-      await touch.locator("#all-tasks-open").waitFor();
+      await touch
+        .locator("#project-workflow-open")
+        .waitFor({ state: "attached" });
       const backupSetup = touch.locator("#backup-folder-setup-dialog:visible");
       if (await backupSetup.count())
         await backupSetup

@@ -41,6 +41,10 @@ export function installRefinements(ctx) {
     },
   });
   sleepRating.element.classList.add("sleep-moon-rating");
+  sleepRating.element.querySelector("button").textContent = ctx.translate(
+    "Сбросить",
+    "Clear",
+  );
   sleepRating.element
     .querySelector('[role="slider"]')
     .setAttribute("aria-label", "Качество сна");

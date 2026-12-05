@@ -136,7 +136,34 @@ export function installDatabase(ctx) {
     name === PROJECT_MATERIAL_CATEGORY
       ? t("Материалы проектов", "Project materials")
       : name;
-  let collectionOpen = false;
+  let collectionOpen = true;
+  const collectionPanel = $("#archive-categories").closest(".panel");
+  const collectionMenu = make("div", "db-collection-picker-menu");
+  collectionMenu.hidden = true;
+  const collectionTitle = $("#archive-category-title"),
+    titleRow = make("div", "db-collection-title-row");
+  collectionTitle.before(titleRow);
+  const collectionToggle = iconButton(
+    "chevron-down",
+    t("Выбрать коллекцию", "Choose collection"),
+    () => {
+      collectionMenu.hidden = !collectionMenu.hidden;
+      collectionToggle.setAttribute(
+        "aria-expanded",
+        String(!collectionMenu.hidden),
+      );
+    },
+  );
+  collectionToggle.id = "db-collection-toggle";
+  collectionToggle.setAttribute("aria-expanded", "false");
+  titleRow.append(collectionTitle, collectionToggle, collectionMenu);
+  collectionMenu.append($("#archive-category-add"), $("#archive-categories"));
+  listen(root, "click", (event) => {
+    if (!event.target.closest(".db-collection-title-row")) {
+      collectionMenu.hidden = true;
+      collectionToggle.setAttribute("aria-expanded", "false");
+    }
+  });
   const expandedMaterials = new Set();
   const form = $("#archive-item-form");
   const fields = {};
@@ -501,11 +528,11 @@ export function installDatabase(ctx) {
         collectionOpen && ctx.selectedCollection() === PROJECT_MATERIAL_CATEGORY
       )
     ) {
-      collectionOpen = false;
+      collectionOpen = true;
       ctx.selectCollection(names[0] || "");
     }
     const host = $("#archive-categories");
-    host.closest(".panel").hidden = collectionOpen;
+    collectionPanel.hidden = true;
     $("#archive-items").closest(".panel").hidden = !collectionOpen;
     host.replaceChildren();
     const counts = new Map();
@@ -519,6 +546,8 @@ export function installDatabase(ctx) {
         () => {
           ctx.selectCollection(name);
           collectionOpen = true;
+          collectionMenu.hidden = true;
+          collectionToggle.setAttribute("aria-expanded", "false");
           limit = 40;
           selected.clear();
           selecting = false;
@@ -623,9 +652,13 @@ export function installDatabase(ctx) {
       $("#archive-categories .archive-category")?.focus();
       return;
     }
-    collectionOpen = false;
+    collectionMenu.hidden = !collectionMenu.hidden;
+    collectionToggle.setAttribute(
+      "aria-expanded",
+      String(!collectionMenu.hidden),
+    );
     render();
-    $("#archive-categories .archive-category")?.focus();
+    collectionToggle.focus();
   }
   const collectionBack = iconButton(
     "arrow-left",
@@ -636,7 +669,7 @@ export function installDatabase(ctx) {
   $("#archive-category-title").before(collectionBack);
   ctx.registerBackLayer(
     () =>
-      collectionOpen &&
+      !collectionMenu.hidden &&
       !$("#archive-screen").hidden &&
       !document.querySelector(".overlay:not([hidden])"),
     showCollections,
@@ -1856,7 +1889,10 @@ export function installDatabase(ctx) {
     render,
     openProjectMaterials,
     resetCollectionView() {
-      collectionOpen = false;
+      collectionOpen = true;
+      if (ctx.selectedCollection() === PROJECT_MATERIAL_CATEGORY)
+        ctx.selectCollection(collectionNames()[0] || "");
+      collectionMenu.hidden = true;
     },
     opened,
     viewed,

@@ -171,8 +171,9 @@ const w = dom.window,
     w.__qa.showPage("archive");
     await wait();
     check(
-      $("#archive-items").closest(".panel").hidden,
-      "Database opens on the collection list",
+      !$("#archive-items").closest(".panel").hidden &&
+        $(".db-collection-picker-menu").hidden,
+      "Database opens directly in a collection with a closed category picker",
     );
     check(
       $(".database-tabs").children.length === 3,

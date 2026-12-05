@@ -1,4 +1,5 @@
 import { installBackdropClose } from "./backdrop-close.js";
+import { installProjectWorkflow } from "./project-workflow.js";
 import { dateFormat, numberFormat } from "./formatters.js";
 import { ledgerError, migrateFinance } from "./finance-ledger.js";
 import { revealInDialog } from "./interactions.js";
@@ -616,6 +617,7 @@ export function installExperience(ctx) {
   }
 
   // Project views reuse the same draggable cards and records.
+  installProjectWorkflow(ctx, dialog);
   const projectTitleRow = make("div", "project-title-row");
   const projectName = $("#project-name");
   projectName.before(projectTitleRow);

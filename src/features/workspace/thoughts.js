@@ -95,6 +95,14 @@ export function installThoughtFeed(ctx) {
     }
   });
   const capture = $("#thought-feed-capture");
+  const captureTopic = make("input", "thought-capture-topic");
+  captureTopic.id = "thought-capture-topic";
+  captureTopic.maxLength = 40;
+  captureTopic.placeholder = t("Тема · по желанию", "Topic · optional");
+  captureTopic.setAttribute("aria-label", t("Тема мысли", "Thought topic"));
+  captureTopic.value = state.uiPreferences.thoughtDraftTopic || "";
+  $(".thought-feed-capture-footer").prepend(captureTopic);
+  listen(captureTopic, "input", () => saveDraft());
   capture.value = state.uiPreferences.thoughtDraft || "";
   const draftStatus = make("small", "thought-draft-status");
   draftStatus.setAttribute("role", "status");
@@ -549,10 +557,10 @@ export function installThoughtFeed(ctx) {
           t(
             panel === "project"
               ? "Мысль перейдёт в проект вместе с текстом и материалами."
-              : "Текст станет описанием задачи. Мысль останется в ленте.",
+              : "Текст и материалы перейдут в задачу. Мысль исчезнет из ленты. Действие можно отменить.",
             panel === "project"
               ? "The thought, text and materials move into the project."
-              : "The text becomes the task description. Your thought stays in the feed.",
+              : "Text and materials move into the task. The thought leaves the feed. You can undo this.",
           ),
         ),
       );
@@ -622,6 +630,7 @@ export function installThoughtFeed(ctx) {
     clearTimeout(draftTimer);
     const revision = ++draftRevision;
     state.uiPreferences.thoughtDraft = capture.value;
+    state.uiPreferences.thoughtDraftTopic = captureTopic.value;
     ctx.persistState();
     draftStatus.textContent = capture.value ? t("Сохраняем…", "Saving…") : "";
     Promise.resolve(services.flush())
@@ -663,12 +672,13 @@ export function installThoughtFeed(ctx) {
       date: ctx.dateKey(new Date()),
       titleAuto: true,
       pinned: false,
-      topic: "",
+      topic: $("#thought-capture-topic").value.trim(),
       createdAt: Date.now(),
     };
     items().unshift(item);
     if (!keepDraft) {
       capture.value = "";
+      $("#thought-capture-topic").value = "";
       saveDraft();
     }
     selected = null;
@@ -748,6 +758,7 @@ export function installThoughtFeed(ctx) {
               ? "neutral"
               : ctx.snapshotData().palette,
           sourceThoughtId: item.id,
+          thoughtTopic: item.topic || "",
           materialIds: [...(item.materialIds || [])],
         };
         ctx.projects.push(target);
@@ -772,6 +783,8 @@ export function installThoughtFeed(ctx) {
           done: false,
           status: "planned",
           sourceThoughtId: item.id,
+          materialIds: [...(item.materialIds || [])],
+          thoughtTopic: item.topic || "",
         };
         if (time) {
           if (!date) {
@@ -815,7 +828,7 @@ export function installThoughtFeed(ctx) {
         ...targets(item).map(({ kind, id }) => ({ kind, id })),
         { kind: targetKind, id: target.id },
       ];
-      if (kind === "project") {
+      if (["project", "task", "event"].includes(targetKind)) {
         items().splice(thoughtIndex, 1);
         selected = null;
         editing = false;
@@ -843,10 +856,7 @@ export function installThoughtFeed(ctx) {
           if (index >= 0 && !referenced) {
             collection.splice(index, 1);
             item.links = previousLinks;
-            if (
-              kind === "project" &&
-              !items().some((row) => row.id === item.id)
-            )
+            if (!items().some((row) => row.id === item.id))
               items().splice(Math.min(thoughtIndex, items().length), 0, item);
             ctx.refreshDestinations?.();
             ctx.renderTasks();
@@ -880,6 +890,8 @@ export function installThoughtFeed(ctx) {
     renderList();
     if (!editing || !$("#thought-feed-editor")) renderDetail();
     $("#thought-feed-search").placeholder = t("Найти мысль", "Find a thought");
+    captureTopic.placeholder = t("Тема · по желанию", "Topic · optional");
+    captureTopic.setAttribute("aria-label", t("Тема мысли", "Thought topic"));
     services.refreshIcons(screen);
   }
   function open(item, edit = false, searchQuery = "") {

@@ -2,6 +2,7 @@ const fs = require("node:fs");
 module.exports = function fixture() {
   const modules = [
     "backdrop-close",
+    "project-workflow",
     "formatters",
     "english-extra-labels",
     "english-labels",

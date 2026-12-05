@@ -98,6 +98,10 @@ export function installRoundedControls(ctx) {
     const { source, trigger, caption } = record,
       text = textOf(source);
     if (caption.textContent !== text) caption.textContent = text;
+    if (source.type === "color" && source.closest(".workflow-row")) {
+      trigger.classList.add("workflow-color-trigger");
+      trigger.style.setProperty("--workflow-swatch", source.value);
+    }
     if (source.matches(".project-stage-select,.project-priority-select")) {
       trigger.classList.add("project-property-tag");
       trigger.dataset.property = source.matches(".project-stage-select")

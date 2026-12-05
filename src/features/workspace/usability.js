@@ -21,6 +21,13 @@ export function installUsability(ctx) {
   let noticeTimer,
     pendingUndo = null;
   const t = (ru, en) => ctx.translate(ru, en);
+  Object.assign(ctx.translations, {
+    "Все разделы": "All sections",
+    Раздел: "Section",
+    Состояние: "State",
+    Любое: "Any",
+    "Не завершено": "Open",
+  });
   const homeActions = make("div", "home-task-actions");
   for (const id of ["all-tasks-open", "templates-open"]) {
     const button = $("#" + id);
@@ -244,13 +251,68 @@ export function installUsability(ctx) {
   search.placeholder = "Задачи, мысли, проекты и записи";
   search.setAttribute("aria-label", "Поиск по Orvim");
   results.setAttribute("aria-live", "polite");
-  searchBody.append(search, results);
+  const searchFilters = make("div", "global-search-filters");
+  function searchFilter(id, label, options) {
+    const field = make("label", "field", label),
+      select = make("select");
+    select.id = id;
+    select.setAttribute("aria-label", label);
+    options.forEach(([value, text]) => {
+      const option = make("option", "", text);
+      option.value = value;
+      select.append(option);
+    });
+    field.append(select);
+    searchFilters.append(field);
+    listen(select, "change", renderSearch);
+    return select;
+  }
+  const searchKind = searchFilter("search-kind", t("Раздел", "Section"), [
+    ["", t("Все разделы", "All sections")],
+    ["task", t("Задачи", "Tasks")],
+    ["event", t("Расписание", "Schedule")],
+    ["thought", t("Мысли", "Thoughts")],
+    ["project", t("Проекты", "Projects")],
+    ["database", t("База данных", "Database")],
+  ]);
+  const searchState = searchFilter("search-state", t("Состояние", "State"), [
+    ["", t("Любое", "Any")],
+    ["open", t("Не завершено", "Open")],
+    ["done", t("Завершено", "Completed")],
+  ]);
+  const searchProject = searchFilter(
+    "search-project",
+    t("Проект", "Project"),
+    [],
+  );
+  const searchDate = make("input");
+  searchDate.type = "date";
+  searchDate.id = "search-date";
+  const dateLabel = make("label", "field", t("Дата", "Date"));
+  dateLabel.append(searchDate);
+  searchFilters.append(dateLabel);
+  listen(searchDate, "change", renderSearch);
+  searchBody.append(search, searchFilters, results);
   const searchButton = iconButton("search", "Поиск", (event) =>
     openSearch(event.currentTarget),
   );
   $(".header-actions").prepend(searchButton);
   function openSearch(opener) {
     search.value = "";
+    searchKind.value = "";
+    searchState.value = "";
+    searchDate.value = "";
+    searchProject.replaceChildren();
+    for (const project of [{ name: "" }, ...ctx.projects]) {
+      const option = make(
+        "option",
+        "",
+        project.name || t("Все проекты", "All projects"),
+      );
+      option.value = project.name;
+      searchProject.append(option);
+    }
+    searchProject.value = "";
     renderSearch();
     ctx.openDialog("search-dialog", opener);
     search.focus();
@@ -277,7 +339,13 @@ export function installUsability(ctx) {
   function renderSearch() {
     results.replaceChildren();
     const query = search.value.trim().toLocaleLowerCase(ctx.displayLocale());
-    if (!query) {
+    if (
+      !query &&
+      !searchKind.value &&
+      !searchState.value &&
+      !searchProject.value &&
+      !searchDate.value
+    ) {
       results.append(
         make(
           "p",
@@ -299,7 +367,21 @@ export function installUsability(ctx) {
       ["project", "projects", t("Проект", "Project")],
       ["database", "archiveItems", t("Запись", "Entry")],
     ]) {
+      if (searchKind.value && searchKind.value !== kind) continue;
       for (const item of data[collection]) {
+        if (
+          searchState.value &&
+          (!["task", "event"].includes(kind) ||
+            Boolean(item.done) !== (searchState.value === "done"))
+        )
+          continue;
+        if (
+          searchProject.value &&
+          (kind === "project" ? item.name : item.context) !==
+            searchProject.value
+        )
+          continue;
+        if (searchDate.value && item.date !== searchDate.value) continue;
         if (
           ![
             item.title,
