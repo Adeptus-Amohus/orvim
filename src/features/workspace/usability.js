@@ -134,7 +134,7 @@ export function installUsability(ctx) {
     } else details.prepend(context.closest("label"));
     const repeat = form.querySelector(".repeat-fields");
     if (repeat) details.append(repeat);
-    if (prefix === "event") details.append(form.querySelector(".tone-field"));
+
     // Keep summary first after moving controls above.
     details.prepend(details.querySelector("summary"));
     form.querySelector(".dialog-actions").before(details);

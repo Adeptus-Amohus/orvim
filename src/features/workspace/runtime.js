@@ -196,6 +196,11 @@ export function mountWorkspace(root, initialDocument, services) {
     Начало: "Start",
     Конец: "End",
     "Цвет события": "Event color",
+    Приоритет: "Priority",
+    "Не задан": "Not set",
+    Высокий: "High",
+    Средний: "Medium",
+    Низкий: "Low",
     Нейтральный: "Neutral",
     "Новый проект": "New project",
     "Изменить проект": "Edit project",
@@ -1667,6 +1672,8 @@ export function mountWorkspace(root, initialDocument, services) {
             title: item.title,
             description: item.description || "",
             duration: item.duration || 30,
+            tone: item.tone || projectTone(context.value),
+            priority: item.priority || "none",
             context: context.value,
             date,
             done: false,
@@ -1711,6 +1718,8 @@ export function mountWorkspace(root, initialDocument, services) {
             title: base.title,
             description: base.description || "",
             duration: base.duration || 30,
+            tone: base.tone || "sun",
+            priority: base.priority || "none",
           },
         ],
       };
@@ -2174,8 +2183,15 @@ export function mountWorkspace(root, initialDocument, services) {
     const scale =
       ($("#timeline").offsetHeight || calendarDayCount * 864) /
       (calendarDayCount * 1440);
-    const previewStart = calendarMinute({ date: drag.date, start: clockLabel(drag.start / 60) });
-    const previewBox = calendarEventBox(previewStart, previewStart + drag.end - drag.start, scale);
+    const previewStart = calendarMinute({
+      date: drag.date,
+      start: clockLabel(drag.start / 60),
+    });
+    const previewBox = calendarEventBox(
+      previewStart,
+      previewStart + drag.end - drag.start,
+      scale,
+    );
     drag.preview.style.top = previewBox.top + "px";
     drag.preview.style.height = previewBox.height + "px";
     const overlaps = events.filter(
@@ -2252,7 +2268,7 @@ export function mountWorkspace(root, initialDocument, services) {
         start,
         end,
         duration: drag.end - drag.start,
-        tone: projectTone(drag.item.context),
+        tone: drag.item.tone || projectTone(drag.item.context),
       });
       tasks.splice(index, 1);
     } else {
@@ -4195,10 +4211,21 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#project-edit").disabled = !project || project.system === "unassigned";
     $("#project-remove").hidden = project?.system === "unassigned";
     $("#project-remove").disabled = !project || project.system === "unassigned";
-    $(".project-section-head h3").textContent = "Этапы";
+    $(".project-section-head h3").textContent =
+      extraState.projectView === "list" ? "Задачи" : "Этапы";
     const host = $("#project-task-list");
     host.replaceChildren();
-    host.className = "project-board";
+    const table = extraState.projectView === "list";
+    host.className = table ? "project-table" : "project-board";
+    if (table) {
+      const header = make("div", "project-table-head");
+      for (const label of effectiveLanguage() === "en"
+        ? ["Task", "Date / time", "Status / actions", "Priority"]
+        : ["Задача", "Дата / время", "Статус / действия", "Приоритет"])
+        header.append(make("span", "", label));
+      host.append(header);
+    }
+
     const stages = [
         ["planned", "План"],
         ["active", "В работе"],
@@ -4215,11 +4242,16 @@ export function mountWorkspace(root, initialDocument, services) {
           ),
         heading = make("h4", "project-column-head", label);
       column.dataset.stage = stage;
-      heading.append(make("span", "", String(group.length)));
+      heading.replaceChildren();
+      heading.append(
+        make("span", "project-status-badge", label),
+        make("small", "project-stage-count", String(group.length)),
+      );
       column.append(heading);
       const body = make("div", "project-column-body");
       if (stage === "done") {
-        const collapsed = extraState.uiPreferences.collapseDone !== false;
+        const collapsed =
+          !table && extraState.uiPreferences.collapseDone !== false;
         column.dataset.collapsed = String(collapsed);
         body.hidden = collapsed;
         heading.tabIndex = 0;
@@ -4337,7 +4369,27 @@ export function mountWorkspace(root, initialDocument, services) {
           });
           footer.append(win);
         }
-        card.append(footer);
+        const priority = make("select", "project-priority-select");
+        priority.setAttribute(
+          "aria-label",
+          (effectiveLanguage() === "en" ? "Priority: " : "Приоритет: ") +
+            item.title,
+        );
+        priorityValues.forEach((value, index) => {
+          const option = make("option", "", priorityNames()[index]);
+          option.value = value;
+          priority.append(option);
+        });
+        priority.value = priorityValues.includes(item.priority)
+          ? item.priority
+          : "none";
+        priority.dataset.priority = priority.value;
+        listen(priority, "change", () => {
+          item.priority = priority.value;
+          priority.dataset.priority = priority.value;
+          persistState();
+        });
+        card.append(footer, priority);
         attachProjectDrag(card, kind, item);
         body.append(card);
       });
@@ -5444,6 +5496,8 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#task-context").value = task.context;
     $("#task-date").value = task.date || "";
     $("#task-time").value = "";
+    formTone("task", task.tone || projectTone(task.context));
+    $("#task-priority").value = task.priority || "none";
     $("#task-error").hidden = true;
     openDialog("task-dialog", opener);
     $("#task-name").focus();
@@ -5489,7 +5543,8 @@ export function mountWorkspace(root, initialDocument, services) {
           start: time,
           end,
           context,
-          tone: projectTone(context),
+          tone: $("#task-form .tone-field").dataset.value,
+          priority: $("#task-priority").value,
         });
         const replacement = events[events.length - 1];
         for (const thought of extraState.thoughts)
@@ -5504,6 +5559,8 @@ export function mountWorkspace(root, initialDocument, services) {
           context,
           description,
           duration,
+          tone: $("#task-form .tone-field").dataset.value,
+          priority: $("#task-priority").value,
         });
     }
     if (date) selectedDate = date;
@@ -5918,8 +5975,17 @@ export function mountWorkspace(root, initialDocument, services) {
           minutes(event.start) < 1440,
       )
       .sort((a, b) => calendarMinute(a) - calendarMinute(b));
-    const boxes = new Map(visible.map(event => [event, calendarEventBox(calendarMinute(event), calendarMinute(event, "end"))]));
-    visible.sort((a, b) => boxes.get(a).top - boxes.get(b).top || calendarMinute(a) - calendarMinute(b));
+    const boxes = new Map(
+      visible.map((event) => [
+        event,
+        calendarEventBox(calendarMinute(event), calendarMinute(event, "end")),
+      ]),
+    );
+    visible.sort(
+      (a, b) =>
+        boxes.get(a).top - boxes.get(b).top ||
+        calendarMinute(a) - calendarMinute(b),
+    );
     const groups = [];
     visible.forEach((event) => {
       let group = groups[groups.length - 1];
@@ -6114,8 +6180,7 @@ export function mountWorkspace(root, initialDocument, services) {
         cluster.type = "button";
         cluster.dataset.clusterCount = String(hidden.length);
         cluster.style.top =
-          Math.min(...hidden.map((event) => boxes.get(event).top)) +
-          "px";
+          Math.min(...hidden.map((event) => boxes.get(event).top)) + "px";
         cluster.style.height =
           Math.max(
             44,
@@ -6322,6 +6387,47 @@ export function mountWorkspace(root, initialDocument, services) {
     },
     { passive: true },
   );
+  const toneValues = ["sun", "pine", "winter", "scarlet", "neutral"];
+  const priorityValues = ["none", "high", "medium", "low"];
+  const priorityNames = () =>
+    effectiveLanguage() === "en"
+      ? ["Not set", "High", "Medium", "Low"]
+      : ["Не задан", "Высокий", "Средний", "Низкий"];
+  function formTone(prefix, tone) {
+    const field = $(`#${prefix}-form .tone-field`);
+    field.dataset.value = toneValues.includes(tone) ? tone : "sun";
+    field
+      .querySelectorAll("[data-tone-value]")
+      .forEach((button) =>
+        button.setAttribute(
+          "aria-pressed",
+          String(button.dataset.toneValue === field.dataset.value),
+        ),
+      );
+  }
+  for (const prefix of ["capture", "task"]) {
+    const field = $("#event-form .tone-field").cloneNode(true);
+    field.querySelector(".tone-label").textContent = "Цвет события";
+    field.querySelectorAll("[data-event-tone]").forEach((button) => {
+      button.dataset.toneValue = button.dataset.eventTone;
+      delete button.dataset.eventTone;
+      listen(button, "click", () => formTone(prefix, button.dataset.toneValue));
+    });
+    $(`#${prefix}-form .dialog-actions`).before(field);
+    formTone(prefix, "sun");
+  }
+  for (const prefix of ["capture", "task", "event"]) {
+    const label = make("label", "field task-priority-field", "Приоритет"),
+      select = make("select");
+    select.id = `${prefix}-priority`;
+    priorityValues.forEach((value, index) => {
+      const option = make("option", "", priorityNames()[index]);
+      option.value = value;
+      select.append(option);
+    });
+    label.append(select);
+    $(`#${prefix}-form .tone-field`).after(label);
+  }
   function chooseTone(tone) {
     eventTone = tone;
     all("[data-event-tone]").forEach((button) =>
@@ -6384,9 +6490,14 @@ export function mountWorkspace(root, initialDocument, services) {
       String(value % 60).padStart(2, "0");
     $("#event-start").value = event ? event.start : formatTime(nextHalf);
     $("#event-end").value = event
-      ? (event.end === "24:00" ? "00:00" : event.end)
+      ? event.end === "24:00"
+        ? "00:00"
+        : event.end
       : formatTime(Math.min(1439, nextHalf + (task?.duration || 30)));
-    chooseTone(event?.tone || "sun");
+    chooseTone(
+      event?.tone || task?.tone || projectTone(event?.context || task?.context),
+    );
+    $("#event-priority").value = event?.priority || task?.priority || "none";
     $("#event-delete").hidden = !event;
     $("#event-error").hidden = true;
     openDialog("event-dialog", opener);
@@ -6400,8 +6511,7 @@ export function mountWorkspace(root, initialDocument, services) {
     const title = $("#event-name").value.trim(),
       date = $("#event-date").value,
       start = $("#event-start").value,
-      end =
-        $("#event-end").value === "00:00" ? "24:00" : $("#event-end").value,
+      end = $("#event-end").value === "00:00" ? "24:00" : $("#event-end").value,
       context = $("#event-context").value,
       description = $("#event-description").value.trim();
     if (!title || !date || !start || !end || minutes(end) <= minutes(start)) {
@@ -6427,6 +6537,7 @@ export function mountWorkspace(root, initialDocument, services) {
             context,
             description,
             tone: eventTone,
+            priority: $("#event-priority").value,
           });
       } else
         createSeries(
@@ -6439,6 +6550,7 @@ export function mountWorkspace(root, initialDocument, services) {
             context,
             description,
             tone: eventTone,
+            priority: $("#event-priority").value,
           },
           readRepeat("event", date),
         );
@@ -6527,6 +6639,13 @@ export function mountWorkspace(root, initialDocument, services) {
       projectName ||
       projects.find((project) => project.id === selectedProjectId)?.name ||
       "";
+    formTone(
+      "capture",
+      projectTone(
+        dest === "project" ? $("#capture-project").value : personalProject,
+      ),
+    );
+    $("#capture-priority").value = "none";
     openDialog("capture-dialog", opener);
     $("#capture-text").focus();
   }
@@ -6579,17 +6698,20 @@ export function mountWorkspace(root, initialDocument, services) {
     const context = destination === "project" ? project : personalProject,
       description = $("#capture-description").value.trim(),
       duration = Number($("#capture-duration").value) || 30,
-      base = { title: text, context, description, duration };
+      base = {
+        title: text,
+        context,
+        description,
+        duration,
+        tone: $("#capture-form .tone-field").dataset.value,
+        priority: $("#capture-priority").value,
+      };
     try {
       const rule = readRepeat("capture", date);
       if (time) {
         const start = minutes(time),
           end = clockLabel(Math.min(1439, start + duration) / 60);
-        createSeries(
-          events,
-          { ...base, start: time, end, tone: projectTone(context) },
-          rule,
-        );
+        createSeries(events, { ...base, start: time, end }, rule);
       } else createSeries(tasks, base, rule);
       if ($("#capture-save-template").checked) saveTaskTemplate(base);
     } catch (error) {

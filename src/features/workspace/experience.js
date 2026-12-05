@@ -32,6 +32,7 @@ export function installExperience(ctx) {
     Перекус: ["Snack"],
     "Следующая задача": ["Next task"],
     Список: ["List"],
+    Таблица: ["Table"],
     "Найти в проекте": ["Search this project"],
     "Найти задачу": ["Find a task"],
     "Очистить поиск": ["Clear search"],
@@ -646,13 +647,13 @@ export function installExperience(ctx) {
   const viewButtons = make("div", "experience-chips");
   for (const [view, label] of [
     ["board", "Доска"],
-    ["list", "Список"],
+    ["list", "Таблица"],
   ]) {
     const button = action(
       label,
       () => {
         state.projectView = view;
-        renderProject();
+        ctx.renderProjects();
         ctx.persistState();
       },
       "experience-chip",

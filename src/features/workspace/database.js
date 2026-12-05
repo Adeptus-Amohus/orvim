@@ -1765,8 +1765,53 @@ export function installDatabase(ctx) {
     ctx.refreshMaterialOwners();
     changed();
   }
+  let projectTab = "tasks",
+    tabProject;
   function renderProject(project) {
     currentProject = project;
+    if (tabProject !== project?.id) {
+      projectTab = "tasks";
+      tabProject = project?.id;
+    }
+    let tabs = $("#project-section-tabs");
+    if (!tabs) {
+      tabs = make("div", "project-section-tabs");
+      tabs.id = "project-section-tabs";
+      $("#project-description").after(tabs);
+    }
+    const refs = (project?.materialIds || [])
+      .map((id) => items.find((item) => item.id === id))
+      .filter(Boolean);
+    const category = (item) =>
+      safeUrl(item.url)
+        ? "links"
+        : item.attachments?.length
+          ? "materials"
+          : "docs";
+    const available = [
+      ["tasks", "Задачи", "Tasks"],
+      ...[
+        ["docs", "Документы", "Docs"],
+        ["links", "Ссылки", "Links"],
+      ].filter(([key]) => refs.some((item) => category(item) === key)),
+    ];
+    // Keep a real entry point for adding the first material to an empty project.
+    available.push(["materials", "Материалы", "Materials"]);
+    if (!available.some(([key]) => key === projectTab)) projectTab = "tasks";
+    tabs.replaceChildren();
+    for (const [key, ru, en] of available) {
+      const tab = button(
+        t(ru, en),
+        () => {
+          projectTab = key;
+          renderProject(project);
+        },
+        "text-button",
+      );
+      tab.setAttribute("aria-pressed", String(key === projectTab));
+      tabs.append(tab);
+    }
+    $(".project-content").hidden = projectTab !== "tasks";
     let host = $("#project-materials");
     if (!host) {
       host = make("div");
@@ -1774,8 +1819,20 @@ export function installDatabase(ctx) {
       $("#project-description").after(host);
     }
     host.replaceChildren();
-    host.hidden = !project;
+    host.hidden = !project || projectTab === "tasks";
     renderLinks(host, project, "project");
+    const block = host.querySelector("details");
+    if (block) {
+      block.open = true;
+      const summary = block.querySelector("summary");
+      if (summary) summary.hidden = true;
+    }
+    host.querySelectorAll(".db-material-row").forEach((row, index) => {
+      const item = items.find(
+        (item) => item.id === project?.materialIds?.[index],
+      );
+      row.hidden = !item || category(item) !== projectTab;
+    });
     $("#project-actions-open").disabled = !project;
   }
   listen(window, "pagehide", saveDraft);
