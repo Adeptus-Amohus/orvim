@@ -122,6 +122,13 @@ try {
     await p.locator(".finance-category-field").innerText(),
     /старой записи/,
   );
+  await p.locator(".finance-category-trigger").click();
+  await p.getByRole("option", { name: "Зарплата", exact: true }).click();
+  assert.equal(
+    await p.locator(".finance-category-field .aux-note").isVisible(),
+    false,
+    "Legacy-category explanation disappears after choosing a valid replacement",
+  );
   await p.locator("#finance-dialog .close").click();
   await p.locator(".finance-transaction-search").fill("");
   await p.getByRole("button", { name: "Доход", exact: true }).click();

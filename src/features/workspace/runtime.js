@@ -633,6 +633,7 @@ export function mountWorkspace(root, initialDocument, services) {
     taskTemplates = [];
   let selectedCaptureTemplate = null,
     pendingBackup = null,
+    backupReadRevision = 0,
     backupUndo = null,
     editingMealTemplate = null;
   let waterTarget = 2000,
@@ -2852,6 +2853,7 @@ export function mountWorkspace(root, initialDocument, services) {
   }
   function readBackupFile(file) {
     if (!file) return;
+    const revision = ++backupReadRevision;
     const status = $("#backup-status");
     pendingBackup = null;
     $("#backup-preview").hidden = true;
@@ -2861,6 +2863,8 @@ export function mountWorkspace(root, initialDocument, services) {
     }
     const reader = new FileReader();
     reader.onload = () => {
+      // A slower previous selection must never replace the latest preview/error.
+      if (revision !== backupReadRevision) return;
       try {
         const parsed = JSON.parse(String(reader.result), (key, value) =>
           ["__proto__", "constructor", "prototype"].includes(key)
@@ -2880,6 +2884,7 @@ export function mountWorkspace(root, initialDocument, services) {
       }
     };
     reader.onerror = () => {
+      if (revision !== backupReadRevision) return;
       status.textContent = "Не удалось прочитать файл.";
     };
     reader.readAsText(file);

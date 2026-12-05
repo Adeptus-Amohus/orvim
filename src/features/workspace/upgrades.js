@@ -1111,6 +1111,7 @@ export function installUpgrades(ctx) {
         () => {
           financeCategory.value = name;
           categoryLabel.textContent = name;
+          categoryLegacy.hidden = true;
           hideCategoryPicker(true);
         },
         "finance-category-option",
