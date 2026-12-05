@@ -1,3 +1,4 @@
+import { installBackdropClose } from "./backdrop-close.js";
 export function installRestTimer(ctx) {
   const { make, action, listen } = ctx;
   const prefs = () => ctx.extraState.uiPreferences;
@@ -289,9 +290,7 @@ export function installRestTimer(ctx) {
   );
   overlay.append(dialog);
   ctx.root.append(overlay);
-  listen(overlay, "click", (event) => {
-    if (event.target === overlay) ctx.closeDialog();
-  });
+  installBackdropClose(overlay, ctx.closeDialog, listen);
   function open(button, workout, persist = true) {
     target = workout;
     persistTarget = persist;

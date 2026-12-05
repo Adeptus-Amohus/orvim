@@ -1,3 +1,4 @@
+import { installBackdropClose } from "./backdrop-close.js";
 import { dateFormat, numberFormat } from "./formatters.js";
 import { ledgerError, migrateFinance } from "./finance-ledger.js";
 import { revealInDialog } from "./interactions.js";
@@ -157,9 +158,7 @@ export function installExperience(ctx) {
     form.append(head);
     overlay.append(form);
     ctx.root.append(overlay);
-    listen(overlay, "click", (event) => {
-      if (event.target === overlay) ctx.closeDialog();
-    });
+    installBackdropClose(overlay, ctx.closeDialog, listen);
     return form;
   }
   function saveButton(form, label = "Сохранить") {

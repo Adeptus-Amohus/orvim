@@ -85,7 +85,13 @@ try {
       .count(),
     0,
   );
-  assert.ok((await p.locator(".project-drop-slot").boundingBox()).height <= 7);
+  assert.ok((await p.locator(".project-drop-slot").boundingBox()).height <= 3);
+  assert.equal(
+    await p
+      .locator('.project-column[data-drop="true"]')
+      .evaluate((e) => getComputedStyle(e).boxShadow),
+    "none",
+  );
   await p.screenshot({ path: out + "/drag-preview.png" });
   await p.mouse.up();
   assert.equal(await p.locator(".project-drag-ghost").count(), 0);

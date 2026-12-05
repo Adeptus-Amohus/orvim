@@ -1,3 +1,4 @@
+import { installBackdropClose } from "./backdrop-close.js";
 import { numberFormat } from "./formatters.js";
 import {
   installCollectionSettings,
@@ -380,9 +381,7 @@ export function installDatabase(ctx) {
     content.append(head);
     overlay.append(content);
     root.append(overlay);
-    listen(overlay, "click", (event) => {
-      if (event.target === overlay) ctx.closeDialog();
-    });
+    installBackdropClose(overlay, ctx.closeDialog, listen);
     return content;
   }
   const quick = dialog("db-quick-dialog", t("Оценка", "Rating"));

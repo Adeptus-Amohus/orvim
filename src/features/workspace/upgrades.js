@@ -1,3 +1,4 @@
+import { installBackdropClose } from "./backdrop-close.js";
 import { numberFormat } from "./formatters.js";
 import {
   financialSummary,
@@ -138,9 +139,7 @@ export function installUpgrades(ctx) {
     form.append(head);
     overlay.append(form);
     root.append(overlay);
-    listen(overlay, "click", (event) => {
-      if (event.target === overlay) closeDialog();
-    });
+    installBackdropClose(overlay, closeDialog, listen);
     return form;
   }
   function saveButtons(form) {

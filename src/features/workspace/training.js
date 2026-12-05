@@ -1,3 +1,4 @@
+import { installBackdropClose } from "./backdrop-close.js";
 import { dateFormat, numberFormat } from "./formatters.js";
 import {
   activeGoals,
@@ -176,11 +177,7 @@ export function installTraining(ctx) {
     form.append(head);
     overlay.append(form);
     root.append(overlay);
-    listen(overlay, "click", (event) => {
-      if (event.target === overlay) {
-        dismissTrainingDialog(id);
-      }
-    });
+    installBackdropClose(overlay, () => dismissTrainingDialog(id), listen);
     listen(form, "keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();

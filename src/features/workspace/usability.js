@@ -1,3 +1,4 @@
+import { installBackdropClose } from "./backdrop-close.js";
 // Shared interaction rules. Preferences live in the existing local document.
 import {
   foodPortion,
@@ -97,9 +98,7 @@ export function installUsability(ctx) {
     body.append(head);
     overlay.append(body);
     root.append(overlay);
-    listen(overlay, "click", (event) => {
-      if (event.target === overlay) ctx.closeDialog();
-    });
+    installBackdropClose(overlay, ctx.closeDialog, listen);
     return body;
   }
   function iconButton(glyph, label, callback) {

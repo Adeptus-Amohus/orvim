@@ -1,3 +1,4 @@
+import { installBackdropClose } from "./backdrop-close.js";
 import { englishLabels, translateAdditionalLabel } from "./english-labels.js";
 import { rememberInterfaceLanguage } from "./ui-language.js";
 import { installUpgrades } from "./upgrades.js";
@@ -4588,6 +4589,8 @@ export function mountWorkspace(root, initialDocument, services) {
     if (!drag.started) {
       drag.started = true;
       try {
+        if (drag.card.contains(document.activeElement))
+          document.activeElement.blur();
         drag.card.setPointerCapture(event.pointerId);
       } catch {}
       all('.project-column[data-stage="done"]').forEach((column) => {
@@ -4615,7 +4618,7 @@ export function mountWorkspace(root, initialDocument, services) {
       root.append(drag.ghost);
       drag.card.dataset.dragging = "true";
       drag.slot = make("div", "project-drop-slot");
-      drag.slot.style.height = "6px";
+      drag.slot.style.height = "2px";
       drag.slot.setAttribute("aria-hidden", "true");
       root.style.userSelect = "none";
     }
@@ -5236,10 +5239,7 @@ export function mountWorkspace(root, initialDocument, services) {
   );
   all("[data-close]").forEach((button) => listen(button, "click", closeDialog));
   all(".overlay").forEach((overlay) =>
-    listen(overlay, "click", (event) => {
-      if (event.target !== overlay) return;
-      closeDialog();
-    }),
+    installBackdropClose(overlay, closeDialog, listen),
   );
   listen(window, "keydown", (event) => {
     if (

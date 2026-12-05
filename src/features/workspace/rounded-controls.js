@@ -1,3 +1,4 @@
+import { installBackdropClose } from "./backdrop-close.js";
 import { dateFormat } from "./formatters.js";
 
 // Keep the real form controls for validation and existing application handlers.
@@ -677,9 +678,7 @@ export function installRoundedControls(ctx) {
   });
   listen(root, "reset", queue);
   listen(root, "change", queue);
-  listen(layer, "click", (event) => {
-    if (event.target === layer) close();
-  });
+  installBackdropClose(layer, () => close(), listen);
   listen(
     document,
     "keydown",
