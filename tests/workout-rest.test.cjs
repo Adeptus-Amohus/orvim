@@ -115,20 +115,20 @@ const pointer = (node, type, x, y = 10, pointerType = "touch") => {
     await wait();
     check(!errors.length, "Application initializes");
     w.__qa.showPage("projects");
-    check($("#project-list").hidden, "Projects are collapsed initially");
+    check($("#project-menu").hidden, "Projects are collapsed initially");
     click("#project-list-toggle");
-    check(!$("#project-list").hidden, "Project selector expands");
+    check(!$("#project-menu").hidden, "Project selector expands");
     const option = all(".project-option")[1],
       name = option.querySelector(".project-option-name").textContent;
     click(option);
     check(
-      $("#project-list").hidden &&
+      $("#project-menu").hidden &&
         $("#project-selected-name").textContent === name,
       "Selecting a project collapses its list",
     );
     click("#project-list-toggle");
     key($("#project-list-toggle"), "Escape");
-    check($("#project-list").hidden, "Escape collapses project selector");
+    check($("#project-menu").hidden, "Escape collapses project selector");
     w.__qa.showPage("life");
     click('[data-life-tab="training"]');
     const state = w.__qa.snapshotData(),
@@ -445,3 +445,4 @@ const pointer = (node, type, x, y = 10, pointerType = "touch") => {
   console.error(error);
   process.exitCode = 1;
 });
+
