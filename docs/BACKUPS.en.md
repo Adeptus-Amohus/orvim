@@ -1,5 +1,7 @@
 # Backups and recovery
 
+Orvim 0.4.56 previews the selected file before restoring. Selecting another file replaces the pending preview. Confirm after checking its contents. Keep a portable encrypted copy outside the application folder.
+
 English | [Русский](BACKUPS.md)
 
 ## Create or restore
