@@ -81,7 +81,7 @@
   top: auto;
   bottom: calc(100% + 8px);
 }
-#life-os-workspace .tasks.home-menu-open {
+#life-os-workspace .panel.home-menu-open {
   overflow: visible;
   position: relative;
   z-index: 20;

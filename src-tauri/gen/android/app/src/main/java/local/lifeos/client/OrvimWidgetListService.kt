@@ -33,7 +33,8 @@ class OrvimWidgetListService : RemoteViewsService() {
     override fun onDataSetChanged() {
       data = OrvimWidgets.read(context)
       selected = OrvimWidgets.selectedDate(context, widgetId)
-      items = OrvimWidgets.rows(OrvimWidgets.day(data, selected.toString())).sortedBy { it.optBoolean("done") }
+      // Timed items are already on the timeline above; the list keeps only work without a time.
+      items = OrvimWidgets.rows(OrvimWidgets.day(data, selected.toString())).filter { section != "tasks" || it.optString("start").isBlank() }.sortedBy { it.optBoolean("done") }
       blocks = OrvimWidgetSchedule.blocks(selected,data)
       if(section=="hours")OrvimWidgets.applyPendingScroll(context,widgetId,blocks)
       theme = OrvimWidgetTheme.load(context)
@@ -54,11 +55,11 @@ class OrvimWidgetListService : RemoteViewsService() {
     private fun completionLabel(item:JSONObject):String = (if(OrvimWidgetLanguage.english(context)) {
       if(item.optBoolean("done"))"Undo completion: " else "Complete: "
     }else if(item.optBoolean("done"))"Вернуть: " else "Выполнить: ") + item.optString("title")
-    private fun label(item:JSONObject,withTime:Boolean=false):CharSequence {
+    private fun label(item:JSONObject,withTime:Boolean=false,oneLine:Boolean=false):CharSequence {
       val title=item.optString("title")
       val start=minute(item.optString("start")) ?: 0
       val end=OrvimWidgetSchedule.end(item,start)
-      val result=android.text.SpannableString(title+(if(withTime)"\n"+item.optString("start")+"–"+String.format(Locale.US,"%02d:%02d",end/60,end%60)else ""))
+      val result=android.text.SpannableString(title+(if(withTime)(if(oneLine)" · " else "\n")+item.optString("start")+"–"+String.format(Locale.US,"%02d:%02d",end/60,end%60)else ""))
       if(item.optBoolean("done"))result.setSpan(android.text.style.StrikethroughSpan(),0,title.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       return result
     }
@@ -125,7 +126,7 @@ class OrvimWidgetListService : RemoteViewsService() {
         // A long record may span the current-hour scroll anchor. Render its title and
         // completion control exactly once, on the segment containing that anchor.
         val nowHour=LocalDateTime.now().hour*60
-        val anchor=if(date==LocalDate.now() && start<nowHour && end>nowHour)nowHour else start
+        val anchor=if(date==LocalDate.now() && start<nowHour && end>=nowHour+OrvimWidgetSchedule.HEAD_MINUTES)nowHour else start
         val primary=anchor in range.start until range.end
         val slot = RemoteViews(context.packageName, R.layout.widget_schedule_position)
         val lanes = (laneCounts[groupId] ?: 1).coerceAtLeast(1)
@@ -148,8 +149,10 @@ class OrvimWidgetListService : RemoteViewsService() {
         block.setInt(R.id.widget_schedule_stripe,"setImageLevel",(4f/((width-43f)/lanes).coerceAtLeast(44f)*10000).toInt().coerceIn(1,10000))
         block.setTextColor(R.id.widget_hour_event, theme.ink)
         val lineHeight=TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,12f,context.resources.displayMetrics)/context.resources.displayMetrics.density*1.25f
-        block.setInt(R.id.widget_hour_event,"setMaxLines",if(lanes>1)1 else ((height.coerceAtLeast(44)-16)/lineHeight).toInt().coerceIn(1,6))
-        block.setTextViewText(R.id.widget_hour_event, if(primary)label(item,true)else "")
+        val maxLines=if(lanes>1)1 else ((height.coerceAtLeast(44)-16)/lineHeight).toInt().coerceIn(1,6)
+        block.setInt(R.id.widget_hour_event,"setMaxLines",maxLines)
+        // One line fits: put the time after the title instead of cutting it off.
+        block.setTextViewText(R.id.widget_hour_event, if(primary)label(item,lanes==1,maxLines==1)else "")
         block.setContentDescription(R.id.widget_hour_event, item.optString("title")+" · "+item.optString("start")+"–"+item.optString("end"))
         block.setViewVisibility(R.id.widget_task_check,if(primary)View.VISIBLE else View.GONE)
         block.setImageViewBitmap(R.id.widget_task_check, if(item.optBoolean("done"))checked else unchecked)

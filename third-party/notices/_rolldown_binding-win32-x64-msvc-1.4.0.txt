@@ -1,5 +1,5 @@
-@rolldown/binding-win32-x64-msvc 1.2.9
-License from the parent rolldown 1.2.9 package, same source and version.
+@rolldown/binding-win32-x64-msvc 1.4.0
+License from the parent rolldown 1.4.0 package, same source and version.
 MIT License
 
 Copyright (c) 2024-present VoidZero Inc. & Contributors

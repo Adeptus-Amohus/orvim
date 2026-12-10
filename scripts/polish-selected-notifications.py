@@ -10,7 +10,7 @@ SOURCE = Path(__file__).with_name("refine-notification-candidates.py")
 SPEC = importlib.util.spec_from_file_location("refined_audio", SOURCE)
 AUDIO = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(AUDIO)
-OUTPUT = Path(__file__).resolve().parents[1] / "public" / "sounds" / "candidates" / "v4"
+OUTPUT = Path(__file__).resolve().parents[1] / "assets-source" / "sounds" / "candidates" / "v4"
 
 
 def main():

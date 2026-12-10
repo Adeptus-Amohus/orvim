@@ -222,7 +222,7 @@ object OrvimWidgets {
       val goal=nutrition?.optInt("foodTarget") ?: 0
       views.setTextViewText(R.id.widget_title,t("Питание","Nutrition"))
       views.setTextViewText(R.id.widget_calories,if(nutrition==null)"—" else String.format(if(en)Locale.US else Locale.forLanguageTag("ru"),"%,d",calories))
-      views.setTextViewText(R.id.widget_calorie_goal,if(nutrition==null)t("Откройте Orvim","Open Orvim")else if(goal>0)t("из $goal ккал","of $goal kcal")else t("ккал за мой день","kcal this day"))
+      views.setTextViewText(R.id.widget_calorie_goal,if(nutrition==null)t("Откройте Orvim","Open Orvim")else if(goal>0)(if(calories>goal)t("+${calories-goal} сверх $goal ккал","+${calories-goal} over $goal kcal")else t("осталось ${goal-calories} из $goal","${goal-calories} left of $goal"))else t("ккал сегодня","kcal today"))
       views.setViewVisibility(R.id.widget_calorie_bar,if(goal>0)View.VISIBLE else View.GONE)
       views.setImageViewBitmap(R.id.widget_calorie_bar,bar(c,if(goal>0)calories.toFloat()/goal else 0f))
       c.background(views,R.id.widget_add_food,"soft")
@@ -250,17 +250,27 @@ object OrvimWidgets {
       }
       views.setPendingIntentTemplate(R.id.widget_task_list,launch(context,id,"rows"))
       views.setPendingIntentTemplate(R.id.widget_timeline_list,launch(context,id,"item"))
-      if(preferences(context).getString("scroll-date-$id",null)!=selected.toString() || preferences(context).getString("scroll-layout-$id",null)!="continuous-6"){
+      // The launcher recreates the list at position 0 after an app update, so the
+      // installed build is part of the "already scrolled" marker.
+      val build=runCatching{context.packageManager.getPackageInfo(context.packageName,0).lastUpdateTime.toString()}.getOrDefault("")
+      if(preferences(context).getString("scroll-date-$id",null)!=selected.toString() || preferences(context).getString("scroll-layout-$id",null)!="continuous-6" || preferences(context).getString("scroll-build-$id",null)!=build){
         val at=if(selected==today)LocalDateTime.now().hour*60 else 9*60
-        val position=OrvimWidgetSchedule.blocks(selected,data).indexOfFirst{it.date==selected && at in it.start until it.end}.coerceAtLeast(0)
-        views.setScrollPosition(R.id.widget_timeline_list,position)
-        preferences(context).edit().putString("scroll-date-$id",selected.toString()).putString("scroll-layout-$id","continuous-6").putBoolean("scroll-pending-$id",true).apply()
+        val blocks=OrvimWidgetSchedule.blocks(selected,data)
+        val position=blocks.indexOfFirst{it.date==selected && at in it.start until it.end}.coerceAtLeast(0)
+        // Jump a few rows past the target first: the delayed scroll back to it
+        // (applyPendingScroll) then lands the current hour at the top of the list
+        // instead of the bottom edge.
+        views.setScrollPosition(R.id.widget_timeline_list,(position+4).coerceAtMost(blocks.lastIndex.coerceAtLeast(0)))
+        // Do not rely only on the list factory consuming the pending flag: it may
+        // have refreshed before the flag was written, leaving the overshoot.
+        settleScroll(context,id,selected,position,1200L)
+        preferences(context).edit().putString("scroll-date-$id",selected.toString()).putString("scroll-layout-$id","continuous-6").putString("scroll-build-$id",build).putBoolean("scroll-pending-$id",true).apply()
       }
-      val tasks=items.sortedBy{it.optBoolean("done")}
-      views.setTextViewText(R.id.widget_tasks_title,t("Задачи на ","Tasks for ")+selected.format(DateTimeFormatter.ofPattern("d MMM",locale))+" · "+(current?.optInt("total") ?: 0))
+      val tasks=items.filter{it.optString("start").isBlank()}.sortedBy{it.optBoolean("done")}
+      views.setTextViewText(R.id.widget_tasks_title,t("Задачи без времени · ","Tasks without time · ")+tasks.size)
       views.setViewVisibility(R.id.widget_task_list,if(tasks.isEmpty())View.GONE else View.VISIBLE)
       views.setViewVisibility(R.id.widget_empty,if(tasks.isEmpty())View.VISIBLE else View.GONE)
-      views.setTextViewText(R.id.widget_empty,t("На эту дату задач нет","No tasks for this day"))
+      views.setTextViewText(R.id.widget_empty,t("Задач без времени нет","No tasks without a time"))
       views.setTextViewText(R.id.widget_add_task,t("+ Задача","+ Task"));views.setTextViewText(R.id.widget_add_thought,t("+ Мысль","+ Thought"))
       views.setOnClickPendingIntent(R.id.widget_add_task,launch(context,id,"task"));views.setOnClickPendingIntent(R.id.widget_add_thought,launch(context,id,"thought"))
     }
@@ -275,7 +285,9 @@ object OrvimWidgets {
   private fun bar(c:OrvimWidgetTheme,value:Float):Bitmap {
     val b=Bitmap.createBitmap(300,12,Bitmap.Config.ARGB_8888);val canvas=Canvas(b);val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color=c.line;canvas.drawRoundRect(0f,0f,300f,12f,6f,6f,paint)
-    paint.color=c.accent;canvas.drawRoundRect(0f,0f,300f*value.coerceIn(0f,1f),12f,6f,6f,paint);return b
+    // Over the goal the bar turns red, so 12 000 of 2 000 kcal is not shown as "done".
+    paint.color=if(value>1.05f)(if(c.dark)Color.parseColor("#ff7779") else Color.parseColor("#dc393d")) else c.accent
+    canvas.drawRoundRect(0f,0f,300f*value.coerceIn(0f,1f),12f,6f,6f,paint);return b
   }
   private fun check(c:OrvimWidgetTheme,done:Boolean):Bitmap {
     val b=Bitmap.createBitmap(48,48,Bitmap.Config.ARGB_8888);val canvas=Canvas(b);val p=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -292,6 +304,16 @@ object OrvimWidgets {
     refresh(context)
   }
   fun resetScroll(context:Context,id:Int){selectDate(context,id,LocalDate.now())}
+  private fun settleScroll(context:Context,id:Int,selected:LocalDate,position:Int,delay:Long){
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+      try{
+        if(selectedDate(context,id)!=selected)return@postDelayed
+        val scroll=RemoteViews(context.packageName,dayLayout(context,id))
+        scroll.setScrollPosition(R.id.widget_timeline_list,position)
+        AppWidgetManager.getInstance(context).partiallyUpdateAppWidget(id,scroll)
+      }catch(cause:Exception){android.util.Log.w("OrvimWidgets","Scroll settle failed",cause)}
+    },delay)
+  }
   internal fun applyPendingScroll(context:Context,id:Int,blocks:List<OrvimWidgetSchedule.Block>){
     val prefs=preferences(context)
     synchronized(this){

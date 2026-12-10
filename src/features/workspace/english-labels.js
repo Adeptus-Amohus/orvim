@@ -1,7 +1,7 @@
 import { englishExtraLabels } from "./english-extra-labels.js";
 export const englishLabels = {
   ...englishExtraLabels,
-  "Зарплата": "Salary",
+  Зарплата: "Salary",
   "Графики и настройки": "Charts and settings",
   "Сворачивать в трей при закрытии": "Minimize to tray on close",
   "При закрытии Orvim остаётся рядом с часами Windows. Для полного выхода выберите «Выйти» в меню значка. Только на этом ПК.":
@@ -27,6 +27,9 @@ export const englishLabels = {
   "Вес · добавить запись": "Weight · add entry",
   "Цель и статистика питания": "Nutrition target and statistics",
   "Болезнь и восстановление": "Illness and recovery",
+  Фильтры: "Filters",
+  "Создать из запроса:": "Create from query:",
+  "Болею или восстанавливаюсь": "Ill or recovering",
   "Болею с сегодня": "Ill since today",
   "Я выздоровел": "I have recovered",
   "Пропустить только сегодня": "Skip today only",
@@ -76,7 +79,9 @@ export const englishLabels = {
   Ещё: "More",
   Завершённые: "Completed",
   "Задачи без времени": "Unscheduled tasks",
-  "Задачи без проекта и даты": "Tasks without a project or date",
+  "Задачи без проекта": "Tasks without a project",
+  "Задачи без проекта и даты": "Tasks without a project",
+  "Дату выполнения можно назначить позже.": "A due date can be set later.",
   Закрыть: "Close",
   "Закрыть задачу": "Close task",
   "Закрыть запись": "Close entry",

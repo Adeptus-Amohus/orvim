@@ -11,7 +11,7 @@ import wave
 import numpy as np
 
 RATE = 44100
-OUTPUT = Path(__file__).resolve().parents[1] / "public" / "sounds" / "candidates" / "v2"
+OUTPUT = Path(__file__).resolve().parents[1] / "assets-source" / "sounds" / "candidates" / "v2"
 RNG = np.random.default_rng(24680)
 
 

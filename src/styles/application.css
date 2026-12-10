@@ -5,6 +5,8 @@ body,
   min-height: 100%;
   width: 100%;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* WebView's rectangular tap overlay is separate from our selected/focus states. */
+  -webkit-tap-highlight-color: transparent;
 }
 body {
   overflow-x: hidden;

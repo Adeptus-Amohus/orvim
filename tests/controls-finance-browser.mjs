@@ -152,7 +152,10 @@ try {
     assert.equal(renamedItem.category, "Проверенная коллекция");
   await nav("thoughts");
   const topic = await page.locator("#thought-capture-topic").boundingBox();
-  const input = await page.locator("#thought-feed-capture").boundingBox();
+  const input = await page
+    .locator("#thought-feed-capture")
+    .locator("..")
+    .boundingBox();
   assert.ok(
     Math.abs(topic.x - input.x) < 3,
     "Topic aligns with thought field left edge",

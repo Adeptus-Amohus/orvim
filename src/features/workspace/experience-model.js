@@ -171,7 +171,8 @@ export function validateExperienceData(data) {
     prefs.taskDatesVersion === 1 &&
     !(data.projects || []).some(
       (row) =>
-        row.system === "unassigned" && row.name === "Задачи без проекта и даты",
+        row.system === "unassigned" &&
+        ["Задачи без проекта", "Задачи без проекта и даты"].includes(row.name),
     )
   )
     throw Error("Системный раздел задач нельзя удалить или переименовать.");

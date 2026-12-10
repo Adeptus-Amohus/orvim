@@ -75,10 +75,15 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
       result.after.thoughts.at(-1).body,
       "Первая строка\nПодробности",
     );
-    assert.equal(
-      result.after.tasks.find((t) => t.title === "Задача из виджета").done,
-      true,
+    // A widget task with a clock time lands in the schedule as an event, and
+    // the later "complete" command that still says kind "task" finds it.
+    const widgetTask = result.after.events.find(
+      (t) => t.title === "Задача из виджета",
     );
+    assert.equal(widgetTask.done, true);
+    assert.equal(widgetTask.start, "19:30");
+    assert.equal(widgetTask.end, "20:00");
+    assert.ok(!result.after.tasks.some((t) => t.title === "Задача из виджета"));
     assert.equal(result.after.foodLogs.at(-1).calories, 270);
     assert.equal(result.after.foodLogs.at(-1).nutritionSource, "estimate");
     assert.equal(result.after.foodLogs.at(-1).protein, 18.5);
@@ -120,16 +125,104 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
       const count = testRuntime.snapshot().data.tasks.length;
       const first = testRuntime.importWidgetCommands([command]);
       testRuntime.importWidgetCommands([command]);
-      return { first, count, after: testRuntime.snapshot().data.tasks };
+      return {
+        first,
+        count,
+        after: testRuntime.snapshot().data.tasks,
+        events: testRuntime.snapshot().data.events,
+      };
     });
     assert.deepEqual(edited.first, ["edit-one"]);
     assert.equal(edited.after.length, edited.count);
-    const updated = edited.after.find(
+    // Already in the schedule, so the edit moves the event and keeps one record.
+    const updated = edited.events.find(
       (row) => row.title === "Перенесённая задача",
     );
     assert.equal(updated.date, "2026-12-01");
-    assert.equal(updated.time, "21:15");
+    assert.equal(updated.start, "21:15");
+    assert.equal(updated.end, "22:30");
     assert.equal(updated.duration, 75);
+    assert.equal(
+      edited.events.filter((row) => row.title === "Перенесённая задача").length,
+      1,
+    );
+    const later = await page.evaluate(() => {
+      const date = new Date().toLocaleDateString("en-CA");
+      testRuntime.importWidgetCommands([
+        {
+          key: "task-two",
+          action: "task",
+          text: "Виджет: позже со временем",
+          date,
+        },
+      ]);
+      const before = testRuntime
+        .snapshot()
+        .data.tasks.some((row) => row.title === "Виджет: позже со временем");
+      testRuntime.importWidgetCommands([
+        {
+          key: "edit-two",
+          action: "edit",
+          kind: "task",
+          targetOperation: "task-two",
+          text: "Виджет: позже со временем",
+          date,
+          time: "08:00",
+          duration: 30,
+        },
+      ]);
+      const data = testRuntime.snapshot().data;
+      return {
+        before,
+        inTasks: data.tasks.some(
+          (row) => row.title === "Виджет: позже со временем",
+        ),
+        event: data.events.find(
+          (row) => row.title === "Виджет: позже со временем",
+        ),
+      };
+    });
+    assert.equal(later.before, true);
+    assert.equal(later.inTasks, false);
+    assert.equal(later.event.start, "08:00");
+    // Data saved by older builds: a timed task moves into the schedule on load.
+    const migrated = await page.evaluate(() => {
+      const snap = testRuntime.snapshot();
+      snap.data.tasks.push({
+        id: 987654,
+        title: "Старая задача со временем",
+        context: "Задачи без проекта",
+        date: "2026-12-05",
+        time: "23:50",
+        duration: 30,
+        done: false,
+      });
+      // Created by an older widget build: its receipt marks it as widget data.
+      snap.data.uiPreferences.widgetReceipts.push({
+        key: "old-task",
+        id: 987654,
+      });
+      snap.data.tasks.push({
+        id: 987655,
+        title: "Задача с временем из приложения",
+        context: "Задачи без проекта",
+        date: "2026-12-05",
+        time: "10:00",
+        done: false,
+      });
+      testRuntime.applyRemote(snap);
+      const data = testRuntime.snapshot().data;
+      return {
+        inTasks: data.tasks.some((row) => row.id === 987654),
+        event: data.events.find((row) => row.id === 987654),
+        appTaskStays: data.tasks.some((row) => row.id === 987655),
+      };
+    });
+    assert.equal(migrated.inTasks, false);
+    assert.equal(migrated.event.start, "23:50");
+    assert.equal(migrated.event.end, "24:00");
+    assert.equal("time" in migrated.event, false);
+    assert.equal(migrated.appTaskStays, true);
     // The saved receipt survives a reload and stops journal re-delivery from duplicating a record.
     await page.waitForTimeout(150);
     await page.reload();

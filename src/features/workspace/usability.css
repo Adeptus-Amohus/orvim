@@ -715,6 +715,9 @@
   }
   #life-os-workspace #life-screen:not(:has(.life-detail-header:not([hidden]))) {
     min-height: calc(100dvh - 230px);
+    /* Desktop centres the orbit; on phones centring left a large empty band
+       between the page header and "Customize cards". */
+    justify-content: flex-start;
   }
   #life-os-workspace .life-orbit {
     margin-top: 18px;

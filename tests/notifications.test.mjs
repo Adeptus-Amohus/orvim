@@ -142,7 +142,7 @@ for (const [production, candidate, raw, duration] of [
 ]) {
   const wav = fs.readFileSync(`public/sounds/notifications/${production}.wav`);
   check(
-    wav.equals(fs.readFileSync(`public/sounds/candidates/v4/${candidate}.wav`)),
+    wav.equals(fs.readFileSync(`assets-source/sounds/candidates/v4/${candidate}.wav`)),
     `${production}: exact selected candidate`,
   );
   check(

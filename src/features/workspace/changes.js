@@ -642,11 +642,17 @@ export function dueToday(data, now = new Date()) {
     );
 }
 
-export const personalProject = "Задачи без проекта и даты";
+export const personalProject = "Задачи без проекта";
+// Name used up to 0.4.56; kept so older documents, backups and synced
+// devices are migrated instead of rejected.
+export const legacyPersonalProject = "Задачи без проекта и даты";
+export const personalProjectDescription =
+  "Дату выполнения можно назначить позже.";
 export function taskDay(item) {
   return (
     item.date ||
-    (!item.context || ["Личное", personalProject].includes(item.context)
+    (!item.context ||
+    ["Личное", legacyPersonalProject, personalProject].includes(item.context)
       ? item.createdDate
       : "")
   );

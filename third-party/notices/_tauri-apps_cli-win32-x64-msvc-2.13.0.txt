@@ -1,4 +1,4 @@
-@tauri-apps/cli-win32-x64-msvc 2.11.5
+@tauri-apps/cli-win32-x64-msvc 2.13.0
 Declared license: Apache-2.0 OR MIT
 
 Source: https://raw.githubusercontent.com/tauri-apps/tauri/9452ddee5ebefd9b678a94ff003521379df6c9ae/LICENSE_MIT

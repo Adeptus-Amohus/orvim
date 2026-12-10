@@ -18,6 +18,8 @@ import java.time.ZoneId
 /** Editable meal drafts. AI fills these exact fields; nothing is saved implicitly. */
 class OrvimWidgetFoodEditor(private val activity:Activity,private val content:LinearLayout,private val en:Boolean){
   private val theme=OrvimWidgetTheme.load(activity)
+  private val controls=OrvimCaptureControls(activity,theme)
+  private val tabButtons=linkedMapOf<String,Button>()
   private data class Meal(val view:LinearLayout,val name:EditText,val values:Map<String,EditText>,val remove:Button,val estimated:Boolean,val grams:EditText)
   private val meals=mutableListOf<Meal>()
   private val list=LinearLayout(activity).apply{orientation=LinearLayout.VERTICAL}
@@ -36,42 +38,39 @@ class OrvimWidgetFoodEditor(private val activity:Activity,private val content:Li
   private fun t(ru:String,english:String)=if(en)english else ru
   private fun dp(value:Int)=(value*activity.resources.displayMetrics.density).toInt()
   private fun color(id:Int)=theme.resourceColor(id)
-  private fun button(text:String)=Button(activity).apply{
-    this.text=text;isAllCaps=false;stateListAnimator=null;elevation=0f;textSize=13f;setTextColor(color(R.color.widget_ink))
-    background=GradientDrawable().apply{setColor(color(R.color.widget_tint));cornerRadius=dp(22).toFloat()}
+  private fun button(text:String)=controls.button(text)
+  private fun field(hint:String,numeric:Boolean=false)=controls.field(hint,numeric).apply{
+    filters=arrayOf(InputFilter.LengthFilter(if(numeric)8 else 1000))
   }
-  private fun field(hint:String,numeric:Boolean=false)=EditText(activity).apply{
-    this.hint=hint;textSize=if(numeric)14f else 16f
-    setTextColor(color(R.color.widget_ink));setHintTextColor(color(R.color.widget_muted));setPadding(dp(10),dp(8),dp(10),dp(8))
-    inputType=if(numeric)InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-    filters=arrayOf(InputFilter.LengthFilter(if(numeric)8 else 1000));minHeight=dp(48);maxLines=if(numeric)1 else 4
-    background=GradientDrawable().apply{setColor(Color.TRANSPARENT);setStroke(dp(1),color(R.color.widget_muted));cornerRadius=dp(12).toFloat()}
-  }
+  private fun spaced(top:Int=12)=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(top)}
   init{
     content.addView(chooser);content.addView(editor)
-    val tabs=LinearLayout(activity)
+    val tabs=LinearLayout(activity).apply{setPadding(dp(4),dp(4),dp(4),dp(4));background=controls.background(theme.soft)}
+    search.setSingleLine(true);search.inputType=InputType.TYPE_CLASS_TEXT;search.imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
     for((key,title)in listOf("savedMeals" to t("Мои блюда","My meals"),"recentMeals" to t("Недавние","Recent"))){
-      tabs.addView(button(title).apply{setOnClickListener{selectedTab=key;renderChoices()}},LinearLayout.LayoutParams(0,dp(48),1f))
+      val tab=button(title).apply{setOnClickListener{selectedTab=key;renderChoices()}}
+      tabButtons[key]=tab
+      tabs.addView(tab,LinearLayout.LayoutParams(0,-2,1f).apply{if(key=="recentMeals")marginStart=dp(4)})
     }
-    chooser.addView(tabs);chooser.addView(search);chooser.addView(choices)
-    chooser.addView(button(t("+ Ввести вручную","+ Enter manually")).apply{setOnClickListener{if(meals.isEmpty())addMeal();showEditor()}})
+    chooser.addView(tabs,spaced(8));chooser.addView(search,spaced());chooser.addView(choices,spaced(4))
+    chooser.addView(button(t("+ Ввести вручную","+ Enter manually")).apply{setOnClickListener{if(meals.isEmpty())addMeal();showEditor()}},spaced())
     search.addTextChangedListener(object:TextWatcher{
       override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
       override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){renderChoices()}
       override fun afterTextChanged(s:Editable?){}
     })
-    editor.addView(button(t("Мои блюда / недавние","My meals / recent")).apply{setOnClickListener{editor.visibility=android.view.View.GONE;chooser.visibility=android.view.View.VISIBLE}})
-    editor.addView(ai,LinearLayout.LayoutParams(-1,dp(44)).apply{bottomMargin=dp(8)})
+    editor.addView(button(t("‹ К списку блюд","‹ Back to meals")).apply{setOnClickListener{editor.visibility=android.view.View.GONE;chooser.visibility=android.view.View.VISIBLE}},spaced(8))
+    editor.addView(ai,spaced(8))
     val moment=LinearLayout(activity)
-    val date=button(selectedMoment.toLocalDate().toString())
+    val date=button(OrvimWidgetLanguage.date(activity,selectedMoment.toLocalDate()))
     val time=button(selectedMoment.toLocalTime().toString())
-    date.setOnClickListener{DatePickerDialog(activity,{_,y,m,d->selectedMoment=selectedMoment.withYear(y).withMonth(m+1).withDayOfMonth(1).withDayOfMonth(d);date.text=selectedMoment.toLocalDate().toString()},selectedMoment.year,selectedMoment.monthValue-1,selectedMoment.dayOfMonth).show()}
+    date.setOnClickListener{DatePickerDialog(activity,{_,y,m,d->selectedMoment=selectedMoment.withYear(y).withMonth(m+1).withDayOfMonth(1).withDayOfMonth(d);date.text=OrvimWidgetLanguage.date(activity,selectedMoment.toLocalDate())},selectedMoment.year,selectedMoment.monthValue-1,selectedMoment.dayOfMonth).show()}
     time.setOnClickListener{TimePickerDialog(activity,{_,h,m->selectedMoment=selectedMoment.withHour(h).withMinute(m);time.text=selectedMoment.toLocalTime().toString()},selectedMoment.hour,selectedMoment.minute,true).show()}
-    moment.addView(date,LinearLayout.LayoutParams(0,dp(48),1f));moment.addView(time,LinearLayout.LayoutParams(0,dp(48),1f))
-    editor.addView(moment);editor.addView(list)
-    editor.addView(more,LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)})
+    moment.addView(date,LinearLayout.LayoutParams(0,-2,1f));moment.addView(time,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(8)})
+    editor.addView(moment,spaced());editor.addView(list)
+    editor.addView(more,spaced(8))
     status.textSize=12f;status.setTextColor(color(R.color.widget_muted));status.setPadding(0,dp(8),0,dp(8));editor.addView(status)
-    editor.addView(save,LinearLayout.LayoutParams(-1,dp(46)))
+    controls.style(save,accent=true);editor.addView(save,spaced(4))
     more.setOnClickListener{if(meals.size<20)addMeal()else status.text=t("До 20 блюд за одно добавление","Up to 20 meals per entry")}
     ai.setOnClickListener{estimate()}
     save.setOnClickListener{commit()}
@@ -79,20 +78,28 @@ class OrvimWidgetFoodEditor(private val activity:Activity,private val content:Li
   }
   private fun showEditor(){chooser.visibility=android.view.View.GONE;editor.visibility=android.view.View.VISIBLE}
   private fun renderChoices(){
+    for((key,tab)in tabButtons){tab.isSelected=key==selectedTab;controls.style(tab,accent=key!=selectedTab);tab.setTypeface(null,if(key==selectedTab)android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)}
     choices.removeAllViews()
     val rows=projection.optJSONArray(selectedTab)
     var count=0
     if(rows!=null)for(i in 0 until rows.length()){
       val row=rows.getJSONObject(i);val name=row.optString("name")
       if(!name.contains(search.text.toString().trim(),ignoreCase=true))continue
-      val title=name+" · "+format(row.optDouble("calories"))+t(" ккал"," kcal")
-      choices.addView(button(title).apply{setOnClickListener{
+      val title=name+"\n"+format(row.optDouble("calories"))+t(" ккал"," kcal")
+      choices.addView(button(title).apply{
+        gravity=Gravity.START or Gravity.CENTER_VERTICAL;setTypeface(null,android.graphics.Typeface.NORMAL)
+        val label=android.text.SpannableString(title)
+        label.setSpan(android.text.style.ForegroundColorSpan(theme.muted),name.length+1,title.length,0)
+        label.setSpan(android.text.style.RelativeSizeSpan(0.88f),name.length+1,title.length,0)
+        text=label
+        setOnClickListener{
         if(meals.size>=20)return@setOnClickListener
         addMeal(JSONObject(row.toString()).put("text",name));showEditor()
-      }},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(6)})
+      }},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
       count++
     }
-    if(count==0)choices.addView(TextView(activity).apply{text=t("Блюд пока нет. Откройте Orvim для обновления списка или введите вручную.","No meals yet. Open Orvim to refresh or enter manually.");setTextColor(theme.muted);setPadding(0,dp(12),0,dp(12))})
+    val searching=search.text.toString().isNotBlank() && (rows?.length() ?: 0)>0
+    if(count==0)choices.addView(TextView(activity).apply{text=if(searching)t("Ничего не найдено. Измените запрос или введите вручную.","Nothing found. Change the search or enter manually.") else t("Блюд пока нет. Откройте Orvim для обновления списка или введите вручную.","No meals yet. Open Orvim to refresh or enter manually.");setTextColor(theme.muted);setPadding(0,dp(12),0,dp(12))})
   }
   private fun addMeal(data:JSONObject?=null){
     val card=LinearLayout(activity).apply{orientation=LinearLayout.VERTICAL;setPadding(0,dp(6),0,dp(10))}
@@ -100,7 +107,7 @@ class OrvimWidgetFoodEditor(private val activity:Activity,private val content:Li
     val name=field(t("Что вы съели?","What did you eat?"))
     name.setText(data?.optString("text") ?: "")
     val remove=button("×").apply{contentDescription=t("Удалить блюдо","Remove meal")}
-    head.addView(name,LinearLayout.LayoutParams(0,-2,1f));head.addView(remove,LinearLayout.LayoutParams(dp(40),dp(44)).apply{marginStart=dp(6)})
+    head.addView(name,LinearLayout.LayoutParams(0,-2,1f));head.addView(remove,LinearLayout.LayoutParams(dp(48),dp(48)).apply{marginStart=dp(6)})
     card.addView(head)
     val labels=linkedMapOf("calories" to t("Калории, ккал","Calories, kcal"),"protein" to t("Белки, г","Protein, g"),"fat" to t("Жиры, г","Fat, g"),"carbs" to t("Углеводы, г","Carbs, g"))
     val fields=linkedMapOf<String,EditText>()
@@ -112,14 +119,16 @@ class OrvimWidgetFoodEditor(private val activity:Activity,private val content:Li
         fields[entry.key]=input
         val group=LinearLayout(activity).apply{orientation=LinearLayout.VERTICAL}
         group.addView(TextView(activity).apply{text=entry.value;textSize=12f;setTextColor(color(R.color.widget_muted));setPadding(dp(2),0,0,dp(4))})
-        group.addView(input,LinearLayout.LayoutParams(-1,dp(48)))
+        group.addView(input,LinearLayout.LayoutParams(-1,-2))
         line.addView(group,LinearLayout.LayoutParams(0,-2,1f).apply{if(index>0)marginStart=dp(8)})
       }
       card.addView(line,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
     }
     val grams=field(t("Вес порции, г · по желанию","Portion weight, g · optional"),true)
     if(data?.has("grams")==true)grams.setText(format(data.getDouble("grams")))
-    card.addView(grams)
+    // Same visible label as the nutrient fields: a hint alone vanishes once filled.
+    card.addView(TextView(activity).apply{text=t("Вес порции, г","Portion weight, g");textSize=12f;setTextColor(color(R.color.widget_muted));setPadding(dp(2),0,0,dp(4))},spaced(8))
+    card.addView(grams,LinearLayout.LayoutParams(-1,-2))
     val baseGrams=data?.optDouble("grams",0.0) ?: 0.0
     if(baseGrams>0)grams.addTextChangedListener(object:TextWatcher{
       override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}

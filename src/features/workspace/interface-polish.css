@@ -69,6 +69,71 @@
   cursor: grab;
   touch-action: none;
 }
+/* Keep vertical swipes available on task content; only the grip owns touch drag. */
+@media (pointer: coarse) {
+  #life-os-workspace
+    #projects-screen
+    :is(.project-board-card, .project-item-name) {
+    touch-action: pan-y;
+  }
+  #life-os-workspace
+    #projects-screen
+    :is(.project-board, .project-table)
+    .project-item-name {
+    touch-action: pan-y;
+  }
+  #life-os-workspace
+    #projects-screen
+    :is(.project-board, .project-table)
+    .project-drag-handle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    top: 0;
+    right: 0;
+    transform: none;
+    touch-action: none;
+  }
+  #life-os-workspace
+    #projects-screen
+    :is(.project-board, .project-table)
+    .project-card-title {
+    padding-right: 40px;
+  }
+  #life-os-workspace #projects-screen .project-column-body {
+    max-height: none;
+    overflow: visible;
+  }
+}
+#life-os-workspace .project-drag-stages {
+  position: fixed;
+  z-index: 160;
+  top: 8px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--lo-surface);
+  box-shadow: 0 4px 20px #0003;
+}
+#life-os-workspace .project-drag-stage {
+  flex: 1 1 90px;
+  padding: 12px 8px;
+  min-height: 48px;
+  border-radius: 8px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--workflow-color) 18%, var(--lo-surface));
+}
+#life-os-workspace .project-drag-stage[data-over="true"] {
+  box-shadow: inset 0 0 0 2px var(--workflow-color);
+}
 #life-os-workspace #projects-screen .project-sort-button {
   border: 0;
   background: transparent;
@@ -417,9 +482,15 @@
   #life-os-workspace .workflow-row {
     grid-template-columns: minmax(0, 1fr) 40px 32px;
   }
-  #life-os-workspace .workflow-row .control-trigger {
+  #life-os-workspace
+    .workflow-row
+    .control-trigger:not(.workflow-color-trigger) {
     grid-column: 1/-1;
     grid-row: 2;
+  }
+  #life-os-workspace .workflow-row .workflow-color-trigger {
+    grid-column: 2;
+    grid-row: 1;
   }
   #life-os-workspace .workflow-remove {
     grid-column: 3;
@@ -475,6 +546,17 @@
 }
 #life-os-workspace .thought-feed-capture-footer > button {
   margin-left: auto;
+}
+@media (max-width: 720px) {
+  /* Phone WebViews can be wider than 420 CSS px, especially at low density. */
+  #life-os-workspace #projects-screen .project-board .project-column-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #life-os-workspace #thought-capture-topic {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
 }
 #life-os-workspace .rating-slider {
   cursor: pointer;
@@ -675,6 +757,34 @@
 #life-os-workspace .backup-card > h3 {
   display: none;
 }
+#life-os-workspace .backup-card > .connection-status:empty {
+  display: none;
+}
+#life-os-workspace
+  .backup-card
+  > .settings-action-row:has(+ .backup-restore-preview) {
+  border-bottom: 0;
+}
+/* A stationary frame prevents scrolled text touching the field boundary. */
+#life-os-workspace .thought-input-frame {
+  padding: 10px 12px;
+  border: 1px solid var(--lo-line);
+  border-radius: 11px;
+  background: var(--lo-surface);
+  min-width: 0;
+}
+#life-os-workspace .thought-input-frame:focus-within {
+  border-color: var(--lo-accent);
+}
+#life-os-workspace
+  .thought-feed
+  .thought-input-frame
+  > :is(#thought-feed-capture, .thought-feed-editor) {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  outline: none;
+}
 #life-os-workspace .file-transfer-card[hidden],
 #life-os-workspace .connection-tabs[hidden] {
   display: none !important;
@@ -765,4 +875,713 @@
 #life-os-workspace .finance-history-more {
   margin: 12px 0;
   min-height: 44px;
+}
+/* Align completion with the first text line, including multiline task names. */
+#life-os-workspace #projects-screen .project-card-title .project-item-name {
+  min-height: 0;
+  padding: 0;
+}
+#life-os-workspace #projects-screen .project-card-title .task-check {
+  margin-top: calc((1em * 1.45 - 20px) / 2);
+  font-size: 16px;
+}
+@media (max-width: 720px) {
+  /* A compact table row, not the board's three stacked metadata rows. */
+  #life-os-workspace #projects-screen .project-table .project-board-card {
+    grid-template-columns: minmax(0, 1fr) 44px 44px 44px;
+    grid-template-rows: auto auto;
+    align-items: start;
+    column-gap: 0;
+    row-gap: 2px;
+    padding: 8px 0;
+    min-height: 60px;
+  }
+  #life-os-workspace #projects-screen .project-table .project-card-title {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 0;
+    min-width: 0;
+  }
+  #life-os-workspace #projects-screen .project-table .project-item-name {
+    font-size: 16px;
+    line-height: 1.45;
+    min-height: 0;
+    padding: 0;
+  }
+  #life-os-workspace #projects-screen .project-table .project-card-meta {
+    grid-column: 1;
+    grid-row: 2;
+    margin-left: 28px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  #life-os-workspace #projects-screen .project-table .project-status-control {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  #life-os-workspace #projects-screen .project-table .project-priority-control {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+  #life-os-workspace
+    #projects-screen
+    .project-table
+    :is(.project-status-control, .project-priority-control)
+    .project-property-tag {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 5px 0;
+    border: 0;
+    background: transparent;
+  }
+  #life-os-workspace
+    #projects-screen
+    .project-table
+    .project-property-tag::before {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    border-radius: 50%;
+    background: var(--workflow-color);
+    box-shadow: inset 0 0 0 1px #0002;
+  }
+  #life-os-workspace
+    #projects-screen
+    .project-table
+    .project-property-tag
+    :is(.control-caption, .control-chevron) {
+    display: none;
+  }
+  #life-os-workspace #projects-screen .project-table .project-card-footer {
+    display: none;
+  }
+  #life-os-workspace #projects-screen .project-table .project-drag-handle {
+    top: 0;
+    right: 0;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    transform: none;
+  }
+}
+/* An intrinsic desktop table must scroll within its panel, not widen the page. */
+#life-os-workspace #projects-screen .project-detail {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#life-os-workspace #projects-screen .project-table {
+  overflow-x: auto;
+}
+@media (min-width: 721px) and (max-width: 1000px) {
+  #life-os-workspace #projects-screen .project-table-head,
+  #life-os-workspace #projects-screen .project-table .project-board-card {
+    min-width: 644px;
+  }
+}
+/* Dynamic dialogs also create standalone fields outside .field wrappers. */
+#life-os-workspace
+  .dialog
+  > input:where(
+    :not([type]),
+    [type="text"],
+    [type="search"],
+    [type="password"],
+    [type="email"],
+    [type="url"]
+  ):not(.native-control-source) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--lo-line);
+  border-radius: 10px;
+  background: var(--lo-soft);
+  color: var(--lo-ink);
+  font: inherit;
+  line-height: 1.4;
+  appearance: none;
+}
+#life-os-workspace
+  .dialog
+  > input:where(
+    :not([type]),
+    [type="text"],
+    [type="search"],
+    [type="password"],
+    [type="email"],
+    [type="url"]
+  ):not(.native-control-source):focus-visible {
+  outline: 2px solid var(--lo-accent);
+  outline-offset: 2px;
+}
+/* Project-specific workflow preview: explicit completion, numbered priorities. */
+#life-os-workspace .project-workflow-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+#life-os-workspace .project-workflow-open svg {
+  display: block;
+  flex: none;
+  margin: 0;
+}
+#life-os-workspace .workflow-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 44px minmax(120px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+#life-os-workspace .workflow-row .workflow-color-trigger {
+  grid-column: 2;
+  grid-row: 1;
+}
+#life-os-workspace .workflow-final {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+#life-os-workspace .workflow-final input[type="checkbox"] {
+  appearance: auto;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  flex: 0 0 18px;
+}
+#life-os-workspace .workflow-order {
+  display: flex;
+  gap: 4px;
+}
+#life-os-workspace .workflow-order .button {
+  min-width: 32px;
+  padding: 6px;
+}
+#life-os-workspace .workflow-copy,
+#life-os-workspace .workflow-map-row {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#life-os-workspace .project-board .project-status-control {
+  display: none;
+}
+#life-os-workspace .project-board .project-priority-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#life-os-workspace .project-board .project-priority-control::before {
+  content: attr(data-label);
+  color: var(--lo-muted);
+  font-size: 12px;
+}
+#life-os-workspace .project-priority-control .project-property-tag {
+  border-radius: 50%;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid var(--workflow-color);
+  background: color-mix(in srgb, var(--workflow-color) 22%, var(--lo-surface));
+  color: var(--lo-ink);
+}
+#life-os-workspace .project-priority-control .control-chevron {
+  display: none;
+}
+@media (max-width: 720px) {
+  #life-os-workspace #projects-screen .project-table .project-board-card {
+    grid-template-columns: minmax(0, 1fr) minmax(60px, 90px) 36px 44px;
+    column-gap: 4px;
+  }
+  #life-os-workspace
+    #projects-screen
+    .project-table
+    .project-property-tag::before {
+    display: none;
+  }
+  #life-os-workspace
+    #projects-screen
+    .project-table
+    .project-status-control
+    .project-property-tag {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 4px;
+    align-items: center;
+    background: color-mix(
+      in srgb,
+      var(--workflow-color) 16%,
+      var(--lo-surface)
+    );
+    border-radius: 8px;
+  }
+  #life-os-workspace
+    #projects-screen
+    .project-table
+    .project-status-control
+    .control-caption {
+    display: block;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+  }
+  #life-os-workspace
+    #projects-screen
+    .project-table
+    .project-priority-control
+    .project-property-tag {
+    width: 32px;
+    min-height: 32px;
+    height: 32px;
+    padding: 0;
+    align-items: center;
+    border: 1px solid var(--workflow-color);
+    background: color-mix(
+      in srgb,
+      var(--workflow-color) 22%,
+      var(--lo-surface)
+    );
+  }
+  #life-os-workspace
+    #projects-screen
+    .project-table
+    .project-priority-control
+    .control-caption {
+    display: block;
+    font-size: 14px;
+  }
+  #life-os-workspace .workflow-row {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  #life-os-workspace .workflow-row .workflow-final,
+  #life-os-workspace .workflow-row .workflow-rank {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  #life-os-workspace .workflow-row .workflow-order {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+}
+#life-os-workspace
+  #projects-screen
+  .project-priority-control
+  .project-property-tag {
+  border-radius: 50% !important;
+}
+#life-os-workspace
+  #projects-screen
+  .project-priority-control
+  .project-property-tag
+  .control-caption {
+  display: block;
+}
+#life-os-workspace .workflow-final input[type="checkbox"] {
+  accent-color: var(--lo-accent);
+  padding: 0;
+}
+#life-os-workspace .priority-option-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  margin-right: 8px;
+  border: 1px solid var(--workflow-color);
+  background: color-mix(in srgb, var(--workflow-color) 22%, var(--lo-surface));
+  flex: none;
+}
+#life-os-workspace
+  #projects-screen
+  .project-table
+  .project-card-footer
+  .entity-more {
+  display: none;
+}
+/* Exact geometry: generic property chips must not stretch priority circles. */
+#life-os-workspace
+  #projects-screen
+  :is(.project-board, .project-table)
+  .project-priority-control
+  .project-property-tag {
+  box-sizing: border-box;
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  flex: 0 0 36px;
+  padding: 0;
+  gap: 0;
+  aspect-ratio: 1;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--workflow-color);
+  border-radius: 50%;
+}
+#life-os-workspace #projects-screen .project-next-title {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  line-height: 1.5;
+}
+#life-os-workspace #projects-screen .project-next-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  padding: 2px 3px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace .project-mobile-sort {
+  display: none;
+}
+#life-os-workspace .workflow-mapping {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--lo-line);
+}
+#life-os-workspace .workflow-map-group {
+  margin-top: 16px;
+}
+#life-os-workspace .workflow-map-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--lo-line);
+  border-radius: 12px;
+  background: var(--lo-soft);
+}
+#life-os-workspace :is(.workflow-map-current, .workflow-map-target) {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace .workflow-map-arrow {
+  text-align: center;
+}
+@media (max-width: 720px) {
+  #life-os-workspace #projects-screen .project-mobile-sort {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    margin: 8px 0 16px;
+  }
+  #life-os-workspace .project-mobile-sort label {
+    display: grid;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+    font-size: 13px;
+  }
+  #life-os-workspace .project-sort-direction {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+/* Use the same numeral metrics even when the workspace uses a custom font. */
+#life-os-workspace
+  #projects-screen
+  :is(.project-board, .project-table)
+  .project-priority-control
+  .project-property-tag
+  .control-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: Nunito, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+#life-os-workspace #projects-screen .project-table .project-card-title {
+  align-items: flex-start;
+  padding-top: 0;
+}
+#life-os-workspace #projects-screen .project-table .project-item-name {
+  line-height: 1.45;
+  min-height: 44px;
+  padding-top: calc((44px - 1em * 1.45) / 2);
+  padding-bottom: calc((44px - 1em * 1.45) / 2);
+}
+#life-os-workspace
+  #projects-screen
+  .project-table
+  .project-card-title
+  .task-check {
+  margin-top: 12px;
+}
+#life-os-workspace
+  #projects-screen
+  .project-table
+  :is(.project-priority-control, .project-status-control) {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+#life-os-workspace
+  #projects-screen
+  .project-table
+  .project-status-control
+  .project-property-tag {
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.4;
+}
+#life-os-workspace .project-drag-stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: min(45vh, 320px);
+  overflow-y: auto;
+}
+#life-os-workspace .project-drag-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* Align metadata to the first title line even for multi-line desktop tasks. */
+#life-os-workspace #projects-screen .project-table .project-board-card {
+  align-items: start;
+}
+@media (min-width: 721px) {
+  #life-os-workspace #projects-screen .project-table .project-card-meta {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  #life-os-workspace #projects-screen .project-table .project-card-footer {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+/* Selection is a persistent state, independent from pointer/keyboard focus. */
+#life-os-workspace .tone-options button {
+  position: relative;
+}
+#life-os-workspace .tone-options button[aria-pressed="true"] {
+  outline: none;
+}
+#life-os-workspace .tone-options button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  box-sizing: border-box;
+  border: 2px solid var(--lo-accent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+#life-os-workspace[data-input-mode="keyboard"]
+  .tone-options
+  button:focus-visible {
+  outline: 2px solid var(--lo-accent);
+  outline-offset: 7px;
+}
+/* Small arrows keep their look but get a finger-sized hit area on touch. */
+@media (pointer: coarse) {
+  #life-os-workspace .period-nav,
+  #life-os-workspace #life-overview-back {
+    position: relative;
+  }
+  #life-os-workspace .period-nav::before,
+  #life-os-workspace #life-overview-back::before {
+    content: "";
+    position: absolute;
+    inset: -9px;
+  }
+}
+#life-os-workspace .global-search-more {
+  margin: 10px 0 4px;
+}
+#life-os-workspace .global-search-more > summary {
+  width: max-content;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--lo-muted);
+  cursor: pointer;
+  list-style: none;
+}
+#life-os-workspace .global-search-more > summary::-webkit-details-marker {
+  display: none;
+}
+#life-os-workspace .global-search-more > summary::after {
+  content: " ▾";
+}
+#life-os-workspace .global-search-more[open] > summary::after {
+  content: " ▴";
+}
+#life-os-workspace .global-search-more .global-search-filters {
+  margin: 8px 0 0;
+}
+#life-os-workspace .search-create-hint {
+  display: block;
+  margin: 14px 0 6px;
+  color: var(--lo-muted);
+}
+#life-os-workspace .search-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#life-os-workspace .search-create-button {
+  min-height: 40px;
+}
+#life-os-workspace .mood-week .panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#life-os-workspace .mood-week-ill {
+  min-height: 36px;
+}
+#life-os-workspace .mood-week-chart {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 12px;
+}
+#life-os-workspace .mood-week-day {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 0 6px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--lo-ink);
+  font: inherit;
+  cursor: pointer;
+}
+#life-os-workspace .mood-week-day[data-selected="true"] {
+  border-color: var(--lo-accent);
+  background: var(--lo-accent-soft);
+}
+#life-os-workspace .mood-week-day[data-ill="true"] small::after {
+  content: " ✚";
+  color: var(--lo-accent);
+}
+#life-os-workspace .mood-week-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 62px;
+}
+#life-os-workspace .mood-week-bar {
+  display: inline-block;
+  width: 7px;
+  border-radius: 4px;
+  background: #e4b84b;
+}
+#life-os-workspace .mood-week-bar[data-metric="energy"] {
+  background: #4fa77b;
+}
+#life-os-workspace .mood-week-bar[data-metric="stress"] {
+  background: #e27f86;
+}
+#life-os-workspace .mood-week-day small {
+  color: var(--lo-muted);
+  font-size: 11px;
+}
+#life-os-workspace .mood-week-sleep {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#life-os-workspace .mood-week-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 10px 0 4px;
+  color: var(--lo-muted);
+  font-size: 12px;
+}
+#life-os-workspace .mood-week-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#life-os-workspace .mood-week-legend .mood-week-bar {
+  height: 10px;
+}
+#life-os-workspace .mood-week-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+#life-os-workspace .mood-week-stat {
+  display: grid;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--lo-soft);
+  min-width: 0;
+}
+#life-os-workspace .mood-week-stat small,
+#life-os-workspace .mood-week-stat span {
+  color: var(--lo-muted);
+  font-size: 11px;
+}
+#life-os-workspace .mood-week-stat strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+#life-os-workspace .state-illness-link {
+  display: block;
+  margin: 8px 0 0;
+  padding: 8px 0;
+  color: var(--lo-muted);
+}
+/* Finger-sized hit areas on touch screens; the visible controls keep their size. */
+@media (pointer: coarse) {
+  #life-os-workspace .task-check {
+    position: relative;
+  }
+  #life-os-workspace .task-check::before {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+  #life-os-workspace .event-resize {
+    height: 28px;
+    bottom: -8px;
+  }
+  #life-os-workspace .event-resize::after {
+    bottom: 9px;
+  }
+  #life-os-workspace .time-health-open {
+    min-height: 44px;
+  }
 }

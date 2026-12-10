@@ -20,6 +20,7 @@ try {
         id: 8101,
         title: "Первая",
         status: "planned",
+        workflowStatus: "planned",
         done: false,
         priority: "low",
         date: "2026-12-10",
@@ -30,6 +31,7 @@ try {
         id: 8102,
         title: "Вторая",
         status: "active",
+        workflowStatus: "active",
         done: false,
         priority: "high",
         date: "2026-12-01",
@@ -40,6 +42,7 @@ try {
         id: 8103,
         title: "Готовая",
         status: "done",
+        workflowStatus: "done",
         done: true,
         priority: "medium",
         order: 0,
@@ -68,9 +71,9 @@ try {
   assert.deepEqual(await rows().allTextContents(), ["Вторая", "Первая"]);
   await p.locator(".project-sort-button").filter({ hasText: "Дата" }).click();
   assert.deepEqual(await rows().allTextContents(), ["Вторая", "Первая"]);
-  await p.locator(".project-sort-button").filter({ hasText: "Статус" }).click();
+  await p.locator(".project-sort-button").filter({ hasText: "Этап" }).click();
   assert.deepEqual(await rows().allTextContents(), ["Первая", "Вторая"]);
-  await p.locator(".project-sort-button").filter({ hasText: "Статус" }).click();
+  await p.locator(".project-sort-button").filter({ hasText: "Этап" }).click();
   assert.deepEqual(await rows().allTextContents(), ["Вторая", "Первая"]);
   const a = await rows().first().boundingBox(),
     z = await rows().last().boundingBox();

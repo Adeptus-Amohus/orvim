@@ -16,7 +16,7 @@ SPEC = importlib.util.spec_from_file_location("friendly_audio", SOURCE)
 BASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BASE)
 RATE = BASE.RATE
-OUTPUT = Path(__file__).resolve().parents[1] / "public" / "sounds" / "candidates" / "v3"
+OUTPUT = Path(__file__).resolve().parents[1] / "assets-source" / "sounds" / "candidates" / "v3"
 
 
 def tone(midi, duration, voice, softness, brightness, decay):

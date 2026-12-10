@@ -136,6 +136,13 @@ export function installThoughtFeed(ctx) {
     }
   });
   const capture = $("#thought-feed-capture");
+  // Keep the frame padding outside the textarea's scrolling contents.
+  function frameEditor(textarea) {
+    const frame = make("div", "thought-input-frame");
+    textarea.replaceWith(frame);
+    frame.append(textarea);
+  }
+  frameEditor(capture);
   const captureTopic = make("input", "thought-capture-topic");
   captureTopic.id = "thought-capture-topic";
   captureTopic.maxLength = 40;
@@ -406,6 +413,7 @@ export function installThoughtFeed(ctx) {
       lastEditorBody = item.body;
       textarea.setAttribute("aria-label", t("Текст мысли", "Thought text"));
       host.append(format, textarea);
+      frameEditor(textarea);
     } else {
       const text = make("div", "thought-feed-reading");
       text.tabIndex = 0;
@@ -706,6 +714,21 @@ export function installThoughtFeed(ctx) {
     panel = null;
     renderList();
     renderDetail();
+  }
+  function backToThoughts() {
+    const id = selected;
+    flush();
+    if (panel || menuOpen) {
+      panel = null;
+      menuOpen = false;
+      renderDetail();
+      $("[data-thought-action='menu']")?.focus({ preventScroll: true });
+      return;
+    }
+    closeSelection();
+    screen
+      .querySelector(`[data-thought-action="open"][data-thought-id="${id}"]`)
+      ?.focus({ preventScroll: true });
   }
   function create(value = capture.value, keepDraft = false) {
     const body = String(value).trim();
@@ -1287,7 +1310,7 @@ export function installThoughtFeed(ctx) {
     }
     if (event.key === "Escape" && selected !== null && !ctx.hasDialog()) {
       event.preventDefault();
-      closeSelection();
+      backToThoughts();
     }
   });
   listen(screen, "submit", (event) => {
@@ -1457,6 +1480,10 @@ export function installThoughtFeed(ctx) {
   };
   listen(window, "pagehide", flushAll);
   listen(window, "life-os:pause", flushAll);
+  const removeBackLayer = ctx.registerBackLayer(
+    () => ctx.page() === "thoughts" && selected !== null && !ctx.hasDialog(),
+    backToThoughts,
+  );
   render();
   return {
     render,
@@ -1485,6 +1512,7 @@ export function installThoughtFeed(ctx) {
       render();
     },
     dispose() {
+      removeBackLayer();
       clearReorder();
       clearTimeout(timer);
       clearTimeout(draftTimer);

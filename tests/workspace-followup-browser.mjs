@@ -54,11 +54,7 @@ try {
     .locator("input")
     .first()
     .fill("Проверка");
-  await statuses
-    .locator(".workflow-row")
-    .last()
-    .locator("select")
-    .selectOption("active");
+  // Stage phase is a single 'completion stage' checkbox now; new stages are planned.
   await priorities
     .getByRole("button", { name: "+ Добавить", exact: true })
     .click();
@@ -76,11 +72,7 @@ try {
       e.value = "#e06090";
       e.dispatchEvent(new Event("input", { bubbles: true }));
     });
-  await priorities
-    .locator(".workflow-row")
-    .last()
-    .locator("select")
-    .selectOption("high");
+  // Priority rank follows list order; there is no per-row level select anymore.
   await p.screenshot({ path: out + "/workflow-settings.png" });
   await p
     .locator("#project-workflow-dialog")
@@ -95,12 +87,20 @@ try {
   const status = project.workflow.statuses.at(-1),
     priority = project.workflow.priorities.at(-1);
   assert.equal(priority.color, "#e06090");
-  await p.locator(".project-stage-select").first().selectOption(status.id);
-  await p.locator(".project-priority-select").first().selectOption(priority.id);
+  await p.locator(".project-stage-select").first().evaluate((e, v) => {
+    // Native select is hidden behind the rounded control; drive it directly.
+    e.value = v;
+    e.dispatchEvent(new Event("change", { bubbles: true }));
+  }, status.id);
+  await p.locator(".project-priority-select").first().evaluate((e, v) => {
+    // Native select is hidden behind the rounded control; drive it directly.
+    e.value = v;
+    e.dispatchEvent(new Event("change", { bubbles: true }));
+  }, priority.id);
   doc = await p.evaluate(() => window.testRuntime.snapshot());
   assert.ok(
     [...doc.data.tasks, ...doc.data.events].some(
-      (x) => x.workflowStatus === status.id && x.status === "active",
+      (x) => x.workflowStatus === status.id && !x.done,
     ),
   );
   await p.reload();
@@ -145,6 +145,7 @@ try {
     .locator(".header-actions")
     .getByRole("button", { name: "Поиск", exact: true })
     .click();
+  await p.locator(".global-search-more > summary").click();
   await p.locator("#search-kind").selectOption("task");
   assert.ok(await p.locator(".search-result").count());
   assert.ok(

@@ -88,9 +88,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* global.css is not part of the workspace bundle, so disabled buttons were
+   indistinguishable from active ones (e.g. "Add entry" with no collection). */
+#life-os-workspace button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 #life-os-workspace .control-chevron {
   flex: none;
+  position: relative;
+  width: 10px;
+  height: 10px;
   color: var(--lo-muted);
+}
+/* Drawn chevron: the former text glyph sat on the baseline like a small "v"
+   in Android system fonts and did not match the icon set. */
+#life-os-workspace .control-chevron::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 6px;
+  height: 6px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
 }
 #life-os-workspace .field > .control-trigger {
   width: 100%;

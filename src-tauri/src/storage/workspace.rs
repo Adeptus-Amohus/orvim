@@ -672,11 +672,12 @@ pub fn validate_workspace(document: &WorkspaceDocument) -> Result<()> {
         validate_finance_ledger(state)?;
     }
     if state["uiPreferences"]["taskDatesVersion"] == 1
-        && !state["projects"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|row| row["system"] == "unassigned" && row["name"] == "Задачи без проекта и даты")
+        && !state["projects"].as_array().unwrap().iter().any(|row| {
+            // Accept the pre-0.4.57 name so older documents still load.
+            row["system"] == "unassigned"
+                && (row["name"] == "Задачи без проекта"
+                    || row["name"] == "Задачи без проекта и даты")
+        })
     {
         return Err(invalid(
             "Системный раздел задач нельзя удалить или переименовать.",

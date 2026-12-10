@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Only verified update APKs are shared with the system installer.
+     The template's external-path "." and cache-path "." roots were unused
+     and allowed content URIs for any file on shared storage or in cache. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
   <files-path name="life_updates" path="updates/" />
-  <external-path name="my_images" path="." />
-  <cache-path name="my_cache_images" path="." />
 </paths>

@@ -580,9 +580,11 @@ export function installDatabase(ctx) {
       ctx.services.refreshIcons(host);
       return;
     }
-    $("#archive-category-title").textContent = categoryLabel(
-      ctx.selectedCollection(),
-    );
+    // Without any collection the title used to be empty, leaving a lone
+    // chevron; name the state so the picker reads as "create one here".
+    $("#archive-category-title").textContent = ctx.selectedCollection()
+      ? categoryLabel(ctx.selectedCollection())
+      : t("Нет коллекций", "No collections");
     $("#archive-item-add").hidden =
       ctx.selectedCollection() === PROJECT_MATERIAL_CATEGORY;
     $(".collection-menu").hidden =

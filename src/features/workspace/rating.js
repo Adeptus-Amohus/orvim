@@ -45,6 +45,7 @@ export function createRatingPicker(ctx, options) {
   clear.type = "button";
   element.append(slider, output, clear);
   function paint() {
+    clear.hidden = !value;
     slider.replaceChildren(
       createRatingStars(ctx, value, maximum, options.glyph),
     );

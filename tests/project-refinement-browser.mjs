@@ -18,7 +18,7 @@ try {
     (await page.locator(".project-table-head > span").allTextContents()).map(
       (t) => t.replace(/[↑↓↕]/g, "").trim(),
     ),
-    ["Задача", "Статус", "Дата / время", "Приоритет"],
+    ["Задача", "Этап", "Дата / время", "Приоритет"],
   );
   const title = await page.locator(".project-item-name").first().innerText();
   await page
@@ -77,6 +77,8 @@ try {
     d.data.tasks = Array.from({ length: 1000 }, (_, i) => ({
       ...d.data.tasks[0],
       id: 80000 + i,
+      // workflowStatus takes precedence over the legacy status field.
+      workflowStatus: "planned",
       status: "planned",
       done: false,
       title:

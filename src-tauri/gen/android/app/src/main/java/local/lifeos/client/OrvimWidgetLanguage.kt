@@ -5,6 +5,9 @@ import java.util.Locale
 
 object OrvimWidgetLanguage {
   fun english(context:Context)=context.getSharedPreferences("orvim_widgets",Context.MODE_PRIVATE).getString("language",Locale.getDefault().language)=="en"
+  /** Button label for a date, e.g. "10 дек. 2026" / "10 Dec 2026" instead of ISO. */
+  fun date(context:Context,value:java.time.LocalDate):String=
+    value.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy",if(english(context))Locale.ENGLISH else Locale.forLanguageTag("ru")))
   private val errors=mapOf(
     "Сначала подключите ИИ в настройках Orvim. Ручная запись доступна." to "Connect AI in Orvim settings first. Manual entry is available.",
     "Этот провайдер пока не поддерживается в виджете. Введите калории вручную." to "This provider is not supported in the widget yet. Enter calories manually.",

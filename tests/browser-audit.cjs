@@ -566,7 +566,7 @@ async function scenario(label, run) {
       await openTaskForm();
       await layout("task-form", true);
       await close();
-      await page.locator("#event-open").click();
+      await page.locator("#event-open").evaluate((button) => button.click());
       await layout("event-form", true);
       await close();
       await nav("projects");
@@ -728,8 +728,8 @@ async function scenario(label, run) {
       const start = Date.now();
       await reset(large);
       check(
-        (await page.locator("#task-list .task").count()) === 1300,
-        "No lost tasks or events",
+        (await page.locator("#task-list .task").count()) === 1000,
+        "No lost tasks; events stay in the schedule",
       );
       check(Date.now() - start < 15000, "Stress initialization bounded");
       await layout("1300 items");

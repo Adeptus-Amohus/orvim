@@ -96,7 +96,9 @@ export function installRoundedControls(ctx) {
   }
   function sync(record) {
     const { source, trigger, caption } = record,
-      text = textOf(source);
+      text = source.matches(".project-priority-select")
+        ? source.dataset.rank || "—"
+        : textOf(source);
     if (caption.textContent !== text) caption.textContent = text;
     if (source.type === "color" && source.closest(".workflow-row")) {
       trigger.classList.add("workflow-color-trigger");
@@ -108,6 +110,9 @@ export function installRoundedControls(ctx) {
         ? "status"
         : "priority";
       trigger.dataset.value = source.value;
+    }
+    if (source.matches(".project-priority-select")) {
+      trigger.dataset.rank = source.dataset.rank || "—";
     }
     const disabled = Boolean(source.disabled || source.readOnly);
     if (trigger.disabled !== disabled) trigger.disabled = disabled;
@@ -213,6 +218,21 @@ export function installRoundedControls(ctx) {
           () => commit(option.value),
           "rounded-option",
         );
+        if (
+          option.dataset.rank &&
+          /^#[0-9a-f]{6}$/i.test(option.dataset.color || "")
+        ) {
+          node.textContent =
+            optionText(option).split(" · ").slice(1).join(" · ") ||
+            optionText(option);
+          const badge = make(
+            "span",
+            "priority-option-number",
+            option.dataset.rank,
+          );
+          badge.style.setProperty("--workflow-color", option.dataset.color);
+          node.prepend(badge);
+        }
         node.dataset.userContent = "";
         node.setAttribute("role", "option");
         node.setAttribute(
@@ -562,7 +582,7 @@ export function installRoundedControls(ctx) {
       if (records.has(source) || layer.contains(source)) continue;
       const trigger = button("", () => open(record), "control-trigger"),
         caption = make("span", "control-caption"),
-        arrow = make("span", "control-chevron", "⌄");
+        arrow = make("span", "control-chevron");
       caption.dataset.userContent = "";
       arrow.setAttribute("aria-hidden", "true");
       trigger.append(caption, arrow);
@@ -683,6 +703,10 @@ export function installRoundedControls(ctx) {
   listen(root, "reset", queue);
   listen(root, "change", queue);
   installBackdropClose(layer, () => close(), listen);
+  const removeBackLayer = ctx.registerBackLayer(
+    () => active !== null && !layer.hidden,
+    () => close(),
+  );
   listen(
     document,
     "keydown",
@@ -717,6 +741,7 @@ export function installRoundedControls(ctx) {
   return {
     refresh,
     dispose() {
+      removeBackLayer();
       disposed = true;
       observer.disconnect();
       viewport.cancelAnimationFrame(frame);

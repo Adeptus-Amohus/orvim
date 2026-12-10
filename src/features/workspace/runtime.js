@@ -1,6 +1,9 @@
 import { installBackdropClose } from "./backdrop-close.js";
 import {
   workflowFor,
+  normalizeWorkflowItem,
+  priorityRank,
+  priorityLabel,
   workflowStatus,
   workflowPriority,
   validProjectWorkflow,
@@ -21,7 +24,13 @@ import { dateFormat, numberFormat } from "./formatters.js";
 import { installTraining } from "./training.js";
 import { validateTrainingData } from "./training-model.js";
 import { installRoundedControls } from "./rounded-controls.js";
-import { homeItems, taskDay, personalProject } from "./changes.js";
+import {
+  homeItems,
+  taskDay,
+  personalProject,
+  legacyPersonalProject,
+  personalProjectDescription,
+} from "./changes.js";
 import {
   setCompletionIcon,
   setScheduleCompletionIcon,
@@ -110,6 +119,7 @@ export function mountWorkspace(root, initialDocument, services) {
   const translations = {
     Главная: "Home",
     Проекты: "Projects",
+    Этап: "Stage",
     Жизнь: "Life",
     Победы: "Wins",
     Архив: "Archive",
@@ -399,8 +409,28 @@ export function mountWorkspace(root, initialDocument, services) {
   function dateFormatter(options) {
     return dateFormat(displayLocale(), options);
   }
+  const ruPlural = new Intl.PluralRules("ru");
+  function countedWord(count, one, few, many) {
+    return { one, few, many, other: many }[ruPlural.select(count)];
+  }
   function translateLabel(value) {
     if (translations[value]) return translations[value];
+    const checkinCount = value.match(/^(\d+) (?:отметка|отметки|отметок)$/);
+    if (checkinCount)
+      return (
+        checkinCount[1] +
+        (Number(checkinCount[1]) === 1 ? " check-in" : " check-ins")
+      );
+    const sleepCount = value.match(
+      /^(\d+(?:[.,]\d+)?) ч в среднем за (\d+) (?:ночь|ночи|ночей)$/,
+    );
+    if (sleepCount)
+      return (
+        sleepCount[1].replace(",", ".") +
+        " h average over " +
+        sleepCount[2] +
+        (Number(sleepCount[2]) === 1 ? " night" : " nights")
+      );
     const rules = [
       [/^Готово (\d+) из (\d+)$/, "Done $1 of $2"],
       [/^Энергия · (.+)$/, "Energy · $1"],
@@ -413,6 +443,10 @@ export function mountWorkspace(root, initialDocument, services) {
       [/^(\d+) ккал за (\d+) записанных дней$/, "$1 kcal over $2 logged days"],
       [/^На (\d+) ккал выше цели$/, "$1 kcal above goal"],
       [/^На (\d+) ккал ниже цели$/, "$1 kcal below goal"],
+      [/^Осталось (\d+) ккал до цели$/, "$1 kcal left to goal"],
+      [/^Цель превышена на (\d+) ккал$/, "Goal exceeded by $1 kcal"],
+      [/^(\d+) ккал · осталось (\d+)$/, "$1 kcal · $2 left"],
+      [/^(\d+) ккал · \+(\d+) сверх цели$/, "$1 kcal · +$2 over goal"],
       [/^выполнено из (\d+) запланированных$/, "completed of $1 planned"],
       [/^Нед\. (\d+)$/, "Wk $1"],
       [/^ккал за день$/, "kcal today"],
@@ -892,14 +926,14 @@ export function mountWorkspace(root, initialDocument, services) {
       (item) =>
         item.system === "unassigned" ||
         item.name === personalProject ||
+        item.name === legacyPersonalProject ||
         item.name === "Личное",
     );
     if (!personal) {
       personal = {
         id: nextId++,
         name: personalProject,
-        description:
-          "Задачи без проекта. Дату выполнения можно назначить позже.",
+        description: personalProjectDescription,
         tone: "neutral",
         system: "unassigned",
         _syncId: "project-unassigned",
@@ -908,9 +942,19 @@ export function mountWorkspace(root, initialDocument, services) {
     }
     personal.name = personalProject;
     personal.system = "unassigned";
+    // The old default description repeated the title.
+    if (
+      personal.description ===
+      "Задачи без проекта. Дату выполнения можно назначить позже."
+    )
+      personal.description = personalProjectDescription;
     extraState.uiPreferences.taskDatesVersion = 1;
     for (const item of [...tasks, ...events, ...taskTemplates])
-      if (!item.context || item.context === "Личное")
+      if (
+        !item.context ||
+        item.context === "Личное" ||
+        item.context === legacyPersonalProject
+      )
         item.context = personalProject;
     selectedDate = /^\d{4}-\d{2}-\d{2}$/.test(state.selectedDate || "")
       ? state.selectedDate
@@ -975,6 +1019,8 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#custom-color").value = customColor;
     $("#font-select").value = fontMode;
     $("#language-select").value = languageMode;
+    // After thoughts are restored, so their links follow the converted record.
+    convertWidgetTimedTasks();
     if ($(".brand svg")) drawCeramicEmblem();
     $("#calendar-date").value = selectedDate;
     all("[data-theme]").forEach((button) =>
@@ -1010,12 +1056,23 @@ export function mountWorkspace(root, initialDocument, services) {
   }
   function persistState() {
     if (disposed || resetting) return;
+    for (const item of [...tasks, ...events])
+      normalizeWorkflowItem(
+        item,
+        workflowFor(projects.find((p) => p.name === item.context)),
+      );
     for (const item of tasks)
       item.createdDate ||= item.date || dateKey(new Date());
     for (const item of [...tasks, ...events, ...taskTemplates]) {
-      if (!item.context || item.context === "Личное")
+      if (
+        !item.context ||
+        item.context === "Личное" ||
+        item.context === legacyPersonalProject
+      )
         item.context = personalProject;
     }
+    // Older widget builds stored a clock time on tasks; show those in the schedule.
+    convertWidgetTimedTasks();
     // Completion-based repeats create one next occurrence, not a year of backlog.
     let generated = false;
     for (const collection of [tasks, events]) {
@@ -1115,6 +1172,7 @@ export function mountWorkspace(root, initialDocument, services) {
   for (const [id, source] of initialDocument.covers)
     archiveCovers.set(id, source);
   listen(root, "click", (event) => {
+    if (event.target.closest?.(".tone-field")) return;
     if (
       event.target.closest(
         ".task-check,.task-menu .danger,#task-delete,#task-undo button,#event-undo button,#project-undo button,#event-delete,#day-toggle,#week-toggle,#month-toggle,#period-prev,#period-next,.week-day,.month-day,.life-day-cell,.archive-category,.win-toggle,[data-life-tab],[data-page],.project-option,[data-appearance],[data-theme]",
@@ -1433,12 +1491,84 @@ export function mountWorkspace(root, initialDocument, services) {
     );
     return rule.dates.length;
   }
+  // A task with a clock time is shown in the schedule as an event, the same
+  // way the task dialog converts it. The id is kept, so widget commands and
+  // thought links that still point at the task keep working.
+  // Only tasks the widget created carry a clock time meant for the schedule;
+  // the widget receipts tell them apart from other records with a time field.
+  function convertWidgetTimedTasks() {
+    const fromWidget = new Set(
+      (extraState.uiPreferences?.widgetReceipts || []).map((row) => row.id),
+    );
+    for (const task of [...tasks])
+      if (task.time && fromWidget.has(task.id)) timedTaskToEvent(task);
+  }
+  function timedTaskToEvent(task) {
+    const index = tasks.indexOf(task);
+    if (
+      index < 0 ||
+      !/^([01]\d|2[0-3]):[0-5]\d$/.test(task.time || "") ||
+      !task.date
+    )
+      return null;
+    const start = task.time,
+      duration = Math.max(5, Number(task.duration) || 30),
+      // Inline: this also runs while restoring state, before the minutes() helper exists.
+      endMinutes = Math.min(
+        1440,
+        Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + duration,
+      );
+    const event = {
+      ...task,
+      start,
+      end: endMinutes >= 1440 ? "24:00" : clockLabel(endMinutes / 60),
+      duration,
+    };
+    delete event.time;
+    tasks.splice(index, 1);
+    events.push(event);
+    for (const thought of extraState.thoughts || [])
+      for (const link of thought.links || [])
+        if (link.kind === "task" && link.id === task.id) link.kind = "event";
+    return event;
+  }
+  // Turns an existing single task or event into the first record of a series,
+  // so repeats can be set later from the edit dialog, not only on creation.
+  function startSeries(collection, item, rule) {
+    if (!rule?.repeat || item.repeat) return;
+    const repeatKey = crypto.randomUUID(),
+      seriesId = nextId++;
+    Object.assign(item, {
+      repeat: { ...rule.repeat },
+      seriesId,
+      repeatKey,
+      repeatIndex: 0,
+      repeatInstanceKey: repeatKey + ":0",
+    });
+    rule.dates.slice(1).forEach((date, offset) => {
+      const copy = structuredClone(item);
+      for (const field of ["_syncId", "completedAt", "source", "win"])
+        delete copy[field];
+      collection.push(
+        Object.assign(copy, {
+          id: nextId++,
+          date,
+          done: false,
+          status: "planned",
+          createdDate: dateKey(new Date()),
+          repeatIndex: offset + 1,
+          repeatInstanceKey: repeatKey + ":" + (offset + 1),
+        }),
+      );
+    });
+  }
   function installAdditions() {
     addDescription("capture", $("#capture-text").parentElement);
     addDescription("task", $("#task-name").parentElement);
     addDescription("event", $("#event-name").parentElement);
     addRepeatControls("capture", $("#capture-error"));
     addRepeatControls("event", $("#event-error"));
+    addRepeatControls("task", $("#task-error"));
     const saveTemplate = make("label", "inline-choice"),
       check = make("input");
     check.type = "checkbox";
@@ -2995,9 +3125,16 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#life-sleep-summary").textContent = sleep
       ? sleep.hours + " ч"
       : "Записать сон";
-    $("#life-food-summary").textContent = food.length
-      ? food.reduce((sum, item) => sum + item.calories, 0) + " ккал"
-      : "—";
+    {
+      const eaten = food.reduce((sum, item) => sum + item.calories, 0);
+      $("#life-food-summary").textContent = !food.length
+        ? "—"
+        : !foodTarget
+          ? eaten + " ккал"
+          : eaten > foodTarget
+            ? eaten + " ккал · +" + (eaten - foodTarget) + " сверх цели"
+            : eaten + " ккал · осталось " + (foodTarget - eaten);
+    }
     upgrades?.renderFinanceSummary();
     const adherence = workoutAdherence(weekItems, {
       ...extraState,
@@ -3088,7 +3225,9 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#stress-average").textContent =
       "Стресс · " + (stress === null ? "—" : stress.toFixed(1));
     $("#mood-count").textContent = entries.length
-      ? entries.length + " отметок"
+      ? entries.length +
+        " " +
+        countedWord(entries.length, "отметка", "отметки", "отметок")
       : "Нет отметок";
     monthGrid(
       $("#mood-month-grid"),
@@ -3115,9 +3254,192 @@ export function mountWorkspace(root, initialDocument, services) {
         renderMood();
       },
     );
+    renderMoodWeek();
     renderMoodDay();
     renderLifeInsights();
     usability?.renderMonthlySummary();
+  }
+  // A week at a glance: daily mood/energy/stress bars with sleep, and how the
+  // week compares with the previous one. Also the visible way to mark illness.
+  function renderMoodWeek() {
+    const L = (ru, en) => (effectiveLanguage() === "en" ? en : ru),
+      num = (value) =>
+        effectiveLanguage() === "en"
+          ? value.toFixed(1)
+          : value.toFixed(1).replace(".", ",");
+    let panel = $("#mood-week");
+    if (!panel) {
+      panel = make("section", "panel mood-week");
+      panel.id = "mood-week";
+      $("#mood-ring").closest(".panel").before(panel);
+    }
+    panel.replaceChildren();
+    const start = startOfWeek(selectedLifeDay),
+      days = Array.from({ length: 7 }, (_, i) => shiftDate(start, i)),
+      dayOf = (item) => personalDay(item.at, extraState),
+      weekStats = (from) => {
+        const keys = Array.from({ length: 7 }, (_, i) => shiftDate(from, i)),
+          inWeek = (key) => key >= keys[0] && key <= keys[6],
+          marks = checkins.filter((item) => inWeek(dayOf(item))),
+          sleeps = sleepLogs.filter((item) =>
+            inWeek(lifeRecordDay(item, extraState, "sleepLogs")),
+          );
+        return {
+          mood: average(marks, "mood"),
+          energy: average(marks, "energy"),
+          stress: average(marks, "stress"),
+          sleep: average(sleeps, "hours"),
+          workouts: workouts.filter(
+            (item) =>
+              item.done && inWeek(lifeRecordDay(item, extraState, "workouts")),
+          ).length,
+          done: [...tasks, ...events].filter(
+            (item) => item.done && item.date && inWeek(item.date),
+          ).length,
+        };
+      },
+      current = weekStats(start),
+      previous = weekStats(shiftDate(start, -7));
+    const head = make("div", "panel-head");
+    head.append(
+      make(
+        "h2",
+        "",
+        L("Неделя", "Week") +
+          " · " +
+          shortDate(days[0]) +
+          " — " +
+          shortDate(days[6]),
+      ),
+    );
+    const sick = action(
+      L("Болею", "I'm ill"),
+      () => $("#home-illness")?.click(),
+      "button mood-week-ill",
+    );
+    head.append(sick);
+    panel.append(head);
+    const chart = make("div", "mood-week-chart");
+    const weekday = dateFormatter({ weekday: "short" });
+    for (const key of days) {
+      const marks = checkins.filter((item) => dayOf(item) === key),
+        sleep = sleepLogs.find(
+          (item) => lifeRecordDay(item, extraState, "sleepLogs") === key,
+        ),
+        ill = illnessOnDay(extraState.illnessLogs, key, key),
+        column = action(
+          "",
+          () => {
+            selectedLifeDay = key;
+            $("#life-day-date").value = key;
+            renderMood();
+          },
+          "mood-week-day",
+        );
+      column.dataset.selected = String(key === selectedLifeDay);
+      column.dataset.ill = String(Boolean(ill));
+      const bars = make("span", "mood-week-bars");
+      for (const metric of ["mood", "energy", "stress"]) {
+        const value = average(marks, metric),
+          bar = make("i", "mood-week-bar");
+        bar.dataset.metric = metric;
+        bar.style.height = value === null ? "3px" : value * 12 + "px";
+        bars.append(bar);
+      }
+      column.append(
+        bars,
+        make("small", "", weekday.format(parseDate(key))),
+        make(
+          "span",
+          "mood-week-sleep",
+          sleep ? num(Number(sleep.hours)) + L(" ч", " h") : "—",
+        ),
+      );
+      column.setAttribute(
+        "aria-label",
+        shortDate(key) +
+          ": " +
+          (marks.length
+            ? L("настроение ", "mood ") + num(average(marks, "mood"))
+            : L("нет отметок", "no check-ins")) +
+          (sleep ? ", " + L("сон ", "sleep ") + sleep.hours : ""),
+      );
+      chart.append(column);
+    }
+    panel.append(chart);
+    const legend = make("div", "mood-week-legend");
+    for (const [metric, label] of [
+      ["mood", L("Настроение", "Mood")],
+      ["energy", L("Энергия", "Energy")],
+      ["stress", L("Стресс", "Stress")],
+    ]) {
+      const item = make("span", "");
+      const dot = make("i", "mood-week-bar");
+      dot.dataset.metric = metric;
+      item.append(dot, label);
+      legend.append(item);
+    }
+    panel.append(legend);
+    const stats = make("div", "mood-week-stats"),
+      delta = (now, before, digits = true) => {
+        if (now === null || before === null) return "";
+        const diff = now - before;
+        if (Math.abs(diff) < (digits ? 0.05 : 1))
+          return L("как на прошлой", "same as last");
+        return (
+          (diff > 0 ? "+" : "−") +
+          (digits ? num(Math.abs(diff)) : String(Math.abs(diff)))
+        );
+      };
+    for (const [label, now, before, suffix, digits] of [
+      [L("Настроение", "Mood"), current.mood, previous.mood, "", true],
+      [L("Энергия", "Energy"), current.energy, previous.energy, "", true],
+      [L("Стресс", "Stress"), current.stress, previous.stress, "", true],
+      [
+        L("Сон в среднем", "Average sleep"),
+        current.sleep,
+        previous.sleep,
+        L(" ч", " h"),
+        true,
+      ],
+      [
+        L("Тренировки", "Workouts"),
+        current.workouts,
+        previous.workouts,
+        "",
+        false,
+      ],
+      [
+        L("Сделано задач", "Tasks done"),
+        current.done,
+        previous.done,
+        "",
+        false,
+      ],
+    ]) {
+      const cell = make("div", "mood-week-stat");
+      cell.append(
+        make("small", "", label),
+        make(
+          "strong",
+          "",
+          now === null ? "—" : (digits ? num(now) : String(now)) + suffix,
+        ),
+        make("span", "", delta(now, before, digits)),
+      );
+      stats.append(cell);
+    }
+    panel.append(
+      stats,
+      make(
+        "small",
+        "aux-note",
+        L(
+          "Под значением — разница с прошлой неделей.",
+          "Under each value: change from last week.",
+        ),
+      ),
+    );
   }
   function renderMoodDay() {
     const key = selectedLifeDay,
@@ -3264,7 +3586,11 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#sleep-average").textContent =
       avg === null
         ? "Нет записей"
-        : avg.toFixed(1) + " ч в среднем за " + entries.length + " ночей";
+        : avg.toFixed(1).replace(".", ",") +
+          " ч в среднем за " +
+          entries.length +
+          " " +
+          countedWord(entries.length, "ночь", "ночи", "ночей");
     monthGrid(
       $("#sleep-month-grid"),
       month,
@@ -3530,10 +3856,10 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#food-balance").textContent = !foodTarget
       ? "Цель не задана"
       : items.length
-        ? total >= foodTarget
-          ? "На " + (total - foodTarget) + " ккал выше цели"
-          : "На " + (foodTarget - total) + " ккал ниже цели"
-        : "Нет записей за день";
+        ? total > foodTarget
+          ? "Цель превышена на " + (total - foodTarget) + " ккал"
+          : "Осталось " + (foodTarget - total) + " ккал до цели"
+        : "Осталось " + foodTarget + " ккал до цели";
     experience?.renderFood();
     lifeTracking?.render();
   }
@@ -4165,6 +4491,14 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#project-menu").hidden = true;
     $("#project-list-toggle").setAttribute("aria-expanded", "false");
   }
+  registerBackLayer(
+    () =>
+      activePage === "projects" && !activeDialog && !$("#project-menu").hidden,
+    () => {
+      collapseProjectList();
+      $("#project-list-toggle").focus({ preventScroll: true });
+    },
+  );
   listen($("#project-list-toggle"), "click", () => {
     const list = $("#project-menu");
     list.hidden = !list.hidden;
@@ -4263,15 +4597,66 @@ export function mountWorkspace(root, initialDocument, services) {
     const table = extraState.projectView === "list";
     host.className = table ? "project-table" : "project-board";
     if (table) {
+      const mobileSort = make("div", "project-mobile-sort");
+      const label = make(
+        "label",
+        "",
+        effectiveLanguage() === "en" ? "Sort by" : "Сортировка",
+      );
+      const select = make("select");
+      select.id = "project-mobile-sort";
+      for (const [value, ru, en] of [
+        ["manual", "Вручную", "Manual"],
+        ["title", "Название задачи", "Task name"],
+        ["status", "Этап", "Stage"],
+        ["date", "Дата и время", "Date and time"],
+        ["priority", "Приоритет", "Priority"],
+      ]) {
+        const option = make(
+          "option",
+          "",
+          effectiveLanguage() === "en" ? en : ru,
+        );
+        option.value = value;
+        select.append(option);
+      }
+      select.value = projectSort;
+      label.append(select);
+      listen(select, "change", () => {
+        projectSort = select.value;
+        projectSortDirection = 1;
+        renderProjects();
+      });
+      const direction = action(
+        projectSortDirection === 1 ? "↑" : "↓",
+        () => {
+          projectSortDirection *= -1;
+          renderProjects();
+        },
+        "button project-sort-direction",
+      );
+      direction.disabled = projectSort === "manual";
+      direction.setAttribute(
+        "aria-label",
+        effectiveLanguage() === "en"
+          ? projectSortDirection === 1
+            ? "Ascending. Reverse order"
+            : "Descending. Reverse order"
+          : projectSortDirection === 1
+            ? "По возрастанию. Изменить порядок"
+            : "По убыванию. Изменить порядок",
+      );
+      mobileSort.append(label, direction);
+      host.append(mobileSort);
       const header = make("div", "project-table-head");
       const labels =
         effectiveLanguage() === "en"
-          ? ["Task", "Status", "Date / time", "Priority"]
-          : ["Задача", "Статус", "Дата / время", "Приоритет"];
+          ? ["Task", "Stage", "Date / time", "Priority"]
+          : ["Задача", "Этап", "Дата / время", "Приоритет"];
       labels.forEach((label, index) => {
-        const key = ["manual", "status", "date", "priority"][index];
+        const key = ["title", "status", "date", "priority"][index];
         const cell = make("span", "project-sort-cell");
-        if (index) {
+        {
           const control = action(
             label +
               (projectSort === key
@@ -4296,17 +4681,7 @@ export function mountWorkspace(root, initialDocument, services) {
               : "none",
           );
           cell.append(control);
-        } else
-          cell.append(
-            action(
-              label + " ↕",
-              () => {
-                projectSort = "manual";
-                renderProjects();
-              },
-              "project-sort-button",
-            ),
-          );
+        }
         header.append(cell);
       });
       host.append(header);
@@ -4333,17 +4708,24 @@ export function mountWorkspace(root, initialDocument, services) {
           .sort((a, b) => {
             if (table && projectSort !== "manual") {
               const value = (item) =>
-                projectSort === "date"
-                  ? (item.date || "9999-99-99") + (item.start || "")
-                  : projectSort === "status"
-                    ? workflow.statuses.findIndex(
-                        (entry) =>
-                          entry.id === workflowStatus(item, workflow).id,
-                      )
-                    : workflow.priorities.findIndex(
-                        (entry) =>
-                          entry.id === workflowPriority(item, workflow).id,
-                      );
+                projectSort === "title"
+                  ? item.title.toLocaleLowerCase()
+                  : projectSort === "date"
+                    ? (item.date || "9999-99-99") + (item.start || "")
+                    : projectSort === "status"
+                      ? workflow.statuses.findIndex(
+                          (entry) =>
+                            entry.id === workflowStatus(item, workflow).id,
+                        )
+                      : (priorityRank(
+                          workflowPriority(item, workflow),
+                          workflow,
+                        ) ?? 999);
+              if (projectSort === "priority") {
+                const an = workflowPriority(a.item, workflow).id === "none",
+                  bn = workflowPriority(b.item, workflow).id === "none";
+                if (an !== bn) return an ? 1 : -1;
+              }
               const av = value(a.item),
                 bv = value(b.item);
               const result =
@@ -4372,7 +4754,10 @@ export function mountWorkspace(root, initialDocument, services) {
       );
       column.append(heading);
       const body = make("div", "project-column-body");
-      if (stage === "done") {
+      if (
+        (table && stage === "done") ||
+        (!table && statusDefinition?.phase === "done")
+      ) {
         const collapsed =
           !table && extraState.uiPreferences.collapseDone !== false;
         column.dataset.collapsed = String(collapsed);
@@ -4456,6 +4841,8 @@ export function mountWorkspace(root, initialDocument, services) {
           const definition = workflow.statuses.find(
             (entry) => entry.id === select.value,
           );
+          if (!item.done && definition.phase === "done")
+            item.previousWorkflowStatus = workflowStatus(item, workflow).id;
           item.workflowStatus = definition.id;
           item.status = definition.phase;
           item.done = definition.phase === "done";
@@ -4505,11 +4892,16 @@ export function mountWorkspace(root, initialDocument, services) {
             item.title,
         );
         workflow.priorities.forEach((entry) => {
-          const option = make("option", "", entry.label);
+          const option = make("option", "", priorityLabel(entry, workflow));
           option.value = entry.id;
+          option.dataset.rank = String(priorityRank(entry, workflow) ?? "—");
+          option.dataset.color = entry.color;
           priority.append(option);
         });
         priority.value = workflowPriority(item, workflow).id;
+        priority.dataset.rank = String(
+          priorityRank(workflowPriority(item, workflow), workflow) ?? "—",
+        );
         priority.dataset.priority = priority.value;
         listen(priority, "change", () => {
           item.workflowPriority = priority.value;
@@ -4522,6 +4914,8 @@ export function mountWorkspace(root, initialDocument, services) {
         });
         const priorityControl = make("div", "project-priority-control");
         priorityControl.append(priority);
+        priorityControl.dataset.label =
+          effectiveLanguage() === "en" ? "Priority" : "Приоритет";
         const currentStatus = workflowStatus(item, workflow),
           currentPriority = workflowPriority(item, workflow);
         statusControl.style.setProperty(
@@ -4633,6 +5027,8 @@ export function mountWorkspace(root, initialDocument, services) {
       if (
         projectDrag ||
         event.button !== 0 ||
+        (event.pointerType === "touch" &&
+          !event.target.closest(".project-drag-handle")) ||
         (event.target.closest("button,input,select,textarea") &&
           !event.target.closest(".project-drag-handle,.project-item-name"))
       )
@@ -4652,6 +5048,12 @@ export function mountWorkspace(root, initialDocument, services) {
   function placeProjectDrag(event) {
     const drag = projectDrag;
     if (!drag || event.pointerId !== drag.pointerId) return;
+    drag.lastPoint = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      pointerId: event.pointerId,
+      preventDefault() {},
+    };
     if (
       !drag.started &&
       Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6
@@ -4664,7 +5066,9 @@ export function mountWorkspace(root, initialDocument, services) {
           document.activeElement.blur();
         drag.card.setPointerCapture(event.pointerId);
       } catch {}
-      all('.project-column[data-stage="done"]').forEach((column) => {
+      all(
+        '.project-column[data-phase="done"],.project-table .project-column[data-stage="done"]',
+      ).forEach((column) => {
         column.querySelector(".project-column-body").hidden = false;
         column.dataset.collapsed = "false";
       });
@@ -4692,12 +5096,58 @@ export function mountWorkspace(root, initialDocument, services) {
       drag.slot.style.height = "2px";
       drag.slot.setAttribute("aria-hidden", "true");
       root.style.userSelect = "none";
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        drag.stages = make("div", "project-drag-stages");
+        drag.stages.setAttribute(
+          "aria-label",
+          effectiveLanguage() === "en" ? "Move to stage" : "Перенести на этап",
+        );
+        for (const entry of workflowFor(
+          projects.find((p) => p.id === selectedProjectId),
+        ).statuses) {
+          const target = make("div", "project-drag-stage", entry.label);
+          target.dataset.stageId = entry.id;
+          target.dataset.phase = entry.phase;
+          target.style.setProperty("--workflow-color", entry.color);
+          drag.stages.append(target);
+        }
+        root.append(drag.stages);
+        // Keep targets beside the initial grip, fixed while dragging so they remain reachable.
+        const height = drag.stages.getBoundingClientRect().height;
+        const safeTop = (window.visualViewport?.offsetTop || 0) + 8;
+        const bottom = Math.min(
+          window.innerHeight - 8,
+          $(".mobile-nav")?.getBoundingClientRect().top ||
+            window.innerHeight - 8,
+        );
+        let top = event.clientY - height - 24;
+        if (top < safeTop && event.clientY + 28 + height < bottom)
+          top = event.clientY + 28;
+        drag.stages.style.top =
+          Math.max(safeTop, Math.min(top, bottom - height - 8)) + "px";
+      }
+      drag.frame = requestAnimationFrame(scrollProjectDrag);
     }
     event.preventDefault();
     const rootRect = root.getBoundingClientRect();
     drag.ghost.style.transform = `translate3d(${event.clientX - rootRect.left - drag.offsetX}px, ${event.clientY - rootRect.top - drag.offsetY}px, 0) rotate(-2deg)`;
     const hit = document.elementFromPoint(event.clientX, event.clientY),
-      column = hit?.closest(".project-column");
+      stageTarget = hit?.closest(".project-drag-stage"),
+      column = stageTarget
+        ? all("#project-task-list .project-column").find(
+            (node) =>
+              node.dataset.stage === stageTarget.dataset.stageId ||
+              (extraState.projectView === "list" &&
+                node.dataset.stage ===
+                  (stageTarget.dataset.phase === "done" ? "done" : "pending")),
+          )
+        : hit?.closest(".project-column");
+    drag.stageOverride = stageTarget
+      ? { id: stageTarget.dataset.stageId, phase: stageTarget.dataset.phase }
+      : null;
+    drag.stages
+      ?.querySelectorAll(".project-drag-stage")
+      .forEach((node) => (node.dataset.over = String(node === stageTarget)));
     if (drag.target && drag.target !== column) delete drag.target.dataset.drop;
     if (!column || !root.contains(column)) {
       drag.target = null;
@@ -4739,27 +5189,50 @@ export function mountWorkspace(root, initialDocument, services) {
     )
       body.insertBefore(drag.slot, before || null);
     drag.before = before;
-    drag.lastEvent = event;
-    const rect = body.getBoundingClientRect(),
-      direction =
-        event.clientY < rect.top + 36
-          ? -1
-          : event.clientY > rect.bottom - 36
-            ? 1
-            : 0;
-    if (direction && !drag.frame)
-      drag.frame = requestAnimationFrame((time) => {
-        drag.frame = 0;
-        if (projectDrag !== drag) return;
-        const elapsed = Math.min(
-          32,
-          time - (drag.scrollTime || time - 1000 / 60),
-        );
-        drag.scrollTime = time;
-        const previous = body.scrollTop;
-        body.scrollTop += direction * 0.72 * elapsed;
-        if (body.scrollTop !== previous) placeProjectDrag(drag.lastEvent);
-      });
+  }
+  function scrollProjectDrag(time) {
+    const drag = projectDrag;
+    if (!drag?.started) return;
+    const point = drag.lastPoint,
+      elapsed = Math.min(40, time - (drag.scrollTime || time - 16));
+    drag.scrollTime = time;
+    let node = document.elementFromPoint(point.clientX, point.clientY),
+      changed = false;
+    const nav = $(".mobile-nav"),
+      navRect = nav?.getBoundingClientRect();
+    const bottom =
+      nav && getComputedStyle(nav).display !== "none"
+        ? Math.min(innerHeight, navRect.top)
+        : innerHeight;
+    while (node) {
+      const style = getComputedStyle(node);
+      if (
+        (/(auto|scroll)/.test(style.overflowY) ||
+          node === document.scrollingElement) &&
+        node.scrollHeight > node.clientHeight + 1
+      ) {
+        const r = node.getBoundingClientRect(),
+          top = Math.max(0, r.top),
+          end = Math.min(bottom, r.bottom);
+        const band = Math.min(72, (end - top) / 3);
+        const speed =
+          point.clientY < top + band
+            ? -Math.min(1, (top + band - point.clientY) / band)
+            : point.clientY > end - band
+              ? Math.min(1, (point.clientY - end + band) / band)
+              : 0;
+        const before = node.scrollTop;
+        if (speed) node.scrollTop += speed * 1.1 * elapsed;
+        if (node.scrollTop !== before) {
+          changed = true;
+          break;
+        }
+      }
+      node = node.parentElement;
+    }
+    if (changed) placeProjectDrag(point);
+    if (projectDrag === drag)
+      drag.frame = requestAnimationFrame(scrollProjectDrag);
   }
   function finishProjectDrag(event, cancel = false) {
     const drag = projectDrag;
@@ -4779,6 +5252,7 @@ export function mountWorkspace(root, initialDocument, services) {
     if (drag.frame) cancelAnimationFrame(drag.frame);
     drag.ghost?.remove();
     drag.slot?.remove();
+    drag.stages?.remove();
     delete drag.card.dataset.dragging;
     all(".project-column").forEach((node) => delete node.dataset.drop);
     root.style.userSelect = "";
@@ -4786,7 +5260,7 @@ export function mountWorkspace(root, initialDocument, services) {
       if (drag.started && !disposed) renderProjects();
       return;
     }
-    const stage = drag.target.dataset.stage,
+    const stage = drag.stageOverride?.id || drag.target.dataset.stage,
       body = drag.target.querySelector(".project-column-body"),
       cards = [...body.querySelectorAll(".project-board-card")].filter(
         (node) => node !== drag.card,
@@ -4805,12 +5279,22 @@ export function mountWorkspace(root, initialDocument, services) {
       kind: drag.kind,
       item: drag.item,
     });
-    if (stage === "pending") {
+    if (stage === "pending" && !drag.stageOverride) {
       if (drag.item.done) drag.item.status = "planned";
       drag.item.done = false;
     } else {
+      if (
+        !drag.item.done &&
+        (drag.stageOverride?.phase || drag.target.dataset.phase || stage) ===
+          "done"
+      )
+        drag.item.previousWorkflowStatus = workflowStatus(
+          drag.item,
+          workflowFor(projects.find((p) => p.name === drag.item.context)),
+        ).id;
       drag.item.workflowStatus = stage;
-      drag.item.status = drag.target.dataset.phase || stage;
+      drag.item.status =
+        drag.stageOverride?.phase || drag.target.dataset.phase || stage;
       drag.item.done = drag.item.status === "done";
     }
     if (extraState.projectView === "list") projectSort = "manual";
@@ -4838,6 +5322,10 @@ export function mountWorkspace(root, initialDocument, services) {
   );
   listen(window, "pointerup", (event) => finishProjectDrag(event));
   listen(window, "pointercancel", (event) => finishProjectDrag(event, true));
+  listen(window, "blur", () => finishProjectDrag(null, true));
+  listen(document, "visibilitychange", () => {
+    if (document.hidden) finishProjectDrag(null, true);
+  });
   listen(root, "keydown", (event) => {
     if (event.key === "Escape" && projectDrag) {
       finishProjectDrag(null, true);
@@ -5324,7 +5812,20 @@ export function mountWorkspace(root, initialDocument, services) {
     )
       return;
     if (event.key === "Escape") {
-      if (isTextEntry(event.target)) return;
+      // Typed text is protected, but an empty field (where most dialogs put
+      // focus) must not trap the keyboard user inside the dialog.
+      if (
+        isTextEntry(event.target) &&
+        !(
+          activeDialog &&
+          !String(
+            "value" in event.target
+              ? event.target.value
+              : event.target.textContent,
+          ).trim()
+        )
+      )
+        return;
       if (goBack()) {
         event.preventDefault();
         persistState();
@@ -5419,9 +5920,12 @@ export function mountWorkspace(root, initialDocument, services) {
             month: "short",
           }).format(parseDate(selectedDate));
     upgrades?.renderHomeThoughts();
-    const shown = homeItems({ tasks, events }, selectedDate).map(
-      ({ item }) => item,
-    );
+    // Timed events already sit in the schedule above, so the list holds only
+    // work without a time. Workouts stay: their results are entered here.
+    const shown = homeItems(
+      { tasks, events: events.filter((item) => item.workoutId) },
+      selectedDate,
+    ).map(({ item }) => item);
     const completedCount = shown.filter((task) => task.done).length;
     let completedHeading = false;
     if (!shown.length) {
@@ -5663,6 +6167,8 @@ export function mountWorkspace(root, initialDocument, services) {
   function openTask(task, opener) {
     editingTask = task;
     experience?.openSeries("task", task);
+    resetRepeat("task");
+    $("#task-repeat").closest(".repeat-fields").hidden = Boolean(task.repeat);
     syncProjectOptions();
     $("#task-name").value = task.title;
     $("#task-description").value = task.description || "";
@@ -5691,6 +6197,16 @@ export function mountWorkspace(root, initialDocument, services) {
     }
     const description = $("#task-description").value.trim(),
       duration = Number($("#task-duration").value) || 30;
+    let repeatRule = null;
+    try {
+      if (!editingTask.repeat) repeatRule = readRepeat("task", date);
+    } catch (error) {
+      $("#task-error").textContent = error.message;
+      $("#task-error").hidden = false;
+      fitDialog();
+      return;
+    }
+    let repeatTarget = [tasks, editingTask];
     const related = experience?.seriesTargets("task", editingTask) || [
       editingTask,
     ];
@@ -5721,8 +6237,10 @@ export function mountWorkspace(root, initialDocument, services) {
           tone: $("#task-form .tone-field").dataset.value,
           priority: selectedTaskPriority("task").base,
           workflowPriority: selectedTaskPriority("task").id,
+          ...stageChanges("task", item),
         });
         const replacement = events[events.length - 1];
+        if (item === editingTask) repeatTarget = [events, replacement];
         for (const thought of extraState.thoughts)
           for (const link of thought.links || [])
             if (link.kind === "task" && link.id === item.id)
@@ -5738,8 +6256,10 @@ export function mountWorkspace(root, initialDocument, services) {
           tone: $("#task-form .tone-field").dataset.value,
           priority: selectedTaskPriority("task").base,
           workflowPriority: selectedTaskPriority("task").id,
+          ...stageChanges("task", item),
         });
     }
+    startSeries(...repeatTarget, repeatRule);
     if (date) selectedDate = date;
     manualWindow = false;
     renderTasks();
@@ -5858,7 +6378,9 @@ export function mountWorkspace(root, initialDocument, services) {
         ? calendarWindowLabel()
         : range === "day"
           ? "00:00–24:00"
-          : "Загрузка";
+          : effectiveLanguage() === "en"
+            ? "Load"
+            : "Загрузка";
     $("#day-toggle").setAttribute("aria-pressed", String(range === "day"));
     $("#week-toggle").setAttribute("aria-pressed", String(range === "week"));
     $("#month-toggle").setAttribute("aria-pressed", String(range === "month"));
@@ -5963,12 +6485,23 @@ export function mountWorkspace(root, initialDocument, services) {
           year: "numeric",
         }).format(anchor);
     $("#period-caption").textContent =
-      hoursLabel(total) +
-      " запланировано · " +
-      items.length +
-      " событий · " +
-      taskCount +
-      " задач без времени";
+      effectiveLanguage() === "en"
+        ? hoursLabel(total) +
+          " planned · " +
+          items.length +
+          (items.length === 1 ? " event · " : " events · ") +
+          taskCount +
+          (taskCount === 1 ? " unscheduled task" : " unscheduled tasks")
+        : hoursLabel(total) +
+          " запланировано · " +
+          items.length +
+          " " +
+          countedWord(items.length, "событие", "события", "событий") +
+          " · " +
+          taskCount +
+          " " +
+          countedWord(taskCount, "задача", "задачи", "задач") +
+          " без времени";
     if (week) {
       const bars = document.createElement("div");
       bars.className = "week-bars";
@@ -6095,10 +6628,27 @@ export function mountWorkspace(root, initialDocument, services) {
     }
     renderProjectLoads(items);
   }
+  let hourHeightCache = { key: "", value: 72 };
   function calendarHourHeight() {
-    return window.matchMedia("(min-width: 1000px) and (pointer: fine)").matches
-      ? 72
-      : 36;
+    if (!window.matchMedia("(min-width: 1000px) and (pointer: fine)").matches)
+      return 48;
+    // On a desktop the schedule card is as tall as the window: stretch the
+    // six-hour view to fill it instead of leaving an empty band below.
+    const key = window.innerWidth + "x" + window.innerHeight;
+    if (hourHeightCache.key === key) return hourHeightCache.value;
+    const body = $("#calendar-body"),
+      top = body?.offsetParent
+        ? body.getBoundingClientRect().top + window.scrollY
+        : 0;
+    if (!top) return 72;
+    hourHeightCache = {
+      key,
+      value: Math.max(
+        72,
+        Math.min(120, Math.floor((window.innerHeight - top - 48) / 6)),
+      ),
+    };
+    return hourHeightCache.value;
   }
   function renderCalendar() {
     if (activePage !== "home") return;
@@ -6156,7 +6706,9 @@ export function mountWorkspace(root, initialDocument, services) {
             parseDate(shiftDate(calendarBaseDate, Math.floor(h / 24))),
           ),
         );
-        row.append(label);
+        // Above the time, so a window that starts inside the first hour scrolls
+        // the whole label away instead of leaving half of it at the top edge.
+        row.prepend(label);
       }
       $("#hours").append(row);
     }
@@ -6626,6 +7178,59 @@ export function mountWorkspace(root, initialDocument, services) {
     });
     label.append(select);
     $(`#${prefix}-form .tone-field`).after(label);
+    if (prefix !== "capture") {
+      const stageLabel = make("label", "field task-stage-field", "Этап"),
+        stage = make("select");
+      stage.id = `${prefix}-stage`;
+      stageLabel.append(stage);
+      $("#" + prefix + "-context")
+        .closest("label")
+        .after(stageLabel);
+    }
+  }
+  function stageChanges(prefix, item) {
+    const config = workflowFor(
+      projects.find((p) => p.name === $("#" + prefix + "-context").value),
+    );
+    const stage =
+      config.statuses.find((x) => x.id === $("#" + prefix + "-stage").value) ||
+      config.statuses.find((x) => x.phase !== "done");
+    return {
+      workflowStatus: stage.id,
+      status: stage.phase,
+      done: stage.phase === "done",
+      previousWorkflowStatus:
+        item && !item.done && stage.phase === "done"
+          ? workflowStatus(
+              item,
+              workflowFor(projects.find((p) => p.name === item.context)),
+            ).id
+          : item?.previousWorkflowStatus,
+      ...(stage.phase !== "done" ? { win: false } : {}),
+    };
+  }
+  function fillTaskStage(prefix, item, config) {
+    if (prefix === "capture") return;
+    const select = $("#" + prefix + "-stage");
+    const value = item || {
+      workflowStatus: select.value,
+      done: select.selectedOptions[0]?.dataset.phase === "done",
+    };
+    const editing =
+      prefix === "task" ? Boolean(editingTask) : Boolean(editingEvent);
+    select.replaceChildren();
+    for (const entry of config.statuses.filter(
+      (x) => editing || x.phase !== "done",
+    )) {
+      const option = make("option", "", entry.label);
+      option.value = entry.id;
+      option.dataset.phase = entry.phase;
+      select.append(option);
+    }
+    const current = workflowStatus(value, config);
+    select.value = [...select.options].some((x) => x.value === current.id)
+      ? current.id
+      : select.options[0]?.value || "";
   }
   function selectedTaskPriority(prefix) {
     const config = workflowFor(
@@ -6664,12 +7269,15 @@ export function mountWorkspace(root, initialDocument, services) {
     };
     select.replaceChildren();
     for (const entry of config.priorities) {
-      const option = make("option", "", entry.label);
+      const option = make("option", "", priorityLabel(entry, config));
       option.value = entry.id;
       option.dataset.base = entry.base;
+      option.dataset.rank = String(priorityRank(entry, config) ?? "—");
+      option.dataset.color = entry.color;
       select.append(option);
     }
     select.value = workflowPriority(value, config).id;
+    fillTaskStage(prefix, item, config);
   }
   for (const prefix of ["task", "event", "capture"])
     listen(
@@ -6711,7 +7319,9 @@ export function mountWorkspace(root, initialDocument, services) {
       $("#event-description").value,
     );
     resetRepeat("event");
-    $("#event-repeat").closest(".repeat-fields").hidden = Boolean(event);
+    $("#event-repeat").closest(".repeat-fields").hidden = Boolean(
+      event?.repeat || event?.workoutId,
+    );
     let repeatNote = $("#event-repeat-note");
     if (!repeatNote) {
       repeatNote = make(
@@ -6770,6 +7380,10 @@ export function mountWorkspace(root, initialDocument, services) {
     }
     try {
       if (editingEvent) {
+        const repeatRule =
+          editingEvent.repeat || editingEvent.workoutId
+            ? null
+            : readRepeat("event", date);
         const related = experience?.seriesTargets("event", editingEvent) || [
           editingEvent,
         ];
@@ -6788,7 +7402,9 @@ export function mountWorkspace(root, initialDocument, services) {
             tone: eventTone,
             priority: selectedTaskPriority("event").base,
             workflowPriority: selectedTaskPriority("event").id,
+            ...stageChanges("event", item),
           });
+        startSeries(events, editingEvent, repeatRule);
       } else
         createSeries(
           events,
@@ -6802,6 +7418,7 @@ export function mountWorkspace(root, initialDocument, services) {
             tone: eventTone,
             priority: selectedTaskPriority("event").base,
             workflowPriority: selectedTaskPriority("event").id,
+            ...stageChanges("event", schedulingTask),
           },
           readRepeat("event", date),
         );
@@ -6834,7 +7451,7 @@ export function mountWorkspace(root, initialDocument, services) {
     renderCalendar();
     renderProjects();
     closeDialog();
-    if (activePage === "home") $("#event-open").focus();
+    if (activePage === "home") ($("#home-add") || $("#event-open")).focus();
     if (activePage === "completed") upgrades?.renderCompleted();
   });
   listen($("#event-delete"), "click", () => {
@@ -7074,6 +7691,19 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#mood-month").value = selectedLifeDay.slice(0, 7);
     showPage("life");
     persistState();
+  }
+  // Illness was reachable only through the clock tile; the check-in is where
+  // people think about how they feel, so offer it there as well.
+  {
+    const ill = action(
+      "Болею или восстанавливаюсь",
+      () => {
+        closeDialog();
+        $("#home-illness")?.click();
+      },
+      "text-button state-illness-link",
+    );
+    $(".checkin-note").after(ill);
   }
   function showStateDialog(opener, entry = null) {
     if (!entry && !checkinDue()) {
@@ -7691,6 +8321,12 @@ export function mountWorkspace(root, initialDocument, services) {
     openLifeCategory,
     openThought: (item, edit = false, query = "") =>
       upgrades?.openThought(item, null, edit, query),
+    captureThought: (text) => upgrades?.captureThought(text),
+    startCapture(text, opener) {
+      openCapture("today", opener);
+      $("#capture-text").value = text;
+      $("#capture-text").dispatchEvent(new Event("input", { bubbles: true }));
+    },
     openWorkoutResults: (item) => training?.openResults(item),
     openSleepLog: (item) => {
       lifeTab = "sleep";
@@ -8102,7 +8738,10 @@ export function mountWorkspace(root, initialDocument, services) {
       }
     });
   }
-  listen(root, "click", () => schedulePersist());
+  listen(root, "click", (event) => {
+    // Tone buttons edit an unsaved form; do not serialize the workspace before paint.
+    if (!event.target.closest?.(".tone-field")) schedulePersist();
+  });
   listen(root, "change", () => schedulePersist());
   listen(window, "life-os:back", (event) => {
     if (!event.defaultPrevented && goBack()) {
@@ -8175,6 +8814,7 @@ export function mountWorkspace(root, initialDocument, services) {
             context: personalProject,
             done: false,
           });
+          if (time) timedTaskToEvent(tasks.at(-1));
         } else if (
           command.action === "food" &&
           typeof command.text === "string" &&
@@ -8224,26 +8864,28 @@ export function mountWorkspace(root, initialDocument, services) {
           const target = command.targetOperation
             ? receipts.find((row) => row.key === command.targetOperation)?.id
             : command.id;
-          const item = (command.kind === "event" ? events : tasks).find(
-            (row) => row.id === target,
-          );
+          // The task may have become an event since the widget saw it.
+          const item = [
+            ...(command.kind === "event" ? events : tasks),
+            ...(command.kind === "event" ? tasks : events),
+          ].find((row) => row.id === target);
           if (!item) continue;
+          const isEvent = events.includes(item);
           const startMinutes =
             Number(command.time.slice(0, 2)) * 60 +
             Number(command.time.slice(3));
-          if (
-            command.kind === "event" &&
-            startMinutes + command.duration > 1440
-          )
-            continue;
+          if (isEvent && startMinutes + command.duration > 1440) continue;
           item.title = command.text.trim();
           item.date = command.date;
           item.duration = command.duration;
-          if (command.kind === "event") {
+          if (isEvent) {
             item.start = command.time;
             const minutes = startMinutes + command.duration;
             item.end = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-          } else item.time = command.time;
+          } else {
+            item.time = command.time;
+            timedTaskToEvent(item);
+          }
           if (item.workoutId) {
             const workout = workouts.find((row) => row.id === item.workoutId);
             if (workout) {
@@ -8257,8 +8899,10 @@ export function mountWorkspace(root, initialDocument, services) {
           const target = command.targetOperation
             ? receipts.find((row) => row.key === command.targetOperation)?.id
             : command.id;
-          const list = command.kind === "event" ? events : tasks;
-          const item = list.find((row) => row.id === target);
+          const item = [
+            ...(command.kind === "event" ? events : tasks),
+            ...(command.kind === "event" ? tasks : events),
+          ].find((row) => row.id === target);
           if (item && Boolean(item.done) !== Boolean(command.done)) {
             const workout =
               item.workoutId &&

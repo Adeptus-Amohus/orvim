@@ -35,7 +35,7 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
     else{
       val item=found!!;var selectedTime=runCatching{LocalTime.parse(item.optString("start"))}.getOrDefault(LocalTime.now().withSecond(0).withNano(0))
       val title=field(item.optString("title"));title.contentDescription=t("Название","Title");content.addView(title)
-      fun dateLabel()=t("Дата · ","Date · ")+selectedDate.toString()
+      fun dateLabel()=t("Дата · ","Date · ")+OrvimWidgetLanguage.date(activity,selectedDate)
       val date=button(dateLabel());val time=button(selectedTime.toString());val endTime=button("")
       date.contentDescription=t("Дата","Date");time.contentDescription=t("Начало","Start");endTime.contentDescription=t("Конец","End")
       content.addView(date,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12);bottomMargin=dp(12)})

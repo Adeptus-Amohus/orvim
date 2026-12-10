@@ -1,3 +1,6 @@
+; Tauri 2.13 process.nsh uses RestartManager macros without including them.
+!include "Win\RestartManager.nsh"
+
 ; The resource name matches tauri.conf.json and is independent of app version.
 ; Preserve shortcut targets, arguments and AppUserModelID; fall back to the EXE.
 !macro OrvimRefreshShortcut shortcut

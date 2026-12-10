@@ -166,8 +166,14 @@ export function installUsability(ctx) {
       details.prepend($(".dest-label"), $(".destinations"), context);
       details.append($("#capture-save-template").closest("label"));
     } else details.prepend(context.closest("label"));
+    // Repeat stays in sight next to date and time: hidden under "Подробнее"
+    // it looked as if tasks could not repeat at all.
     const repeat = form.querySelector(".repeat-fields");
-    if (repeat) details.append(repeat);
+    let timeBlock = $("#" + prefix + (prefix === "event" ? "-end" : "-time"));
+    while (timeBlock && timeBlock.parentElement !== form)
+      timeBlock = timeBlock.parentElement;
+    if (repeat && timeBlock) timeBlock.after(repeat);
+    else if (repeat) details.append(repeat);
 
     // Keep summary first after moving controls above.
     details.prepend(details.querySelector("summary"));
@@ -320,7 +326,11 @@ export function installUsability(ctx) {
   dateLabel.append(searchDate);
   searchFilters.append(dateLabel);
   listen(searchDate, "change", renderSearch);
-  searchBody.append(search, searchFilters, results);
+  // Filters fold away so a phone shows results, not four selects.
+  const filterToggle = make("details", "global-search-more"),
+    filterSummary = make("summary", "", t("Фильтры", "Filters"));
+  filterToggle.append(filterSummary, searchFilters);
+  searchBody.append(search, filterToggle, results);
   const searchButton = iconButton("search", "Поиск", (event) =>
     openSearch(event.currentTarget),
   );
@@ -341,6 +351,7 @@ export function installUsability(ctx) {
       searchProject.append(option);
     }
     searchProject.value = "";
+    filterToggle.open = false;
     renderSearch();
     ctx.openDialog("search-dialog", opener);
     search.focus();
@@ -358,6 +369,18 @@ export function installUsability(ctx) {
     }
   });
   listen(search, "keydown", (event) => {
+    // Focus always sits in this field, and the global Escape handler ignores
+    // text entries, so the dialog could not be closed from the keyboard.
+    // First Escape clears the query, the next one closes search.
+    if (event.key === "Escape" && !event.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (search.value) {
+        search.value = "";
+        renderSearch();
+      } else ctx.closeDialog();
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "Enter") {
       event.preventDefault();
       if (event.key === "Enter") results.querySelector("button")?.click();
@@ -366,6 +389,11 @@ export function installUsability(ctx) {
   });
   function renderSearch() {
     results.replaceChildren();
+    const active = [searchKind, searchState, searchProject, searchDate].filter(
+      (control) => control.value,
+    ).length;
+    filterSummary.textContent =
+      t("Фильтры", "Filters") + (active ? " · " + active : "");
     const query = search.value.trim().toLocaleLowerCase(ctx.displayLocale());
     if (
       !query &&
@@ -495,6 +523,39 @@ export function installUsability(ctx) {
           ),
         ),
       );
+    // Search doubles as a quick entry point: what was typed can be saved.
+    const text = search.value.trim();
+    if (text && ["", "task", "thought"].includes(searchKind.value)) {
+      const create = make("div", "search-create");
+      if (searchKind.value !== "thought")
+        create.append(
+          action(
+            t("+ Задача", "+ Task"),
+            () => {
+              ctx.closeDialog();
+              ctx.startCapture(text, searchButton);
+            },
+            "button search-create-button",
+          ),
+        );
+      if (searchKind.value !== "task")
+        create.append(
+          action(
+            t("+ Мысль", "+ Thought"),
+            () => {
+              ctx.closeDialog();
+              ctx.captureThought(text);
+            },
+            "button search-create-button",
+          ),
+        );
+      const hint = make(
+        "small",
+        "search-create-hint",
+        t("Создать из запроса:", "Create from query:"),
+      );
+      results.append(hint, create);
+    }
     if (count > 60)
       results.append(
         make(
@@ -710,7 +771,11 @@ export function installUsability(ctx) {
   deleteInEditor.hidden = true;
   $("#archive-category-form .dialog-actions").prepend(deleteInEditor);
   function editFromTitle() {
-    if (!ctx.archiveCategories.includes(ctx.selectedCollection())) return;
+    if (!ctx.archiveCategories.includes(ctx.selectedCollection())) {
+      // "No collections" title: open the picker where a collection is created.
+      $("#db-collection-toggle")?.click();
+      return;
+    }
     deleteInEditor.hidden = false;
     ctx.editCollection(collectionTitle);
   }
@@ -726,7 +791,7 @@ export function installUsability(ctx) {
   });
   const addEntry = $("#archive-item-add");
   addEntry.className = "button button-primary db-add-entry cursor-interaction";
-  addEntry.textContent = "+ Добавить запись";
+  addEntry.textContent = t("+ Добавить запись", "+ Add entry");
   listen(root, "click", (event) => {
     if (!collectionMenu.contains(event.target)) collectionMenu.open = false;
   });

@@ -50,13 +50,10 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
   private fun widgetColor(id:Int)=widgetTheme.resourceColor(id)
   private fun ink()=widgetTheme.ink
   private fun label(text:String,size:Float=14f)=TextView(this).apply{this.text=text;textSize=size;setTextColor(ink());setPadding(0,dp(8),0,dp(8))}
-  private fun button(text:String)=Button(this).apply{this.text=text;isAllCaps=false;stateListAnimator=null;elevation=0f;textSize=13f;minHeight=dp(44);setTextColor(ink());background=GradientDrawable().apply{setColor(widgetColor(R.color.widget_tint));cornerRadius=dp(22).toFloat()}}
-  private fun field(hint:String,numeric:Boolean=false)=EditText(this).apply{
-    this.hint=hint;textSize=16f;setTextColor(ink());setHintTextColor(widgetColor(R.color.widget_muted));setPadding(dp(12),dp(12),dp(12),dp(12))
-    filters=arrayOf(InputFilter.LengthFilter(if(numeric)8 else 10000))
-    inputType=if(numeric)InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-    minHeight=dp(48);maxLines=if(numeric)1 else 5
-    background=GradientDrawable().apply{setColor(Color.TRANSPARENT);setStroke(dp(1),widgetColor(R.color.widget_muted));cornerRadius=dp(12).toFloat()}
+  private val controls by lazy { OrvimCaptureControls(this,widgetTheme) }
+  private fun button(text:String)=controls.button(text)
+  private fun field(hint:String,numeric:Boolean=false)=controls.field(hint,numeric).apply{
+    filters=arrayOf(InputFilter.LengthFilter(if(numeric)8 else 10000));maxLines=if(numeric)1 else 5
   }
   override fun onCreate(state:Bundle?){
     super.onCreate(state)
@@ -95,9 +92,9 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
     head.addView(ImageView(this).apply{setImageResource(R.mipmap.ic_launcher)},LinearLayout.LayoutParams(dp(28),dp(28)))
-    head.addView(label(when(mode){"task"->t("Новая задача","New task");"food"->t("Записать еду","Log food");else->t("Записать мысль","Write a thought")},18f),LinearLayout.LayoutParams(0,dp(54),1f).apply{marginStart=dp(10)})
+    head.addView(label(when(mode){"task"->t("Новая задача","New task");"food"->t("Записать еду","Log food");else->t("Записать мысль","Write a thought")},18f),LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(10)})
     head.addView(button("×").apply{contentDescription=t("Закрыть","Close");setOnClickListener{finish()}},LinearLayout.LayoutParams(dp(44),dp(44)))
-    content.addView(head)
+    content.addView(head,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
     if(mode=="item"){
       (head.getChildAt(1) as TextView).text=t("Изменить задачу","Edit task")
       window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
@@ -114,11 +111,11 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
     content.addView(text)
     if(mode=="task"){
       val controls=LinearLayout(this)
-      val date=button(selectedDate.toString());val time=button(t("Без времени","No time"))
-      date.setOnClickListener{DatePickerDialog(this,{_,y,m,d->selectedDate=LocalDate.of(y,m+1,d);date.text=selectedDate.toString()},selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).show()}
+      val date=button(OrvimWidgetLanguage.date(this,selectedDate));val time=button(t("Без времени","No time"))
+      date.setOnClickListener{DatePickerDialog(this,{_,y,m,d->selectedDate=LocalDate.of(y,m+1,d);date.text=OrvimWidgetLanguage.date(this,selectedDate)},selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).show()}
       time.setOnClickListener{TimePickerDialog(this,{_,h,m->selectedTime=String.format(Locale.US,"%02d:%02d",h,m);time.text=selectedTime},LocalDateTime.now().hour,0,true).show()}
-      controls.addView(date,LinearLayout.LayoutParams(0,dp(44),1f));controls.addView(time,LinearLayout.LayoutParams(0,dp(44),1f).apply{marginStart=dp(8)})
-      content.addView(controls,LinearLayout.LayoutParams(-1,dp(52)).apply{topMargin=dp(8)})
+      controls.addView(date,LinearLayout.LayoutParams(0,-2,1f));controls.addView(time,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(8)})
+      content.addView(controls,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
     }
     error=label("",12f);error.setTextColor(widgetColor(R.color.widget_muted));content.addView(error)
     save=button(t("+ Добавить","+ Add"))
@@ -135,7 +132,7 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
         catch(cause:Exception){runOnUiThread{if(!closed){save.isEnabled=true;error.text=cause.message?.let{OrvimWidgetLanguage.message(this,it)} ?: t("Не сохранено. Повторите.","Not saved. Try again.")}}}
       }.start()
     }
-    content.addView(save,LinearLayout.LayoutParams(-1,dp(46)))
+    controls.style(save,accent=true);content.addView(save,LinearLayout.LayoutParams(-1,-2))
     text.requestFocus()
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
   }

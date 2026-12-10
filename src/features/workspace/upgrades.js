@@ -217,6 +217,7 @@ export function installUpgrades(ctx) {
     "Изменить операцию": "Edit transaction",
     "Расходы по категориям": "Spending by category",
     "Доходы и расходы месяца": "Monthly income and spending",
+    "Всего на счетах": "Total in accounts",
     "Все операции": "All transactions",
     "Нет расходов": "No spending",
     "Доля расходов": "Share of spending",
@@ -269,12 +270,14 @@ export function installUpgrades(ctx) {
     quickMenu = make("div", "home-add-menu");
   const taskHeadActions = make("div", "home-task-head-actions");
   $(".tasks .panel-head").append(taskHeadActions);
-  taskHeadActions.append(addControl, $("#tasks-date"));
+  taskHeadActions.append($("#tasks-date"));
   const homeAdd = action(
     "",
     () => {
       quickMenu.hidden = !quickMenu.hidden;
-      $(".tasks").classList.toggle("home-menu-open", !quickMenu.hidden);
+      addControl
+        .closest(".panel")
+        ?.classList.toggle("home-menu-open", !quickMenu.hidden);
       homeAdd.setAttribute("aria-expanded", String(!quickMenu.hidden));
       if (!quickMenu.hidden) {
         const anchor = homeAdd.getBoundingClientRect();
@@ -302,6 +305,12 @@ export function installUpgrades(ctx) {
   quickMenu.setAttribute("role", "menu");
   quickMenu.setAttribute("aria-label", "Добавить");
   $("#task-add").textContent = "Задача";
+  // One add button for the whole home screen, in the schedule card. A task
+  // with a time already becomes an event, so the menu offers only task and
+  // thought; the event dialog stays for editing and scheduling existing work.
+  const eventAdd = $("#event-open");
+  eventAdd.before(addControl);
+  eventAdd.hidden = true;
   for (const button of [$("#task-add"), homeAddThought]) {
     button.setAttribute("role", "menuitem");
     listen(button, "click", () => hideHomeAdd());
@@ -310,7 +319,7 @@ export function installUpgrades(ctx) {
   addControl.append(homeAdd, quickMenu);
   function hideHomeAdd(returnFocus = false) {
     quickMenu.hidden = true;
-    $(".tasks").classList.remove("home-menu-open");
+    addControl.closest(".panel")?.classList.remove("home-menu-open");
     homeAdd.setAttribute("aria-expanded", "false");
     if (returnFocus) homeAdd.focus({ preventScroll: true });
   }
@@ -943,7 +952,11 @@ export function installUpgrades(ctx) {
   });
   function renderFinanceSummary() {
     const balances = ctx.experience()?.balances();
-    if (balances) {
+    const caption = $("#life-finance-summary")?.nextElementSibling;
+    // The tile shows account totals when accounts exist; otherwise the month's
+    // operations, so many expenses without an account do not read as "—".
+    if (balances?.length) {
+      if (caption) caption.textContent = "Всего на счетах";
       const grouped = new Map();
       for (const account of balances)
         grouped.set(
@@ -962,6 +975,7 @@ export function installUpgrades(ctx) {
       dateKey(new Date()).slice(0, 7),
       state.financeCurrency,
     );
+    if (caption) caption.textContent = "Доходы и расходы месяца";
     $("#life-finance-summary").textContent = summary.items.length
       ? money(summary.balance)
       : "—";
@@ -2795,6 +2809,7 @@ export function installUpgrades(ctx) {
     renderThoughts,
     renderHomeThoughts,
     renderProjectViews,
+    captureThought: (text) => thoughtFeed.captureText(text),
     renderCompleted,
     renderFinances,
     financePeriod,

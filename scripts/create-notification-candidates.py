@@ -10,7 +10,7 @@ import struct
 import wave
 
 RATE = 44100
-OUTPUT = Path(__file__).resolve().parents[1] / "public" / "sounds" / "candidates"
+OUTPUT = Path(__file__).resolve().parents[1] / "assets-source" / "sounds" / "candidates"
 
 
 def note(frequency, elapsed, duration, timbre):

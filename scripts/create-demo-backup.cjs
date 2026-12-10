@@ -123,7 +123,7 @@ const at = (n, time = "12:00") => Date.parse(day(n) + "T" + time + ":00+05:00");
         "Четыре небольших занятия в неделю без перегруза.",
         "sun",
       ],
-      ["Задачи без проекта и даты", "", "neutral"],
+      ["Задачи без проекта", "", "neutral"],
     ];
     for (const [name, description, tone] of projects)
       data.projects.push({
@@ -324,7 +324,7 @@ const at = (n, time = "12:00") => Date.parse(day(n) + "T" + time + ":00+05:00");
         date: w.date,
         start: "18:30",
         end: "19:15",
-        context: "Задачи без проекта и даты",
+        context: "Задачи без проекта",
         tone: "pine",
         done,
       });

@@ -129,6 +129,17 @@
   color: var(--lo-muted);
   font-size: 13px;
 }
+/* The topic <select> is replaced by a rounded control trigger; give the
+   trigger the same compact size as the neighbouring feed filters. */
+#life-os-workspace .thought-feed-filters > .control-trigger {
+  margin-left: auto;
+  max-width: 170px;
+  min-height: 34px;
+  font-size: 13px;
+}
+#life-os-workspace .thought-feed-filters > .control-trigger .control-caption {
+  font-size: inherit;
+}
 #life-os-workspace .thought-feed-workspace {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);

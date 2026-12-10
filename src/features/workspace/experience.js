@@ -324,6 +324,8 @@ export function installExperience(ctx) {
           check = make("input");
         check.type = "checkbox";
         check.value = String(item.id);
+        // Usually the whole yesterday repeats: start with everything ticked.
+        check.checked = true;
         row.append(
           check,
           user(make("span", "", item.name + " · " + item.calories + " ккал")),
@@ -743,6 +745,11 @@ export function installExperience(ctx) {
         ),
       );
     }
+    const nextTitle = nextTask.querySelector(".project-next-title");
+    if (nextTitle)
+      nextTitle.replaceChildren(
+        make("span", "project-next-text", nextTitle.textContent),
+      );
     const linked = state.thoughts.filter((thought) =>
       thought.links?.some(
         (link) => link.kind === "project" && link.id === project.id,
