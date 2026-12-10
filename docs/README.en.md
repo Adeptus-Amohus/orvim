@@ -2,7 +2,7 @@
 
 English | [Русский](README.md)
 
-Start with the [Orvim overview](../README.md) or the [installation guide](INSTALLATION.en.md). The current release is [0.4.56](releases/0.4.56.en.md). The [public release](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.56) includes installers, checksums, and verification results.
+Start with the [Orvim overview](../README.md) or the [installation guide](INSTALLATION.en.md). The current release is [0.4.57](releases/0.4.57.en.md). The [public release](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.57) includes installers, checksums, and verification results.
 
 ## Using Orvim
 
@@ -12,7 +12,7 @@ Start with the [Orvim overview](../README.md) or the [installation guide](INSTAL
 | [Backups and recovery](BACKUPS.en.md)                                   | Portable encrypted backups, restore checks, snapshots, and exports.                               |
 | [Data and privacy](PRIVACY.en.md)                                       | Local storage, credentials, permissions, and data sent to optional services.                      |
 | [Feedback and bug reports](../CONTRIBUTING.md#feedback-and-bug-reports) | Asking a question by email or reporting a reproducible issue.                                     |
-| [Release notes](releases/0.4.56.en.md)                                  | Schedule and widget fixes, localization, and device checks.                                  |
+| [Release notes](releases/0.4.57.en.md)                                  | Add menu, schedule, repeats, wellbeing overview, widgets, and device checks.                |
 | [Sync and transfers](SYNC_0_4.en.md)                                    | LAN, file transfers, pairing, and conflicts.                                                      |
 | [Health Connect](HEALTH_CONNECT.en.md)                                  | Steps, sleep, workouts, and permissions.                                                          |
 | [OpenAI setup](OPENAI_CONNECTION.en.md)                                 | API key, model selection, and connection errors.                                                  |
