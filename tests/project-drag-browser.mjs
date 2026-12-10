@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 const out =
-  process.env.PROJECT_QA_DIR || "B:/Projects/Orvim/.artifacts/project-drag-qa";
+  process.env.PROJECT_QA_DIR || (process.env.ORVIM_QA_ROOT || (await import("node:os")).tmpdir()) + "/project-drag-qa";
 fs.mkdirSync(out, { recursive: true });
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 try {

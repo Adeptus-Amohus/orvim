@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const b = await chromium.launch({
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",
   }),
   p = await b.newPage();
 const save = async () => {
@@ -43,7 +43,7 @@ try {
     before.data.projects,
   );
   await p.screenshot({
-    path: "B:/Projects/Orvim/.artifacts/project-workflow-preview/browser-copy-mapping.png",
+    path: (process.env.ORVIM_QA_ROOT || (await import("node:os")).tmpdir()) + "/project-workflow-preview/browser-copy-mapping.png",
   });
   await save();
   const after = await p.evaluate(() => window.testRuntime.snapshot());
