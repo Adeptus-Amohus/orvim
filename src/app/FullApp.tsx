@@ -65,6 +65,15 @@ import "@fontsource/ibm-plex-sans/cyrillic-ext-700.css";
 
 const refreshWorkspaceIcons = createIconRefresher(icons);
 
+function recoveryHint(content: string): string {
+  try {
+    const hint = JSON.parse(content)?.hint;
+    return typeof hint === "string" ? hint : "";
+  } catch {
+    return "";
+  }
+}
+
 export default function FullApp() {
   const container = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<ReturnType<typeof mountWorkspace> | null>(null);
@@ -319,6 +328,11 @@ export default function FullApp() {
                       "Restore data from the selected backup. Unavailable files will be kept separately.",
                     )}
                   </p>
+                  {recoveryHint(recoveryFile) && (
+                    <p>
+                      {t("Подсказка", "Hint")}: {recoveryHint(recoveryFile)}
+                    </p>
+                  )}
                   <input
                     type="password"
                     autoComplete="current-password"

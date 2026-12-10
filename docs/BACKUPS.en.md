@@ -1,15 +1,24 @@
 # Backups and recovery
 
-Orvim 0.4.56 previews the selected file before restoring. Selecting another file replaces the pending preview. Confirm after checking its contents. Keep a portable encrypted copy outside the application folder.
+Orvim 0.4.58 adds a password hint, a backup reminder and a password-protected export for AI. The file preview before restoring remains. Selecting another file replaces the pending preview. Confirm after checking its contents. Keep a portable encrypted copy outside the application folder.
 
 English | [Русский](BACKUPS.md)
 
 ## Create or restore
 
-In the current local interface, open **Settings → Data → Backup**. It has two actions:
+In the current local interface, open **Settings → Data → Backup**. It has three actions:
 
 - **Save** creates a portable copy of records and images protected with a password of at least 12 characters. Repeat the password and save the file outside the app directory. Orvim does not store the password.
+- **Export for AI** saves a password-protected ZIP (AES-256) with one text file, `orvim-export.md`. Choose the period: a month, 3 months, a year or all time; planned records are included. The file has no images, internal fields or API keys and starts with a summary and a request for the AI to review the period. The archive opens in 7-Zip or WinRAR. Extract it and give the AI the file, or give the archive and the password to an AI that can extract archives. This is not a backup and cannot be restored.
 - **Choose file** opens either a plain JSON backup or a password-protected backup through the same file picker. For a protected copy, enter its password first. Review the preview and confirm restoration: this replaces the current workspace. Records stay unchanged until confirmation.
+
+## Hint and reminder
+
+The backup password is never stored and cannot be recovered. To avoid forgetting it, add a hint: it is stored in the file as plain text and shown during restore, including on the startup screen. A hint that contains the password is rejected. A modified hint makes the file unreadable, so it cannot be swapped. Backups with a hint open in 0.4.58 and later.
+
+When this device has had no password-protected backup for 14 days, the app reminds you. "Later" postpones the reminder for 3 days. The date of the last backup is shown in the "Save a backup" row. Once a month, open a backup through "Choose file" to check that you remember the password: records do not change until you confirm.
+
+## Restore
 
 Before replacing records, the installed app creates an internal safety snapshot. If it fails, restoration stops. After a successful restore, **Undo restore** is available during the current session. A wrong password, damaged file or unsupported format must not replace records.
 

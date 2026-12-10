@@ -171,6 +171,10 @@
       "status": {
         "type": "string",
         "enum": ["planned", "active", "done"]
+      },
+      "date": {
+        "type": "date",
+        "empty": true
       }
     }
   }

@@ -91,9 +91,10 @@ export function proposedSnapshot(
                     /^([01]\d|2[0-3]):[0-5]\d$/.test(value))
                 : rule.type === "date"
                   ? typeof value === "string" &&
-                    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-                    !isNaN(Date.parse(value)) &&
-                    new Date(value).toISOString().slice(0, 10) === value
+                    ((rule.empty && value === "") ||
+                      (/^\d{4}-\d{2}-\d{2}$/.test(value) &&
+                        !isNaN(Date.parse(value)) &&
+                        new Date(value).toISOString().slice(0, 10) === value))
                   : typeof value === "string" &&
                     value.length <= (rule.maxLength || 100000) &&
                     (!rule.enum || rule.enum.includes(value));

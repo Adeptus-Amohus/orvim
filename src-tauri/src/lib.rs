@@ -1,3 +1,4 @@
+mod ai_export;
 mod assistant;
 mod backups;
 mod commands;

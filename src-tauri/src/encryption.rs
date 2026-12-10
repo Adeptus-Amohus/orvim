@@ -198,6 +198,40 @@ struct Envelope {
     salt: String,
     nonce: String,
     ciphertext: String,
+    /// Unencrypted reminder chosen by the owner; bound to the ciphertext.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    hint: Option<String>,
+}
+pub const HINT_LIMIT: usize = 120;
+fn aad(hint: Option<&str>) -> Vec<u8> {
+    let mut aad = AAD.to_vec();
+    if let Some(hint) = hint {
+        aad.extend_from_slice(b"\nhint:");
+        aad.extend_from_slice(hint.as_bytes());
+    }
+    aad
+}
+/// Validates an optional password hint. Empty means no hint.
+pub fn check_hint(hint: Option<&str>, password: &str) -> Result<Option<String>> {
+    let Some(hint) = hint.map(str::trim).filter(|h| !h.is_empty()) else {
+        return Ok(None);
+    };
+    if hint.chars().count() > HINT_LIMIT {
+        return Err(format!("Подсказка: не длиннее {HINT_LIMIT} символов."));
+    }
+    let lower = hint.to_lowercase();
+    if lower.contains(&password.trim().to_lowercase()) {
+        return Err("Подсказка не должна содержать сам пароль.".into());
+    }
+    Ok(Some(hint.to_string()))
+}
+#[cfg(test)]
+fn hint(bytes: &[u8]) -> Option<String> {
+    serde_json::from_slice::<serde_json::Value>(bytes)
+        .ok()?
+        .get("hint")?
+        .as_str()
+        .map(str::to_string)
 }
 fn password_key(password: &str, salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
     if password.len() < 12 || password.len() > 1024 {
@@ -213,6 +247,9 @@ fn password_key(password: &str, salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
     Ok(key)
 }
 pub fn seal(bytes: &[u8], password: Option<&str>) -> Result<Vec<u8>> {
+    seal_with_hint(bytes, password, None)
+}
+pub fn seal_with_hint(bytes: &[u8], password: Option<&str>, hint: Option<&str>) -> Result<Vec<u8>> {
     let mut salt = [0; 16];
     let mut nonce = [0; 24];
     OsRng.fill_bytes(&mut salt);
@@ -234,6 +271,7 @@ pub fn seal(bytes: &[u8], password: Option<&str>) -> Result<Vec<u8>> {
         },
         &salt,
         &nonce,
+        hint.filter(|_| password.is_some()),
     )
 }
 fn seal_with_key(
@@ -242,13 +280,14 @@ fn seal_with_key(
     mode: &str,
     salt: &[u8],
     nonce: &[u8; 24],
+    hint: Option<&str>,
 ) -> Result<Vec<u8>> {
     let ciphertext = XChaCha20Poly1305::new(key.into())
         .encrypt(
             nonce.into(),
             Payload {
                 msg: bytes,
-                aad: AAD,
+                aad: &aad(hint),
             },
         )
         .map_err(|_| "Не удалось зашифровать копию.")?;
@@ -259,6 +298,7 @@ fn seal_with_key(
         salt: B64.encode(salt),
         nonce: B64.encode(nonce),
         ciphertext: B64.encode(ciphertext),
+        hint: hint.map(str::to_string),
     })
     .map_err(|e| e.to_string())
 }
@@ -299,7 +339,7 @@ pub fn unseal(bytes: &[u8], password: Option<&str>) -> Result<Zeroizing<Vec<u8>>
             (&nonce).into(),
             Payload {
                 msg: &ciphertext,
-                aad: AAD,
+                aad: &aad(envelope.hint.as_deref()),
             },
         )
         .map(Zeroizing::new)
@@ -452,5 +492,25 @@ mod tests {
             Some("synthetic-password-123")
         )
         .is_err());
+    }
+    #[test]
+    fn password_hint_is_readable_bound_and_never_the_password() {
+        let pw = "synthetic-password-123";
+        let sealed =
+            seal_with_hint(b"private-backup", Some(pw), Some("кличка кота + год")).unwrap();
+        assert_eq!(hint(&sealed).as_deref(), Some("кличка кота + год"));
+        assert_eq!(&*unseal(&sealed, Some(pw)).unwrap(), b"private-backup");
+        let mut swapped: serde_json::Value = serde_json::from_slice(&sealed).unwrap();
+        swapped["hint"] = serde_json::json!("другая подсказка");
+        assert!(unseal(&serde_json::to_vec(&swapped).unwrap(), Some(pw)).is_err());
+        let plain = seal(b"private-backup", Some(pw)).unwrap();
+        assert!(hint(&plain).is_none() && !String::from_utf8_lossy(&plain).contains("hint"));
+        assert!(check_hint(Some("мой пароль: Synthetic-Password-123"), pw).is_err());
+        assert!(check_hint(Some(&"x".repeat(HINT_LIMIT + 1)), pw).is_err());
+        assert_eq!(check_hint(Some("   "), pw).unwrap(), None);
+        assert_eq!(
+            check_hint(Some(" кот "), pw).unwrap().as_deref(),
+            Some("кот")
+        );
     }
 }

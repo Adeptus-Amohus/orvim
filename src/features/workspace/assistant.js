@@ -484,6 +484,26 @@ export function installAssistant(ctx, ui) {
     coverQuery: "Поиск обложки",
     kind: "Тип записи",
   };
+  const fieldOrder = [
+      "title",
+      "name",
+      "context",
+      "date",
+      "start",
+      "end",
+      "time",
+      "duration",
+      "done",
+      "status",
+      "tone",
+    ],
+    toneNames = {
+      sun: "Солнце",
+      pine: "Хвоя",
+      scarlet: "Алый",
+      winter: "Зимний синий",
+      neutral: "Нейтральный",
+    };
   const prefs = () => ctx.extraState.uiPreferences;
   // Keep the user's explicit selection across openings and app restarts.
   let sessionSelection = structuredClone(prefs().aiSelection || {});
@@ -1369,7 +1389,25 @@ export function installAssistant(ctx, ui) {
             " · " +
             (labels[change.collection] || change.collection) +
             " · " +
-            (values.name || values.title || change.id || "Новая запись"),
+            (values.name ||
+              values.title ||
+              (change.id == null
+                ? "Новая запись"
+                : before.data[change.collection]?.find((item) =>
+                    ["sleepLogs", "stepLogs"].includes(change.collection)
+                      ? item.date === change.id
+                      : item.id === change.id,
+                  )?.[
+                    [
+                      "projects",
+                      "exercises",
+                      "workouts",
+                      "archiveItems",
+                      "trainingGoals",
+                    ].includes(change.collection)
+                      ? "name"
+                      : "title"
+                  ] || change.id)),
         ),
       );
       if (change.collection === "foodLogs" && change.operation === "upsert") {
@@ -1384,7 +1422,7 @@ export function installAssistant(ctx, ui) {
           make(
             "div",
             "ai-food-amount",
-            `${food.date || "Дата не указана"}${moment.time ? ` · ${moment.date} ${moment.time}` : ""} · ${food.calories ?? "—"} ккал · Б ${food.protein ?? "—"} / Ж ${food.fat ?? "—"} / У ${food.carbs ?? "—"} г`,
+            `${food.date || "Дата не указана"}${moment.time ? (moment.date === food.date ? ` ${moment.time}` : ` · ${moment.date} ${moment.time}`) : ""} · ${food.calories ?? "—"} ккал · Б ${food.protein ?? "—"} / Ж ${food.fat ?? "—"} / У ${food.carbs ?? "—"} г`,
           ),
         );
         const macroCalories =
@@ -1461,6 +1499,12 @@ export function installAssistant(ctx, ui) {
             "small",
             "",
             Object.entries(values)
+              .sort(
+                ([a], [b]) =>
+                  (fieldOrder.indexOf(a) + 1 || 99) -
+                  (fieldOrder.indexOf(b) + 1 || 99),
+              )
+              .filter(([key, value]) => value !== "" || key === "date")
               .map(
                 ([key, value]) =>
                   (fieldNames[key] || key) +
@@ -1469,7 +1513,11 @@ export function installAssistant(ctx, ui) {
                     ? value
                       ? "Да"
                       : "Нет"
-                    : String(value)),
+                    : key === "tone"
+                      ? toneNames[value] || String(value)
+                      : key === "date" && value === ""
+                        ? "без даты"
+                        : String(value)),
               )
               .join(" · "),
           ),

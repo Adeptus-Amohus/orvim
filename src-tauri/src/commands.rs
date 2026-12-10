@@ -165,8 +165,22 @@ pub async fn backup_action(
             "exportEncrypted" => {
                 let document=crate::backups::sanitized(&repo.load_workspace()?);
                 let bytes=serde_json::to_vec(&serde_json::json!({"format":"life-os-backup","schemaVersion":1,"data":document.data,"covers":document.covers})).map_err(|e|fail(e.to_string()))?;
-                let protected=crate::encryption::seal(&bytes,Some(&password)).map_err(fail)?;
+                // `name` carries the optional password hint for this operation.
+                let hint=crate::encryption::check_hint(name.as_deref(),&password).map_err(fail)?;
+                let protected=crate::encryption::seal_with_hint(&bytes,Some(&password),hint.as_deref()).map_err(fail)?;
                 Ok(serde_json::json!({"content":String::from_utf8(protected).map_err(|e|fail(e.to_string()))?}))
+            },
+            "exportAi" => {
+                use base64::Engine;
+                let options:serde_json::Value=serde_json::from_str(content.as_deref().unwrap_or("{}")).map_err(|_|fail("Некорректные параметры выгрузки.".into()))?;
+                let period=|key:&str|options[key].as_str().filter(|s|s.len()==10&&chrono::NaiveDate::parse_from_str(s,"%Y-%m-%d").is_ok()).map(str::to_string);
+                let (from,to)=(period("from"),period("to"));
+                let hint=crate::encryption::check_hint(name.as_deref(),&password).map_err(fail)?;
+                let document=crate::backups::sanitized(&repo.load_workspace()?);
+                let created=chrono::Local::now().format("%Y-%m-%d %H:%M").to_string();
+                let (text,records)=crate::ai_export::markdown(&document.data,from.as_deref(),to.as_deref(),&created);
+                let bytes=crate::ai_export::archive(&text,&password,hint.as_deref()).map_err(fail)?;
+                Ok(serde_json::json!({"content":base64::engine::general_purpose::STANDARD.encode(bytes),"records":records}))
             },
             "importEncrypted" => {
                 let restored=crate::backups::decode_portable(content.as_deref().ok_or_else(||fail("Выберите копию.".into()))?,&password).map_err(fail)?;

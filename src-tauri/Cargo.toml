@@ -1,6 +1,6 @@
 [package]
 name = "orvim"
-version = "0.4.57"
+version = "0.4.58"
 license = "Apache-2.0"
 description = "Orvim application foundation"
 edition = "2021"
@@ -40,6 +40,7 @@ spake2 = "0.4.0"
 if-addrs = "0.13"
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 tauri-plugin-opener = "2"
+zip = { version = "2", default-features = false, features = ["aes-crypto", "deflate"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 tauri = { version = "2", features = ["tray-icon"] }

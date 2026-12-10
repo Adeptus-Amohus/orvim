@@ -1,6 +1,29 @@
 export function installBackupSettings(ctx, panel, ui) {
   const { make, action, services } = ctx;
   Object.assign(ctx.translations, {
+    "Выгрузка для ИИ": "Export for AI",
+    "Пароль архива": "Archive password",
+    "Например: кличка кота + год свадьбы":
+      "For example: cat's name + wedding year",
+    "Архив ZIP с паролем (AES-256) и одним текстовым файлом: записи за период без изображений и ключей API. Откройте его в 7-Zip или WinRAR и передайте ИИ файл или пароль — когда решите сами. Внутри уже есть просьба к ИИ оценить период.":
+      "A password-protected ZIP (AES-256) with one text file: records for the period without images or API keys. Open it with 7-Zip or WinRAR and give the AI the file or the password when you decide. It already contains a request for the AI to review the period.",
+    "Эта копия открывается на другом устройстве. Сохраните пароль отдельно: без него восстановить данные нельзя. Подсказку видно без пароля — не пишите в неё сам пароль. Ключи API не включаются.":
+      "This backup opens on another device. Keep the password separately: without it the data cannot be restored. The hint is visible without the password — do not put the password in it. API keys are not included.",
+    Выгрузить: "Export",
+    "Текст за период в архиве ZIP с паролем — для итоговой оценки":
+      "Records for a period in a password-protected ZIP — for an overall review",
+    "Сохранить выгрузку": "Save export",
+    Период: "Period",
+    "Последний месяц": "Last month",
+    "Последние 3 месяца": "Last 3 months",
+    "Последний год": "Last year",
+    "Всё время": "All time",
+    "Подсказка к паролю — видна без пароля, необязательно":
+      "Password hint — visible without the password, optional",
+    "Создать копию": "Create backup",
+    Позже: "Later",
+    "Сохранение отменено. Выгрузка не записана.":
+      "Saving cancelled. The export was not written.",
     "Сохранить копию": "Save a backup",
     "Открыть копию": "Open backup",
     "Введите пароль, затем проверьте содержимое копии перед восстановлением. До подтверждения данные не меняются.":
@@ -86,6 +109,7 @@ export function installBackupSettings(ctx, panel, ui) {
   let external = { configured: false };
   let encrypted = false;
   async function refresh() {
+    showLastBackup();
     if (!services.localSync) {
       summary.textContent =
         "Автоматические копии доступны в установленном приложении. В браузере используйте экспорт JSON.";
@@ -269,6 +293,9 @@ export function installBackupSettings(ctx, panel, ui) {
     ),
     password = make("input"),
     repeat = make("input"),
+    hint = make("input"),
+    period = make("select"),
+    hintNote = make("p", "aux-note backup-hint"),
     protectedInfo = make("p", "aux-note"),
     protectedStatus = make("p", "connection-status");
   password.type = repeat.type = "password";
@@ -278,27 +305,113 @@ export function installBackupSettings(ctx, panel, ui) {
   password.setAttribute("aria-label", "Пароль резервной копии");
   repeat.placeholder = "Повторите пароль";
   repeat.setAttribute("aria-label", "Повторите пароль резервной копии");
+  hint.maxLength = 120;
+  hint.autocomplete = "off";
+  hint.placeholder = "Например: кличка кота + год свадьбы";
+  hint.setAttribute("aria-label", "Подсказка к паролю");
+  for (const [value, label] of [
+    ["1", "Последний месяц"],
+    ["3", "Последние 3 месяца"],
+    ["12", "Последний год"],
+    ["", "Всё время"],
+  ]) {
+    const option = make("option", "", label);
+    option.value = value;
+    period.append(option);
+  }
+  period.value = "3";
+  period.setAttribute("aria-label", "Период выгрузки");
   const passwordField = make("label", "field"),
-    repeatField = make("label", "field");
-  passwordField.append(make("span", "", "Пароль копии"), password);
+    repeatField = make("label", "field"),
+    hintField = make("label", "field"),
+    periodField = make("label", "field");
+  const passwordLabel = make("span", "", "Пароль копии");
+  passwordField.append(passwordLabel, password);
   repeatField.append(make("span", "", "Повторите пароль"), repeat);
-  let importContent = null;
+  hintField.append(
+    make("span", "", "Подсказка к паролю — видна без пароля, необязательно"),
+    hint,
+  );
+  periodField.append(make("span", "", "Период"), period);
+  let importContent = null,
+    mode = "save";
+  const backupAtKey = "orvim-protected-backup-at",
+    firstSeenKey = "orvim-first-seen-at",
+    snoozeKey = "orvim-backup-reminder-snooze";
+  // Device-local preference; storage may be unavailable (tests, privacy mode).
+  function remember(key, value) {
+    try {
+      globalThis.localStorage?.setItem(key, value);
+    } catch {
+      /* reminder state is optional */
+    }
+  }
+  function stored(key) {
+    try {
+      return Number(globalThis.localStorage?.getItem(key)) || 0;
+    } catch {
+      return 0;
+    }
+  }
+  if (!stored(firstSeenKey)) remember(firstSeenKey, String(Date.now()));
+  function periodStart(months) {
+    if (!months) return undefined;
+    const date = new Date();
+    date.setMonth(date.getMonth() - Number(months));
+    return dateKeyOf(date);
+  }
+  function dateKeyOf(date) {
+    const pad = (n) => String(n).padStart(2, "0");
+    return (
+      date.getFullYear() +
+      "-" +
+      pad(date.getMonth() + 1) +
+      "-" +
+      pad(date.getDate())
+    );
+  }
   const protectedGo = action(
     "Сохранить",
     async () => {
       protectedStatus.textContent = "";
       if (
         password.value.length < 12 ||
-        (!importContent && password.value !== repeat.value)
+        (mode !== "open" && password.value !== repeat.value)
       ) {
         protectedStatus.textContent =
           "Нужен пароль от 12 символов; при создании оба поля должны совпадать.";
         return;
       }
+      if (
+        mode !== "open" &&
+        hint.value.trim() &&
+        hint.value.toLowerCase().includes(password.value.trim().toLowerCase())
+      ) {
+        protectedStatus.textContent = ctx.translate(
+          "Подсказка не должна содержать сам пароль.",
+          "The hint must not contain the password itself.",
+        );
+        return;
+      }
       protectedGo.disabled = true;
       try {
         await services.flush();
-        if (importContent) {
+        if (mode === "ai") {
+          const result = await services.backups(
+            "exportAi",
+            hint.value,
+            password.value,
+            JSON.stringify({ from: periodStart(period.value) }),
+          );
+          const saved = await services.saveAttachment(
+            "Orvim-AI-" + dateKeyOf(new Date()) + ".zip",
+            "data:application/zip;base64," + result.content,
+          );
+          if (saved) ctx.closeDialog();
+          else
+            protectedStatus.textContent =
+              "Сохранение отменено. Выгрузка не записана.";
+        } else if (importContent) {
           const restored = await services.backups(
             "importEncrypted",
             undefined,
@@ -317,7 +430,7 @@ export function installBackupSettings(ctx, panel, ui) {
         } else {
           const result = await services.backups(
             "exportEncrypted",
-            undefined,
+            hint.value,
             password.value,
           );
           const saved = await services.saveFile(
@@ -327,8 +440,12 @@ export function installBackupSettings(ctx, panel, ui) {
             "application/json",
             result.content,
           );
-          if (saved) ctx.closeDialog();
-          else
+          if (saved) {
+            remember(backupAtKey, String(Date.now()));
+            showLastBackup();
+            reminder.hidden = true;
+            ctx.closeDialog();
+          } else
             protectedStatus.textContent =
               "Сохранение отменено. Копия не записана.";
         }
@@ -344,8 +461,11 @@ export function installBackupSettings(ctx, panel, ui) {
   );
   protectedForm.append(
     protectedInfo,
+    periodField,
     passwordField,
+    hintNote,
     repeatField,
+    hintField,
     protectedStatus,
     protectedGo,
   );
@@ -353,6 +473,13 @@ export function installBackupSettings(ctx, panel, ui) {
     event.preventDefault();
     protectedGo.click();
   };
+  // Two password fields and no submit button: browsers skip implicit submit.
+  for (const field of [password, repeat, hint])
+    field.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      if (!protectedGo.disabled) protectedGo.click();
+    });
   const protectedOverlay = protectedForm.closest(".overlay");
   const protectedObserver = new MutationObserver(() => {
     if (protectedOverlay.hidden) {
@@ -364,15 +491,43 @@ export function installBackupSettings(ctx, panel, ui) {
     attributes: true,
     attributeFilter: ["hidden"],
   });
-  function openProtected(content = null) {
+  function openProtected(content = null, next = content ? "open" : "save") {
     importContent = content;
-    password.value = repeat.value = "";
+    mode = next;
+    password.value = repeat.value = hint.value = "";
     protectedStatus.textContent = "";
-    repeatField.hidden = Boolean(content);
-    protectedGo.textContent = content ? "Открыть копию" : "Сохранить копию";
-    protectedInfo.textContent = content
-      ? "Введите пароль, затем проверьте содержимое копии перед восстановлением. До подтверждения данные не меняются."
-      : "Эта копия открывается на другом устройстве. Сохраните пароль отдельно: без него восстановить данные нельзя. Ключи API не включаются.";
+    repeatField.hidden = hintField.hidden = mode === "open";
+    periodField.hidden = mode !== "ai";
+    passwordLabel.textContent =
+      mode === "ai" ? "Пароль архива" : "Пароль копии";
+    const title = ctx.root.querySelector("#protected-backup-dialog-title");
+    if (title)
+      title.textContent =
+        mode === "ai" ? "Выгрузка для ИИ" : "Защищённая копия";
+    let savedHint = "";
+    if (mode === "open")
+      try {
+        const parsed = JSON.parse(content);
+        if (typeof parsed.hint === "string") savedHint = parsed.hint;
+      } catch {
+        savedHint = "";
+      }
+    hintNote.hidden = !savedHint;
+    hintNote.textContent = savedHint
+      ? ctx.translate("Подсказка: ", "Hint: ") + savedHint
+      : "";
+    protectedGo.textContent =
+      mode === "open"
+        ? "Открыть копию"
+        : mode === "ai"
+          ? "Сохранить выгрузку"
+          : "Сохранить копию";
+    protectedInfo.textContent =
+      mode === "open"
+        ? "Введите пароль, затем проверьте содержимое копии перед восстановлением. До подтверждения данные не меняются."
+        : mode === "ai"
+          ? "Архив ZIP с паролем (AES-256) и одним текстовым файлом: записи за период без изображений и ключей API. Откройте его в 7-Zip или WinRAR и передайте ИИ файл или пароль — когда решите сами. Внутри уже есть просьба к ИИ оценить период."
+          : "Эта копия открывается на другом устройстве. Сохраните пароль отдельно: без него восстановить данные нельзя. Подсказку видно без пароля — не пишите в неё сам пароль. Ключи API не включаются.";
     ctx.openDialog("protected-backup-dialog");
     ctx.fitDialog();
   }
@@ -388,12 +543,36 @@ export function installBackupSettings(ctx, panel, ui) {
     "button",
   );
   restoreProtected.id = "restore-protected-backup";
+  const exportAi = action(
+    "Выгрузить",
+    () => openProtected(null, "ai"),
+    "button",
+  );
+  exportAi.id = "export-ai-archive";
+  const lastBackup = make("p", "aux-note");
+  function showLastBackup() {
+    const at = stored(backupAtKey);
+    const when = at ? new Date(at).toLocaleDateString(ctx.displayLocale()) : "";
+    lastBackup.textContent = at
+      ? ctx.translate(
+          "Все записи и изображения · с паролем · последняя на этом устройстве: " +
+            when,
+          "All records and images · password protected · last on this device: " +
+            when,
+        )
+      : ctx.translate(
+          "Все записи и изображения · с паролем · на этом устройстве ещё не создавалась",
+          "All records and images · password protected · none on this device yet",
+        );
+  }
+  showLastBackup();
   card.append(
     row(
       "Сохранить копию",
       "Все записи и изображения · с паролем",
       saveProtected,
       "shield-check",
+      lastBackup,
     ),
     row(
       "Восстановить данные",
@@ -401,7 +580,69 @@ export function installBackupSettings(ctx, panel, ui) {
       restoreProtected,
       "rotate-ccw",
     ),
+    row(
+      "Выгрузка для ИИ",
+      "Текст за период в архиве ZIP с паролем — для итоговой оценки",
+      exportAi,
+      "archive",
+    ),
   );
+  // Reminder: no password-protected copy on this device for 14 days.
+  const reminder = make("div", "toast backup-reminder");
+  reminder.setAttribute("role", "status");
+  reminder.hidden = true;
+  const reminderText = make("span"),
+    reminderGo = action(
+      "Создать копию",
+      () => {
+        reminder.hidden = true;
+        openProtected();
+      },
+      "text-button",
+    ),
+    reminderLater = action(
+      "Позже",
+      () => {
+        remember(snoozeKey, String(Date.now() + 3 * 86400000));
+        reminder.hidden = true;
+      },
+      "text-button",
+    );
+  reminder.append(reminderText, reminderGo, reminderLater);
+  (ctx.root || document.body).append(reminder);
+  function recordCount() {
+    const data = ctx.snapshotData?.() || {};
+    return Object.values(data).reduce(
+      (sum, value) => sum + (Array.isArray(value) ? value.length : 0),
+      0,
+    );
+  }
+  function checkReminder() {
+    if (!services.localSync) return;
+    const now = Date.now(),
+      day = 86400000,
+      last = stored(backupAtKey);
+    if (stored(snoozeKey) > now) return;
+    if (last && now - last < 14 * day) return;
+    if (!last && now - stored(firstSeenKey) < 3 * day) return;
+    if (recordCount() < 10) return;
+    const days = Math.floor((now - last) / day);
+    reminderText.textContent = last
+      ? ctx.translate(
+          "Копии с паролем не было " +
+            days +
+            " дн. Без неё данные не вернуть после переустановки или потери устройства.",
+          "No password-protected backup for " +
+            days +
+            " days. Without one, data cannot be recovered after reinstalling or losing the device.",
+        )
+      : ctx.translate(
+          "Копии с паролем ещё нет. Без неё данные не вернуть после переустановки или потери устройства.",
+          "No password-protected backup yet. Without one, data cannot be recovered after reinstalling or losing the device.",
+        );
+    reminder.hidden = false;
+  }
+  (ctx.setTimeout || setTimeout)(checkReminder, 4000);
   if (ui.exports) {
     const restoreArea = make("div", "backup-restore-preview");
     for (const id of ["backup-preview", "backup-status", "backup-undo"]) {

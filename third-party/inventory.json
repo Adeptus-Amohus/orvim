@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "application": { "name": "orvim", "version": "0.4.57" },
+  "application": { "name": "orvim", "version": "0.4.58" },
   "cargoTargets": ["x86_64-pc-windows-msvc", "aarch64-linux-android"],
   "npmScope": "Installed lockfile-matched packages, including development tools and host-specific optional packages.",
   "androidScope": "Direct dependencies checked; cached Maven notices may include extra versions. Audit releaseRuntimeClasspath separately.",
@@ -654,6 +654,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "aes",
+      "version": "0.8.4",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/aes/0.8.4",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "aho-corasick",
       "version": "1.1.5",
       "license": "Unlicense OR MIT",
@@ -814,6 +822,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "bumpalo",
+      "version": "3.20.4",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/bumpalo/3.20.4",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "byteorder",
       "version": "1.5.1",
       "license": "Unlicense OR MIT",
@@ -963,6 +979,14 @@
       "license": "Apache-2.0 OR MIT",
       "source": "https://crates.io/crates/const-oid/0.10.3",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "constant_time_eq",
+      "version": "0.3.1",
+      "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
+      "source": "https://crates.io/crates/constant_time_eq/0.3.1",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-CC0", "LICENSE-MIT0"]
     },
     {
       "ecosystem": "cargo",
@@ -2088,6 +2112,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "pbkdf2",
+      "version": "0.12.2",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/pbkdf2/0.12.2",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "percent-encoding",
       "version": "2.3.2",
       "license": "MIT OR Apache-2.0",
@@ -2620,6 +2652,14 @@
       "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/crates/servo_arc/0.5.0",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "sha1",
+      "version": "0.10.7",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/sha1/0.10.7",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
     },
     {
@@ -3557,6 +3597,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "zeroize_derive",
+      "version": "1.5.0",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/crates/zeroize_derive/1.5.0",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "zerotrie",
       "version": "0.2.5",
       "license": "Unicode-3.0",
@@ -3581,6 +3629,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "zip",
+      "version": "2.6.1",
+      "license": "MIT",
+      "source": "https://crates.io/crates/zip/2.6.1",
+      "noticeFiles": ["LICENSE"]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "zlib-rs",
       "version": "0.6.9",
       "license": "Zlib",
@@ -3594,6 +3650,14 @@
       "license": "MIT",
       "source": "https://crates.io/crates/zmij/1.0.23",
       "noticeFiles": ["LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "zopfli",
+      "version": "0.8.4",
+      "license": "Apache-2.0",
+      "source": "https://crates.io/crates/zopfli/0.8.4",
+      "noticeFiles": ["COPYING"]
     },
     {
       "ecosystem": "native",

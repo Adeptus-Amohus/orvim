@@ -40,6 +40,7 @@ try {
     "settings-data-browser",
     "finance-scroll-browser",
     "backup-race-browser",
+    "backup-reminder-browser",
     "phone-layout-browser",
     "project-drag-browser",
     "project-workflow-copy-browser",
@@ -54,7 +55,7 @@ try {
       const child = spawn(
         process.execPath,
         [
-          `tests/${name}.${name.startsWith("project-") || ["interface-polish-browser", "dialog-selection-browser", "settings-compact-browser", "workspace-followup-browser", "controls-finance-browser", "press-feedback-browser", "back-navigation-browser", "settings-data-browser", "finance-scroll-browser", "backup-race-browser", "phone-layout-browser", "task-interaction-browser", "workflow-polish-browser", "color-latency-browser", "color-selection-focus-browser", "personal-project-rename-browser"].includes(name) ? "mjs" : "cjs"}`,
+          `tests/${name}.${name.startsWith("project-") || ["interface-polish-browser", "dialog-selection-browser", "settings-compact-browser", "workspace-followup-browser", "controls-finance-browser", "press-feedback-browser", "back-navigation-browser", "settings-data-browser", "finance-scroll-browser", "backup-race-browser", "backup-reminder-browser", "phone-layout-browser", "task-interaction-browser", "workflow-polish-browser", "color-latency-browser", "color-selection-focus-browser", "personal-project-rename-browser"].includes(name) ? "mjs" : "cjs"}`,
         ],
         {
           stdio: "inherit",

@@ -340,7 +340,7 @@ export async function saveAttachment(
   data: string,
 ): Promise<boolean> {
   const match = /^data:([\w.+/-]*);base64,([A-Za-z0-9+/=]+)$/.exec(data);
-  if (!match || !/\.(pdf|docx?|txt|md)$/i.test(name))
+  if (!match || !/\.(pdf|docx?|txt|md|zip)$/i.test(name))
     throw Error("Некорректный файл.");
   const bytes = Uint8Array.from(atob(match[2]!), (char) => char.charCodeAt(0));
   if (isTauri()) {
@@ -348,7 +348,7 @@ export async function saveAttachment(
       defaultPath: name.replace(/[\\/:*?"<>|]/g, "_"),
       filters: [
         {
-          name: "Document",
+          name: /\.zip$/i.test(name) ? "ZIP" : "Document",
           extensions: [name.split(".").pop()!.toLowerCase()],
         },
       ],

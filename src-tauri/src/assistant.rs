@@ -121,9 +121,10 @@ pub fn validate(changes: &Value, document: Option<&WorkspaceDocument>) -> Result
                                     .is_none_or(|allowed| allowed.contains(value))
                         }),
                         "date" => value.as_str().is_some_and(|s| {
-                            s.len() == 10
-                                && chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                                    .is_ok_and(|date| date.format("%Y-%m-%d").to_string() == s)
+                            (s.is_empty() && rule["empty"] == true)
+                                || (s.len() == 10
+                                    && chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d")
+                                        .is_ok_and(|date| date.format("%Y-%m-%d").to_string() == s))
                         }),
                         "time" => value.as_str().is_some_and(|s| {
                             (s.is_empty() && rule["empty"] == true)
@@ -276,6 +277,29 @@ mod tests {
             serde_json::from_str(answer["changes"][0]["data"].as_str().unwrap()).unwrap();
         assert_eq!(record, json!({"date":"2026-10-12","ml":200}));
         assert!(parse_answer(r#"{"message":"Готово к проверке","changes":[{"operation":"upsert","collection":"waterLogs","id":null,"data":"{\"date\":\"2026-10-12\",\"ml\":200}"}]}"#).is_ok());
+    }
+    #[test]
+    fn tasks_may_have_no_date_but_events_and_logs_still_need_one() {
+        let change = |collection: &str, data: Value| json!([{"operation":"upsert","collection":collection,"id":null,"data":data.to_string()}]);
+        assert!(validate(&change("tasks", json!({"title":"Купить витамины","context":"Задачи без проекта","date":"","done":false})), None).is_ok());
+        assert!(validate(
+            &change(
+                "tasks",
+                json!({"title":"x","context":"Задачи без проекта","date":"2026-12-11","done":false})
+            ),
+            None
+        )
+        .is_ok());
+        assert!(validate(&change("tasks", json!({"title":"x","date":"завтра"})), None).is_err());
+        assert!(validate(
+            &change(
+                "events",
+                json!({"title":"x","date":"","start":"10:00","end":"11:00"})
+            ),
+            None
+        )
+        .is_err());
+        assert!(validate(&change("waterLogs", json!({"date":"","ml":200})), None).is_err());
     }
     #[test]
     fn object_records_still_require_allowed_fields_and_types() {
