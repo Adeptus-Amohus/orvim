@@ -161,7 +161,7 @@ pub async fn backup_action(
     let result=database.run(move |repo| {
         let fail = crate::domain::Error::Validation;
         match operation.as_str() {
-            "list" => Ok(serde_json::json!({"folder":repo.backup_root.to_string_lossy(),"copies":crate::backups::list(&repo.backup_root).map_err(fail)?,"error":repo.backup_error,"keep":crate::backups::KEEP,"intervalHours":1,"encrypted":crate::encryption::active()})),
+            "list" => Ok(serde_json::json!({"folder":repo.backup_root.to_string_lossy(),"copies":crate::backups::list(&repo.backup_root).map_err(fail)?,"error":repo.backup_error,"keep":crate::backups::KEEP,"keepDays":crate::backups::KEEP_DAYS,"keepWeeks":crate::backups::KEEP_WEEKS,"intervalHours":1,"encrypted":crate::encryption::active()})),
             "exportEncrypted" => {
                 let document=crate::backups::sanitized(&repo.load_workspace()?);
                 let bytes=serde_json::to_vec(&serde_json::json!({"format":"life-os-backup","schemaVersion":1,"data":document.data,"covers":document.covers})).map_err(|e|fail(e.to_string()))?;
@@ -249,11 +249,6 @@ pub(crate) async fn mirror_backup(app: &tauri::AppHandle, database: &Database) {
     let _ = (app, database);
 }
 #[tauri::command]
-pub async fn get_snapshot(database: State<'_, Database>) -> std::result::Result<Snapshot, String> {
-    database.run(|r| r.snapshot()).await
-}
-
-#[tauri::command]
 pub async fn validate_assistant_actions(
     database: State<'_, Database>,
     changes: serde_json::Value,
@@ -266,93 +261,4 @@ pub async fn validate_assistant_actions(
             Ok(serde_json::json!({"valid":true}))
         })
         .await
-}
-#[tauri::command]
-pub async fn add_inbox(
-    database: State<'_, Database>,
-    content: String,
-) -> std::result::Result<String, String> {
-    database.run(move |r| r.add_inbox(content)).await
-}
-#[tauri::command]
-pub async fn process_inbox(
-    database: State<'_, Database>,
-    id: String,
-    processed: bool,
-) -> std::result::Result<(), String> {
-    database.run(move |r| r.process_inbox(id, processed)).await
-}
-#[tauri::command]
-pub async fn delete_inbox(
-    database: State<'_, Database>,
-    id: String,
-) -> std::result::Result<(), String> {
-    database.run(move |r| r.delete_inbox(id)).await
-}
-#[tauri::command]
-pub async fn save_project(
-    database: State<'_, Database>,
-    input: ProjectInput,
-) -> std::result::Result<String, String> {
-    database.run(move |r| r.save_project(input)).await
-}
-#[tauri::command]
-pub async fn set_project_status(
-    database: State<'_, Database>,
-    id: String,
-    status: ProjectStatus,
-) -> std::result::Result<(), String> {
-    database
-        .run(move |r| r.set_project_status(id, status))
-        .await
-}
-#[tauri::command]
-pub async fn save_task(
-    database: State<'_, Database>,
-    input: TaskInput,
-) -> std::result::Result<String, String> {
-    database.run(move |r| r.save_task(input)).await
-}
-#[tauri::command]
-pub async fn set_task_status(
-    database: State<'_, Database>,
-    id: String,
-    status: TaskStatus,
-) -> std::result::Result<(), String> {
-    database.run(move |r| r.set_task_status(id, status)).await
-}
-#[tauri::command]
-pub async fn add_win(
-    database: State<'_, Database>,
-    input: WinInput,
-) -> std::result::Result<String, String> {
-    database.run(move |r| r.add_win(input)).await
-}
-#[tauri::command]
-pub async fn delete_win(
-    database: State<'_, Database>,
-    id: String,
-) -> std::result::Result<(), String> {
-    database.run(move |r| r.delete_win(id)).await
-}
-#[tauri::command]
-pub async fn save_checkin(
-    database: State<'_, Database>,
-    input: CheckinInput,
-) -> std::result::Result<(), String> {
-    database.run(move |r| r.save_checkin(input)).await
-}
-#[tauri::command]
-pub async fn start_review(
-    database: State<'_, Database>,
-    period_start: String,
-) -> std::result::Result<String, String> {
-    database.run(move |r| r.start_review(period_start)).await
-}
-#[tauri::command]
-pub async fn save_review(
-    database: State<'_, Database>,
-    input: ReviewInput,
-) -> std::result::Result<(), String> {
-    database.run(move |r| r.save_review(input)).await
 }

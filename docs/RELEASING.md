@@ -52,6 +52,14 @@ npm run android:build -- --apk --target aarch64 --ci
 
 В папку выпуска положите EXE/установщик/APK, контрольные суммы SHA-256, сведения о коммите/версии/среде/подписи, заметки, LICENSE, NOTICE и THIRD_PARTY_LICENSES.txt. Публичные лицензии дополнительно встроены через public в интерфейс приложения.
 
+Комплект для GitHub Release собирает `scripts/prepare-release.ps1` из чистой рабочей копии на коммите выпуска. Он проверяет версию в package.json, подпись и versionCode APK, выравнивание, собирает архив документации, build-info.json, подписанный манифест обновлений и SHA256SUMS.txt:
+
+```powershell
+powershell -File scripts/prepare-release.ps1 -Version 0.4.59 -Packages <папка с APK и установщиком> -Notes <папка с Verification.md и Release-notes.md> -ThirdPartySources <third-party-sources.zip> -Stage <пустая папка>
+```
+
+Ключ манифеста берётся из `ORVIM_UPDATE_PRIVATE_KEY_FILE` или `~/.orvim-keys/update-private.pem` и не выводится.
+
 Сохраните рядом инвентаризацию third-party/inventory.json и комплект соответствующих исходников/уведомлений, необходимый для включённых компонентов. Не помечайте этот комплект готовым только по результату автоматической проверки прямых зависимостей.
 
 releases и .artifacts игнорируются Git. Git push сохраняет исходники, но не создаёт GitHub Release и не публикует эти файлы. CI Build Orvim загружает Actions artifacts; без настроенных signing secrets Android-артефакт помечен unsigned. Публичную публикацию выполняйте отдельным согласованным действием.

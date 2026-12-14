@@ -28,10 +28,9 @@ boundary and validation instead of accepting arbitrary SQL or bypassing invarian
 
 ## Existing seams
 
-- `src/domain/` and Rust `domain.rs`: data contracts and invariants.
-- `src/data/repository.ts`: typed frontend operations over local Tauri IPC.
+- `src/features/workspace/native.ts`: typed frontend operations over local Tauri IPC.
+- `src-tauri/src/commands.rs`: workspace load/save, backups and assistant validation.
 - `src-tauri/src/storage/`: authoritative local queries, writes, and migrations.
-- `src/application/`: loading, user actions, and review-save sequencing.
 
 New integration clients can use these boundaries without coupling presentation
 to a provider. There are no speculative provider interfaces or fake AI controls.

@@ -14,9 +14,15 @@ In the current local interface, open **Settings → Data → Backup**. It has th
 
 ## Hint and reminder
 
-The backup password is never stored and cannot be recovered. To avoid forgetting it, add a hint: it is stored in the file as plain text and shown during restore, including on the startup screen. A hint that contains the password is rejected. A modified hint makes the file unreadable, so it cannot be swapped. Backups with a hint open in 0.4.58 and later.
+The backup password cannot be recovered: without it, or the fingerprint below, the file does not open. To avoid forgetting it, add a hint: it is stored in the file as plain text and shown during restore, including on the startup screen. A hint that contains the password is rejected. A modified hint makes the file unreadable, so it cannot be swapped. Backups with a hint open in 0.4.58 and later.
 
 When this device has had no password-protected backup for 14 days, the app reminds you. "Later" postpones the reminder for 3 days. The date of the last backup is shown in the "Save a backup" row. Once a month, open a backup through "Choose file" to check that you remember the password: records do not change until you confirm.
+
+## Fingerprint on Android
+
+On Android 11 and later, when saving a backup you can tick "Open this backup on this phone with a fingerprint" and confirm with your finger. The backup password is then encrypted with an Android Keystore key that only a fingerprint unlocks. When you restore that backup on the same phone, an "Open with fingerprint" button appears.
+
+The fingerprint does not replace the password. The file is still encrypted with the password, and on another phone, on a PC or after a phone reset only the password opens it. Adding a new fingerprint in Android makes the system erase the key: open the backup with its password once, then turn the fingerprint on again with the next backup. Passwords of the latest 20 backups are kept; "Delete all personal data" erases them. There is no fingerprint option on PC.
 
 ## Restore
 
@@ -34,7 +40,7 @@ Managed backups include records and cover images, excluding connection settings 
 
 Since 0.4.24, the installed app encrypts its database and automatic snapshots with a device key. Reinstalling may lose that key. Create a separate password-protected backup before reinstalling or moving to another device. Automatic mirroring to external folders is disabled; older external files may still be unencrypted.
 
-During normal use, changes create at most one snapshot per hour. Starting the app or performing an important operation may create extra snapshots. The latest 24 snapshots are retained. These automatic safeguards remain active even though the extra history manager is no longer shown in settings.
+During normal use, changes create at most one snapshot per hour. Starting the app or performing an important operation may create extra snapshots. The latest 24 snapshots are retained, plus the newest snapshot of each of the last 7 days and 4 weeks, so a mistake noticed days later can still be undone. These automatic safeguards remain active even though the extra history manager is no longer shown in settings.
 
 - **Windows:** the existing `Documents/Life OS/backups` folder is retained; otherwise `Documents/Orvim/backups` is used. Windows may redirect Documents.
 - **Android:** internal snapshots are in the private app directory. Save independent password-protected copies elsewhere through the system file picker.

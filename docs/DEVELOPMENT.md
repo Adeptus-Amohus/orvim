@@ -51,6 +51,6 @@ Windows EXE находится в src-tauri/target/release/orvim.exe, NSIS — �
 
 ## Исходники и временные файлы
 
-Рабочий UI: src/app/FullApp.tsx и src/features/workspace. Rust IPC: commands.rs; хранилище: storage/; Android: gen/android. Прежние MVP-модули сохранены для истории и совместимости. [Архитектура](ARCHITECTURE.md).
+Рабочий UI: src/app/FullApp.tsx и src/features/workspace. Rust IPC: commands.rs; хранилище: storage/; Android: gen/android. [Архитектура](ARCHITECTURE.md).
 
 В Git входят исходные значки, звуки, лицензии и Android Kotlin/Gradle/resources. Игнорируются кеши, сборки, базы, ключи и .artifacts. Файлы внутри игнорируемых папок не должны быть обязательной зависимостью dev/build. Глобальные настройки Git/Java/SDK для обычной сборки менять не требуется.

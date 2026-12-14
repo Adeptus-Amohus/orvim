@@ -344,8 +344,10 @@ export function translateAdditionalLabel(value, translate) {
   }
   if (value.startsWith("Страховка от случайного удаления")) {
     const count = value.match(/Хранятся последние (\d+)/)?.[1] || "24";
+    const days = value.match(/последних (\d+) дней/)?.[1] || "7";
+    const weeks = value.match(/дней и (\d+) недель/)?.[1] || "4";
     return (
-      `Protection against accidental deletion: after changes, a snapshot is saved at most once an hour. The latest ${count} snapshots are kept; older ones are replaced. No snapshot is created if nothing changed. ` +
+      `Protection against accidental deletion: after changes, a snapshot is saved at most once an hour. The latest ${count} snapshots are kept, plus one for each of the last ${days} days and ${weeks} weeks. No snapshot is created if nothing changed. ` +
       (value.includes("зашифрованы")
         ? "These are saved states, not hours of coverage. An additional snapshot may be created on restart or before important changes. Backups are encrypted with this device's key. Create a password-protected backup for another device or a reinstall."
         : (value.match(/Папка: (.*?)\. (?:Последняя|Копий)/)?.[1]

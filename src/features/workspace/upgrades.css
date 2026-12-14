@@ -1076,3 +1076,22 @@
   max-height: 55dvh;
   font-size: 12px;
 }
+#life-os-workspace .upgrade-dialog > label.backup-fingerprint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+#life-os-workspace .upgrade-dialog > label.backup-fingerprint[hidden],
+#life-os-workspace #backup-fingerprint-open[hidden] {
+  display: none;
+}
+#life-os-workspace .upgrade-dialog .backup-fingerprint input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--lo-accent);
+}

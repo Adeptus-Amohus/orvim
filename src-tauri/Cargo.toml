@@ -1,6 +1,6 @@
 [package]
 name = "orvim"
-version = "0.4.58"
+version = "0.4.59"
 license = "Apache-2.0"
 description = "Orvim application foundation"
 edition = "2021"
@@ -20,7 +20,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tokio = { version = "1", features = ["time"] }
-rusqlite = { version = "0.40.2", features = ["bundled-sqlcipher-vendored-openssl"] }
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl"] }
 argon2 = "0.5.3"
 zeroize = "1"
 serde = { version = "1", features = ["derive"] }
@@ -40,7 +40,7 @@ spake2 = "0.4.0"
 if-addrs = "0.13"
 qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 tauri-plugin-opener = "2"
-zip = { version = "2", default-features = false, features = ["aes-crypto", "deflate"] }
+zip = { version = "9", default-features = false, features = ["aes-crypto", "deflate"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 tauri = { version = "2", features = ["tray-icon"] }

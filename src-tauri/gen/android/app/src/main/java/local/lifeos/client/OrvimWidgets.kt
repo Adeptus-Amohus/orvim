@@ -222,7 +222,7 @@ object OrvimWidgets {
       val goal=nutrition?.optInt("foodTarget") ?: 0
       views.setTextViewText(R.id.widget_title,t("Питание","Nutrition"))
       views.setTextViewText(R.id.widget_calories,if(nutrition==null)"—" else String.format(if(en)Locale.US else Locale.forLanguageTag("ru"),"%,d",calories))
-      views.setTextViewText(R.id.widget_calorie_goal,if(nutrition==null)t("Откройте Orvim","Open Orvim")else if(goal>0)(if(calories>goal)t("+${calories-goal} сверх $goal ккал","+${calories-goal} over $goal kcal")else t("осталось ${goal-calories} из $goal","${goal-calories} left of $goal"))else t("ккал сегодня","kcal today"))
+      views.setTextViewText(R.id.widget_calorie_goal,if(nutrition==null)t("Откройте Orvim","Open Orvim")else if(goal>0)(if(calories>goal)t("ккал · +${calories-goal} сверх $goal","kcal · +${calories-goal} over $goal")else t("ккал · осталось ${goal-calories} из $goal","kcal · ${goal-calories} left of $goal"))else t("ккал сегодня","kcal today"))
       views.setViewVisibility(R.id.widget_calorie_bar,if(goal>0)View.VISIBLE else View.GONE)
       views.setImageViewBitmap(R.id.widget_calorie_bar,bar(c,if(goal>0)calories.toFloat()/goal else 0f))
       c.background(views,R.id.widget_add_food,"soft")
@@ -296,14 +296,19 @@ object OrvimWidgets {
     return b
   }
   fun checkIcon(context:Context,done:Boolean)=check(colors(context),done)
-  fun selectedDate(context:Context,id:Int):LocalDate = runCatching {
-    LocalDate.parse(preferences(context).getString("selected-date-$id",null))
-  }.getOrDefault(LocalDate.now())
+  fun selectedDate(context:Context,id:Int):LocalDate {
+    val prefs=preferences(context)
+    return OrvimWidgetDate.shown(prefs.getString("selected-date-$id",null),prefs.getString("selected-on-$id",null),LocalDate.now())
+  }
   fun selectDate(context:Context,id:Int,date:LocalDate) {
-    preferences(context).edit().putString("selected-date-$id",date.toString()).remove("scroll-date-$id").apply()
+    preferences(context).edit().putString("selected-date-$id",date.toString()).putString("selected-on-$id",LocalDate.now().toString()).remove("scroll-date-$id").apply()
     refresh(context)
   }
-  fun resetScroll(context:Context,id:Int){selectDate(context,id,LocalDate.now())}
+  // "Now" follows today from then on instead of pinning the current date.
+  fun resetScroll(context:Context,id:Int){
+    preferences(context).edit().remove("selected-date-$id").remove("selected-on-$id").remove("scroll-date-$id").apply()
+    refresh(context)
+  }
   private fun settleScroll(context:Context,id:Int,selected:LocalDate,position:Int,delay:Long){
     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
       try{

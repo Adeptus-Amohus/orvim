@@ -955,7 +955,7 @@ impl Repository {
                 .and_then(|id| project_names.get(id))
                 .cloned()
                 .unwrap_or_else(|| "Личное".into());
-            state.get_mut("tasks").unwrap().as_array_mut().unwrap().push(json!({"id":next_id,"title":task.title,"description":task.notes.unwrap_or_default(),"context":context,"date":task.scheduled_date.or(task.due_date).unwrap_or_else(||today.clone()),"done":task.status.as_str()=="completed","duration":30,"status":if task.status.as_str()=="completed" {"done"} else {"planned"},"legacyId":task.id}));
+            state.get_mut("tasks").unwrap().as_array_mut().unwrap().push(json!({"id":next_id,"title":task.title,"description":task.notes.unwrap_or_default(),"context":context,"date":task.scheduled_date.or(task.due_date).unwrap_or_else(||today.clone()),"done":task.status==crate::domain::TaskStatus::Completed,"duration":30,"status":if task.status==crate::domain::TaskStatus::Completed {"done"} else {"planned"},"legacyId":task.id}));
             next_id += 1;
         }
         for item in legacy

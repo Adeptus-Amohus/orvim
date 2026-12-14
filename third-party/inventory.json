@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "application": { "name": "orvim", "version": "0.4.58" },
+  "application": { "name": "orvim", "version": "0.4.59" },
   "cargoTargets": ["x86_64-pc-windows-msvc", "aarch64-linux-android"],
   "npmScope": "Installed lockfile-matched packages, including development tools and host-specific optional packages.",
   "androidScope": "Direct dependencies checked; cached Maven notices may include extra versions. Audit releaseRuntimeClasspath separately.",
@@ -655,9 +655,9 @@
     {
       "ecosystem": "cargo",
       "name": "aes",
-      "version": "0.8.4",
+      "version": "0.9.4",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/aes/0.8.4",
+      "source": "https://crates.io/crates/aes/0.9.4",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
     },
     {
@@ -958,6 +958,22 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "cipher",
+      "version": "0.5.2",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/cipher/0.5.2",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "cmov",
+      "version": "0.5.4",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/crates/cmov/0.5.4",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "combine",
       "version": "4.6.10",
       "license": "MIT",
@@ -983,9 +999,9 @@
     {
       "ecosystem": "cargo",
       "name": "constant_time_eq",
-      "version": "0.3.1",
+      "version": "0.6.2",
       "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
-      "source": "https://crates.io/crates/constant_time_eq/0.3.1",
+      "source": "https://crates.io/crates/constant_time_eq/0.6.2",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-CC0", "LICENSE-MIT0"]
     },
     {
@@ -994,6 +1010,14 @@
       "version": "0.18.3",
       "license": "MIT OR Apache-2.0",
       "source": "https://crates.io/crates/cookie/0.18.3",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "cpubits",
+      "version": "0.1.1",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/cpubits/0.1.1",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
     },
     {
@@ -1074,6 +1098,14 @@
       "version": "1.0.14",
       "license": "Apache-2.0 OR MIT",
       "source": "https://crates.io/crates/ctor/1.0.14",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "ctutils",
+      "version": "0.4.9",
+      "license": "Apache-2.0 OR MIT",
+      "source": "https://crates.io/crates/ctutils/0.4.9",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
     },
     {
@@ -1502,6 +1534,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "hmac",
+      "version": "0.13.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/hmac/0.13.0",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "html5ever",
       "version": "0.40.1",
       "license": "MIT OR Apache-2.0",
@@ -1710,6 +1750,14 @@
     },
     {
       "ecosystem": "cargo",
+      "name": "inout",
+      "version": "0.2.6",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/inout/0.2.6",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
       "name": "ipnet",
       "version": "2.12.3",
       "license": "MIT OR Apache-2.0",
@@ -1871,9 +1919,9 @@
     {
       "ecosystem": "cargo",
       "name": "libsqlite3-sys",
-      "version": "0.38.2",
+      "version": "0.41.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/libsqlite3-sys/0.38.2",
+      "source": "https://crates.io/crates/libsqlite3-sys/0.41.0",
       "noticeFiles": ["LICENSE"]
     },
     {
@@ -2113,9 +2161,9 @@
     {
       "ecosystem": "cargo",
       "name": "pbkdf2",
-      "version": "0.12.2",
+      "version": "0.13.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/pbkdf2/0.12.2",
+      "source": "https://crates.io/crates/pbkdf2/0.13.0",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
     },
     {
@@ -2417,9 +2465,9 @@
     {
       "ecosystem": "cargo",
       "name": "rusqlite",
-      "version": "0.40.2",
+      "version": "0.44.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/rusqlite/0.40.2",
+      "source": "https://crates.io/crates/rusqlite/0.44.0",
       "noticeFiles": ["LICENSE"]
     },
     {
@@ -2657,9 +2705,9 @@
     {
       "ecosystem": "cargo",
       "name": "sha1",
-      "version": "0.10.7",
+      "version": "0.11.0",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/sha1/0.10.7",
+      "source": "https://crates.io/crates/sha1/0.11.0",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
     },
     {
@@ -2757,6 +2805,14 @@
       "license": "Apache-2.0 OR MIT",
       "source": "https://crates.io/crates/spki/0.7.3",
       "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "sqlcipher-src",
+      "version": "421.0.0+sqlcipher-4.21.0-sqlite-3.54.1-libtomcrypt-1.18.2",
+      "license": "MIT AND BSD-3-Clause AND blessing AND WTFPL",
+      "source": "https://crates.io/crates/sqlcipher-src/421.0.0+sqlcipher-4.21.0-sqlite-3.54.1-libtomcrypt-1.18.2",
+      "noticeFiles": ["LICENSE"]
     },
     {
       "ecosystem": "cargo",
@@ -3178,6 +3234,14 @@
       "license": "MIT",
       "source": "https://crates.io/crates/try-lock/0.2.5",
       "noticeFiles": ["LICENSE"]
+    },
+    {
+      "ecosystem": "cargo",
+      "name": "typed-path",
+      "version": "0.13.0",
+      "license": "MIT OR Apache-2.0",
+      "source": "https://crates.io/crates/typed-path/0.13.0",
+      "noticeFiles": ["LICENSE-APACHE", "LICENSE-MIT"]
     },
     {
       "ecosystem": "cargo",
@@ -3630,9 +3694,9 @@
     {
       "ecosystem": "cargo",
       "name": "zip",
-      "version": "2.6.1",
+      "version": "9.9.0",
       "license": "MIT",
-      "source": "https://crates.io/crates/zip/2.6.1",
+      "source": "https://crates.io/crates/zip/9.9.0",
       "noticeFiles": ["LICENSE"]
     },
     {
@@ -3662,10 +3726,10 @@
     {
       "ecosystem": "native",
       "name": "SQLCipher",
-      "version": "4.14.0",
+      "version": "4.21.0",
       "license": "BSD-3-Clause",
       "source": "https://github.com/sqlcipher/sqlcipher",
-      "noticeFiles": ["LICENSE"]
+      "noticeFiles": ["LICENSE-sqlcipher"]
     },
     {
       "ecosystem": "native",

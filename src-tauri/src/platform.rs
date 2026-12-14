@@ -25,7 +25,18 @@ pub fn call(app: &tauri::AppHandle, operation: &str, args: Value) -> Result<Valu
         app.state::<MobileLife>()
             .0
             .run_mobile_plugin("action", json!({"operation":operation,"payload":args}))
-            .map_err(|_| "Не удалось выполнить действие Android.".into())
+            .map_err(|error| match error {
+                // Fingerprint errors are written for the user (cancelled,
+                // fingerprints changed); show them instead of a generic text.
+                tauri::plugin::mobile::PluginInvokeError::InvokeRejected(response)
+                    if operation.starts_with("fingerprint") =>
+                {
+                    response
+                        .message
+                        .unwrap_or_else(|| "Отпечаток недоступен.".into())
+                }
+                _ => "Не удалось выполнить действие Android.".into(),
+            })
     }
     #[cfg(target_os = "windows")]
     {
@@ -102,6 +113,11 @@ pub async fn platform_action(
         "healthRead",
         "healthInstall",
         "healthSettings",
+        "fingerprintStatus",
+        "fingerprintHas",
+        "fingerprintRemember",
+        "fingerprintOpen",
+        "fingerprintForget",
     ]
     .contains(&operation.as_str())
     {

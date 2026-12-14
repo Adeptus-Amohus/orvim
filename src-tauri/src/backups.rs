@@ -8,6 +8,10 @@ use std::{
 };
 
 pub const KEEP: usize = 24;
+/// Beyond the latest snapshots, the newest one of each recent day and week
+/// is kept, so a mistake noticed days later can still be undone.
+pub const KEEP_DAYS: usize = 7;
+pub const KEEP_WEEKS: usize = 4;
 pub fn sanitized(document: &WorkspaceDocument) -> WorkspaceDocument {
     let mut copy = document.clone();
     if let Some(data) = copy.data.as_object_mut() {
@@ -102,10 +106,41 @@ pub fn selected(root: &Path, name: &str) -> Result<PathBuf, String> {
     }
     Ok(path)
 }
+/// Indexes (newest first) to keep: the latest KEEP, plus the newest snapshot
+/// of each of the KEEP_DAYS most recent days and KEEP_WEEKS most recent weeks.
+fn retained(times: &[chrono::DateTime<chrono::Local>]) -> Vec<bool> {
+    use chrono::Datelike;
+    let mut keep: Vec<bool> = (0..times.len()).map(|i| i < KEEP).collect();
+    let (mut days, mut weeks) = (vec![], vec![]);
+    for (i, at) in times.iter().enumerate() {
+        let day = at.date_naive();
+        if !days.contains(&day) && days.len() < KEEP_DAYS {
+            days.push(day);
+            keep[i] = true;
+        }
+        let week = at.iso_week();
+        if !weeks.contains(&week) && weeks.len() < KEEP_WEEKS {
+            weeks.push(week);
+            keep[i] = true;
+        }
+    }
+    keep
+}
 pub fn prune(root: &Path) -> Result<(), String> {
-    for entry in list(root)?.into_iter().skip(KEEP) {
-        fs::remove_file(selected(root, entry["name"].as_str().unwrap())?)
-            .map_err(|e| e.to_string())?;
+    let entries = list(root)?;
+    let times: Vec<chrono::DateTime<chrono::Local>> = entries
+        .iter()
+        .map(|e| {
+            chrono::DateTime::parse_from_rfc3339(e["at"].as_str().unwrap_or_default())
+                .map(|t| t.with_timezone(&chrono::Local))
+                .unwrap_or_default()
+        })
+        .collect();
+    for (entry, keep) in entries.iter().zip(retained(&times)) {
+        if !keep {
+            fs::remove_file(selected(root, entry["name"].as_str().unwrap())?)
+                .map_err(|e| e.to_string())?;
+        }
     }
     Ok(())
 }
@@ -279,5 +314,40 @@ mod tests {
         assert!(selected(&copies, "../workspace.sqlite3").is_err());
         drop(repo);
         fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn retention_keeps_recent_days_and_weeks() {
+        use chrono::TimeZone;
+        // Monday 14 Dec: 20 snapshots today, then one per day for 40 days before.
+        let now = chrono::Local
+            .with_ymd_and_hms(2026, 12, 14, 23, 0, 0)
+            .unwrap();
+        let mut times: Vec<_> = (0..20)
+            .map(|h| now - chrono::Duration::minutes(h * 50))
+            .collect();
+        times.extend((1..=40).map(|d| now - chrono::Duration::days(d)));
+        let keep = retained(&times);
+        let kept: Vec<_> = times
+            .iter()
+            .zip(&keep)
+            .filter(|(_, k)| **k)
+            .map(|(t, _)| *t)
+            .collect();
+        let day = |d| now - chrono::Duration::days(d);
+        // 24 latest (today + 4 days), each day of the last week, then the newest
+        // snapshot of each earlier week (Sundays 6 Dec and 29 Nov).
+        assert!(keep[..24].iter().all(|k| *k));
+        for d in [5, 6, 8, 15] {
+            assert!(kept.contains(&day(d)), "day {d}");
+        }
+        for d in [7, 9, 14, 16, 40] {
+            assert!(!kept.contains(&day(d)), "day {d}");
+        }
+        assert!(kept.len() <= KEEP + KEEP_DAYS + KEEP_WEEKS);
+        let mut many: Vec<_> = (0..100)
+            .map(|m| now - chrono::Duration::minutes(m))
+            .collect();
+        many.sort_by(|a, b| b.cmp(a));
+        assert_eq!(retained(&many).iter().filter(|k| **k).count(), KEEP);
     }
 }

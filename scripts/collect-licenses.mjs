@@ -8,7 +8,15 @@ const inventory = [];
 const checking = process.argv.includes("--check");
 const project = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
-function collect(root, name, version, license, source = "", ecosystem = "npm") {
+function collect(
+  root,
+  name,
+  version,
+  license,
+  source = "",
+  ecosystem = "npm",
+  only = null,
+) {
   if (!license) throw new Error(`Missing declared license: ${name} ${version}`);
   if (ecosystem === "npm") {
     const location = path.relative(".", root).split(path.sep).join("/");
@@ -22,6 +30,7 @@ function collect(root, name, version, license, source = "", ecosystem = "npm") {
     .filter(
       (file) =>
         /^(LICEN[SC]E|COPYING|NOTICE|OFL)([._-]|$)/i.test(file) &&
+        (!only || only.includes(file)) &&
         fs.statSync(path.join(root, file)).isFile(),
     )
     .sort();
@@ -131,13 +140,21 @@ for (const info of metadata.packages.filter(
 // These native libraries are bundled inside Cargo crates; their licenses are
 // distinct from the Rust wrappers and are not at the crate root.
 const sqliteCrate = metadata.packages.find((p) => p.name === "libsqlite3-sys");
+// Newer libsqlite3-sys ships SQLCipher in a separate sqlcipher-src crate; its
+// libtomcrypt is used only for wasm builds, so only the SQLCipher license applies.
+const sqlcipherCrate = metadata.packages.find(
+  (p) => p.name === "sqlcipher-src",
+);
 const opensslCrate = metadata.packages.find((p) => p.name === "openssl-src");
 if (sqliteCrate && opensslCrate) {
   const sqlcipherRoot = path.join(
-    path.dirname(sqliteCrate.manifest_path),
+    path.dirname((sqlcipherCrate || sqliteCrate).manifest_path),
     "sqlcipher",
   );
-  const source = fs.readFileSync(path.join(sqlcipherRoot, "sqlite3.c"), "utf8");
+  const source = fs.readFileSync(
+    path.join(sqlcipherRoot, sqlcipherCrate ? "sqlcipher.c" : "sqlite3.c"),
+    "utf8",
+  );
   const cipherVersion = source.match(
     /#define CIPHER_VERSION_NUMBER ([\d.]+)/,
   )?.[1];
@@ -149,6 +166,7 @@ if (sqliteCrate && opensslCrate) {
     "BSD-3-Clause",
     "https://github.com/sqlcipher/sqlcipher",
     "native",
+    sqlcipherCrate ? ["LICENSE-sqlcipher"] : null,
   );
   collect(
     path.join(path.dirname(opensslCrate.manifest_path), "openssl"),

@@ -24,6 +24,17 @@ env:
   ORVIM_UPDATE_PUBLIC_KEY: ${{ vars.ORVIM_UPDATE_PUBLIC_KEY || vars.LIFE_OS_UPDATE_PUBLIC_KEY }}
   ORVIM_UPDATE_MANIFEST_URL: ${{ vars.ORVIM_UPDATE_MANIFEST_URL || vars.LIFE_OS_UPDATE_MANIFEST_URL }}
 jobs:
+  rust-audit:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      # Known vulnerabilities in Rust dependencies fail the build.
+      # RUSTSEC-2026-0620: the AVX-512 backend of curve25519-dalek 4 is compiled
+      # only by nightly Rust; Orvim builds with stable (and Android is ARM).
+      - run: cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0620
   windows:
     runs-on: windows-2022
     steps:
@@ -84,6 +95,8 @@ jobs:
           export AR_aarch64_linux_android="$toolchain/llvm-ar"
           export RANLIB_aarch64_linux_android="$toolchain/llvm-ranlib"
           npm run android:build -- --apk --target aarch64 --ci
+      - name: Android unit tests
+        run: src-tauri/gen/android/gradlew -p src-tauri/gen/android :app:testUniversalDebugUnitTest
       - name: Audit Android runtime notices
         run: |
           src-tauri/gen/android/gradlew -p src-tauri/gen/android :app:dependencies --configuration universalReleaseRuntimeClasspath > android-runtime-dependencies.txt

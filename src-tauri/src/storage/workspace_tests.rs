@@ -258,7 +258,7 @@ impl WorkspaceFile {
     fn new() -> Self {
         Self(
             std::env::temp_dir()
-                .join(format!("life-os-workspace-test-{}", crate::domain::id()))
+                .join(format!("life-os-workspace-test-{}", uuid::Uuid::new_v4()))
                 .join("data.sqlite3"),
         )
     }
@@ -412,7 +412,17 @@ fn workspace_stress_ten_thousand_tasks_reopens_and_deletes() {
 fn legacy_import_preserves_original_tables_and_runs_once() {
     let file = WorkspaceFile::new();
     let mut repo = file.open();
-    repo.add_inbox("Старая идея".into()).unwrap();
+    // Written as an old version did, straight into the original table.
+    repo.connection
+        .execute(
+            "INSERT INTO inbox_items(id,content,created_at) VALUES(?1,?2,?3)",
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                "Старая идея",
+                crate::domain::now()
+            ],
+        )
+        .unwrap();
     let before = repo.snapshot().unwrap();
     let doc = repo.load_workspace().unwrap();
     assert!(doc.data["tasks"]

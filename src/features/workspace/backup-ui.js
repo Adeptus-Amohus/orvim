@@ -1,12 +1,15 @@
 export function installBackupSettings(ctx, panel, ui) {
   const { make, action, services } = ctx;
   Object.assign(ctx.translations, {
+    "Открывать эту копию на этом телефоне по отпечатку":
+      "Open this backup on this phone with a fingerprint",
+    "Открыть отпечатком": "Open with fingerprint",
     "Выгрузка для ИИ": "Export for AI",
     "Пароль архива": "Archive password",
     "Например: кличка кота + год свадьбы":
       "For example: cat's name + wedding year",
-    "Архив ZIP с паролем (AES-256) и одним текстовым файлом: записи за период без изображений и ключей API. Откройте его в 7-Zip или WinRAR и передайте ИИ файл или пароль — когда решите сами. Внутри уже есть просьба к ИИ оценить период.":
-      "A password-protected ZIP (AES-256) with one text file: records for the period without images or API keys. Open it with 7-Zip or WinRAR and give the AI the file or the password when you decide. It already contains a request for the AI to review the period.",
+    "Архив ZIP с паролем (AES-256) и одним текстовым файлом: записи за период без изображений и ключей API. Откройте его на компьютере в 7-Zip или WinRAR (обычный проводник Windows и многие файловые менеджеры телефона такой архив не откроют) и передайте ИИ файл или пароль — когда решите сами. Внутри уже есть просьба к ИИ оценить период.":
+      "A password-protected ZIP (AES-256) with one text file: records for the period without images or API keys. Open it on a computer with 7-Zip or WinRAR (Windows Explorer and many phone file managers cannot open it) and give the AI the file or the password when you decide. It already contains a request for the AI to review the period.",
     "Эта копия открывается на другом устройстве. Сохраните пароль отдельно: без него восстановить данные нельзя. Подсказку видно без пароля — не пишите в неё сам пароль. Ключи API не включаются.":
       "This backup opens on another device. Keep the password separately: without it the data cannot be restored. The hint is visible without the password — do not put the password in it. API keys are not included.",
     Выгрузить: "Export",
@@ -131,7 +134,11 @@ export function installBackupSettings(ctx, panel, ui) {
       summary.textContent =
         "Страховка от случайного удаления: после изменений приложение сохраняет снимок не чаще одного раза в час. Хранятся последние " +
         result.keep +
-        " снимков, более старые заменяются. Если ничего не менялось, новая копия не создаётся. Папка: " +
+        " снимков, а также по одному за каждый из последних " +
+        (result.keepDays || 7) +
+        " дней и " +
+        (result.keepWeeks || 4) +
+        " недель. Если ничего не менялось, новая копия не создаётся. Папка: " +
         result.folder +
         ". " +
         (result.copies[0]
@@ -148,7 +155,11 @@ export function installBackupSettings(ctx, panel, ui) {
         summary.textContent =
           "Страховка от случайного удаления. После изменений сохраняется снимок не чаще одного раза в час; без изменений копия не создаётся. Хранятся последние " +
           result.keep +
-          " снимков, затем самый старый заменяется. Это история состояний, а не срок в часах. При перезапуске и перед важными изменениями возможен дополнительный снимок. Копии зашифрованы ключом устройства. Для другого устройства или переустановки создайте отдельную копию с паролем.";
+          " снимков, а также по одному за каждый из последних " +
+          (result.keepDays || 7) +
+          " дней и " +
+          (result.keepWeeks || 4) +
+          " недель. Это история состояний, а не срок в часах. При перезапуске и перед важными изменениями возможен дополнительный снимок. Копии зашифрованы ключом устройства. Для другого устройства или переустановки создайте отдельную копию с паролем.";
         managerSummary.textContent = summary.textContent;
         folder.hidden = true;
       }
@@ -297,7 +308,59 @@ export function installBackupSettings(ctx, panel, ui) {
     period = make("select"),
     hintNote = make("p", "aux-note backup-hint"),
     protectedInfo = make("p", "aux-note"),
-    protectedStatus = make("p", "connection-status");
+    protectedStatus = make("p", "connection-status"),
+    fingerprintField = make("label", "backup-fingerprint"),
+    fingerprint = make("input"),
+    fingerprintOpen = make("button", "button");
+  fingerprint.type = "checkbox";
+  fingerprint.id = "backup-fingerprint";
+  fingerprint.checked = true;
+  fingerprintField.append(
+    fingerprint,
+    make("span", "", "Открывать эту копию на этом телефоне по отпечатку"),
+  );
+  fingerprintField.hidden = true;
+  fingerprintOpen.type = "button";
+  fingerprintOpen.id = "backup-fingerprint-open";
+  fingerprintOpen.textContent = "Открыть отпечатком";
+  fingerprintOpen.hidden = true;
+  // Android only: the copy password is kept in the phone Keystore behind a
+  // fingerprint. The file itself still needs the password anywhere else.
+  const english = () => ctx.translate("ru", "en") === "en";
+  async function fingerprintReady() {
+    if (!services.mobile) return false;
+    try {
+      return Boolean(
+        (await services.platform("fingerprintStatus", {}))?.available,
+      );
+    } catch {
+      return false;
+    }
+  }
+  function copyId(content) {
+    try {
+      const salt = JSON.parse(content)?.salt;
+      return typeof salt === "string" ? salt : "";
+    } catch {
+      return "";
+    }
+  }
+  fingerprintOpen.addEventListener("click", async () => {
+    protectedStatus.textContent = "";
+    fingerprintOpen.disabled = true;
+    try {
+      const result = await services.platform("fingerprintOpen", {
+        id: copyId(importContent),
+        english: english(),
+      });
+      password.value = result.password;
+      protectedGo.click();
+    } catch (error) {
+      protectedStatus.textContent = String(error);
+    } finally {
+      fingerprintOpen.disabled = false;
+    }
+  });
   password.type = repeat.type = "password";
   password.maxLength = repeat.maxLength = 1024;
   password.autocomplete = repeat.autocomplete = "new-password";
@@ -428,6 +491,9 @@ export function installBackupSettings(ctx, panel, ui) {
           card.closest("details").open = true;
           ctx.showBackupPreview(validated);
         } else {
+          const secret = password.value,
+            rememberFingerprint =
+              !fingerprintField.hidden && fingerprint.checked;
           const result = await services.backups(
             "exportEncrypted",
             hint.value,
@@ -444,6 +510,22 @@ export function installBackupSettings(ctx, panel, ui) {
             remember(backupAtKey, String(Date.now()));
             showLastBackup();
             reminder.hidden = true;
+            if (rememberFingerprint) {
+              try {
+                await services.platform("fingerprintRemember", {
+                  id: copyId(result.content),
+                  password: secret,
+                  english: english(),
+                });
+              } catch (error) {
+                protectedStatus.textContent =
+                  ctx.translate(
+                    "Копия сохранена. Отпечаток не подключён: ",
+                    "Backup saved. Fingerprint not turned on: ",
+                  ) + String(error);
+                return;
+              }
+            }
             ctx.closeDialog();
           } else
             protectedStatus.textContent =
@@ -466,8 +548,10 @@ export function installBackupSettings(ctx, panel, ui) {
     hintNote,
     repeatField,
     hintField,
+    fingerprintField,
     protectedStatus,
     protectedGo,
+    fingerprintOpen,
   );
   protectedForm.onsubmit = (event) => {
     event.preventDefault();
@@ -512,6 +596,21 @@ export function installBackupSettings(ctx, panel, ui) {
       } catch {
         savedHint = "";
       }
+    fingerprintField.hidden = fingerprintOpen.hidden = true;
+    fingerprintReady().then(async (ready) => {
+      if (!ready || mode !== next) return;
+      if (mode === "save") fingerprintField.hidden = false;
+      if (mode === "open" && copyId(content))
+        try {
+          const found = await services.platform("fingerprintHas", {
+            id: copyId(content),
+          });
+          fingerprintOpen.hidden = !found?.saved || importContent !== content;
+        } catch {
+          fingerprintOpen.hidden = true;
+        }
+      ctx.fitDialog();
+    });
     hintNote.hidden = !savedHint;
     hintNote.textContent = savedHint
       ? ctx.translate("Подсказка: ", "Hint: ") + savedHint
@@ -526,7 +625,7 @@ export function installBackupSettings(ctx, panel, ui) {
       mode === "open"
         ? "Введите пароль, затем проверьте содержимое копии перед восстановлением. До подтверждения данные не меняются."
         : mode === "ai"
-          ? "Архив ZIP с паролем (AES-256) и одним текстовым файлом: записи за период без изображений и ключей API. Откройте его в 7-Zip или WinRAR и передайте ИИ файл или пароль — когда решите сами. Внутри уже есть просьба к ИИ оценить период."
+          ? "Архив ZIP с паролем (AES-256) и одним текстовым файлом: записи за период без изображений и ключей API. Откройте его на компьютере в 7-Zip или WinRAR (обычный проводник Windows и многие файловые менеджеры телефона такой архив не откроют) и передайте ИИ файл или пароль — когда решите сами. Внутри уже есть просьба к ИИ оценить период."
           : "Эта копия открывается на другом устройстве. Сохраните пароль отдельно: без него восстановить данные нельзя. Подсказку видно без пароля — не пишите в неё сам пароль. Ключи API не включаются.";
     ctx.openDialog("protected-backup-dialog");
     ctx.fitDialog();
@@ -679,6 +778,10 @@ export function installBackupSettings(ctx, panel, ui) {
           try {
             await services.flush();
             await services.lan("stop");
+            if (services.mobile)
+              await services
+                .platform("fingerprintForget", {})
+                .catch(() => undefined);
             await services.backups("wipe", "Orvim");
             window.location.reload();
           } catch (error) {

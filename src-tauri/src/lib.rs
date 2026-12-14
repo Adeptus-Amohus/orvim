@@ -120,19 +120,6 @@ pub fn run() {
             connections::google_login,
             platform::platform_action,
             platform::sync_reminders,
-            commands::get_snapshot,
-            commands::add_inbox,
-            commands::process_inbox,
-            commands::delete_inbox,
-            commands::save_project,
-            commands::set_project_status,
-            commands::save_task,
-            commands::set_task_status,
-            commands::add_win,
-            commands::delete_win,
-            commands::save_checkin,
-            commands::start_review,
-            commands::save_review,
         ])
         .run(context)
         .expect("error while running Orvim");

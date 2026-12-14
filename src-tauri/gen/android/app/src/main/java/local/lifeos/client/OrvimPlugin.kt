@@ -37,6 +37,7 @@ import com.google.zxing.client.android.Intents
 class OrvimPlugin(private val activity: Activity): Plugin(activity) {
   private val dictation=OrvimDictation(activity)
   private val backups=OrvimBackups(activity)
+  private val fingerprint by lazy { if(Build.VERSION.SDK_INT>=30)OrvimFingerprint(activity) else null }
   private val health by lazy { OrvimHealthConnect(activity) }
   private var webView: WebView? = null
   private var pendingPairingLink: String? = null
@@ -81,6 +82,15 @@ class OrvimPlugin(private val activity: Activity): Plugin(activity) {
           } catch(error:Exception) { invoke.reject(error.message ?: "Health Connect недоступен") }
         }
         "backupFolder" -> startActivityForResult(invoke,backups.intent(),"backupFolderResult")
+        "fingerprintRemember","fingerprintOpen" -> activity.runOnUiThread {
+          try {
+            val reader=fingerprint ?: throw IllegalStateException("Нужен Android 11 или новее.")
+            val en=args.optBoolean("english")
+            val done:(JSONObject?,String?)->Unit={value,error->if(value!=null)resolve(invoke,value) else invoke.reject(error ?: "Отпечаток недоступен")}
+            if(operation=="fingerprintRemember")reader.remember(args.getString("id"),args.getString("password"),en,done)
+            else reader.open(args.getString("id"),en,done)
+          } catch(error:Exception) {invoke.reject(error.message ?: "Отпечаток недоступен")}
+        }
         "speechStart" -> {
           if(!allowed(Manifest.permission.RECORD_AUDIO))requestPermissionForAlias("microphone",invoke,"microphoneResult")
           else activity.runOnUiThread {try{resolve(invoke,dictation.start(args))}catch(error:Exception){invoke.reject(error.message ?: "Микрофон недоступен")}}
@@ -115,6 +125,9 @@ class OrvimPlugin(private val activity: Activity): Plugin(activity) {
               "healthStatus" -> if(Build.VERSION.SDK_INT >= 28)health.status()else healthUnavailable()
               "healthRead" -> if(Build.VERSION.SDK_INT >= 28)health.read(args)else healthUnavailable()
               "credential" -> credential(args)
+              "fingerprintStatus" -> fingerprint?.status() ?: JSONObject().put("available",false)
+              "fingerprintHas" -> fingerprint?.has(args.getString("id")) ?: JSONObject().put("saved",false)
+              "fingerprintForget" -> fingerprint?.forget() ?: JSONObject().put("forgotten",true)
               "installPackage" -> installPackage(args)
               "backupMirror","backupFolderStatus","backupExternalList","backupExternalRead","backupExternalDelete" -> backups.action(operation,args)
               "reminders" -> {LifeAlarms.update(activity,args);JSONObject().put("message",if(args.optBoolean("enabled",true))notificationStatus() else "Уведомления выключены.")}

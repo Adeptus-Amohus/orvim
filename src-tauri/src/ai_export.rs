@@ -308,7 +308,9 @@ pub fn archive(text: &str, password: &str, hint: Option<&str>) -> Result<Vec<u8>
     }
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     if let Some(hint) = hint {
-        writer.set_comment(format!("Orvim. Подсказка к паролю: {hint}"));
+        writer
+            .set_comment(format!("Orvim. Подсказка к паролю: {hint}"))
+            .map_err(|e| e.to_string())?;
     }
     let options = SimpleFileOptions::default()
         .compression_method(CompressionMethod::Deflated)
