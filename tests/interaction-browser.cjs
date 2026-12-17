@@ -247,7 +247,13 @@ const life = async (page, tab) => {
   );
   await page.locator('.header-actions button[aria-label="Поиск"]').focus();
   check(
-    await page.locator('[role="tooltip"]').isVisible(),
+    await page
+      .locator('[role="tooltip"]')
+      .waitFor({ state: "visible", timeout: 2000 })
+      .then(
+        () => true,
+        () => false,
+      ),
     "Keyboard focus shows search hint",
   );
   await page.locator('.header-actions button[aria-label="Поиск"]').hover();
