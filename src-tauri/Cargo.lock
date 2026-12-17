@@ -2834,7 +2834,7 @@ dependencies = [
 
 [[package]]
 name = "orvim"
-version = "0.4.59"
+version = "0.4.60"
 dependencies = [
  "argon2",
  "base64 0.22.1",
