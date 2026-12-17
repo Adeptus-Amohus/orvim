@@ -2,7 +2,7 @@
 
 Сайт: https://adeptus-amohus.github.io/orvim/
 
-Статический сайт для знакомства с Orvim, скачивания публичного выпуска и обратной связи. Проверенный адрес сайта и файлов распространения — `Adeptus-Amohus/orvim`. Текущий выпуск Orvim 0.4.59 включает установщик Windows x64 и APK для Android ARM64. Сайт находится в site/ основного репозитория Orvim рядом с приложением и документацией. Адрес сайта сохраняется.
+Статический сайт для знакомства с Orvim, скачивания публичного выпуска и обратной связи. Проверенный адрес сайта и файлов распространения — `Adeptus-Amohus/orvim`. Текущий выпуск Orvim 0.4.60 включает установщик Windows x64 и APK для Android ARM64. Сайт находится в site/ основного репозитория Orvim рядом с приложением и документацией. Адрес сайта сохраняется.
 
 ## Публикация
 
@@ -12,11 +12,11 @@ Workflow `.github/workflows/pages.yml` проверяет ссылки и пуб
 
 ## Сборки приложения
 
-[Стабильный Orvim 0.4.59](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.59): [Android ARM64 APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.59/Orvim-0.4.59-Android-arm64.apk), [Windows x64 EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.59/Orvim-0.4.59-Windows-x64-setup.exe), [инструкции](https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.md), [SHA-256](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.59/SHA256SUMS.txt). Скачивание без авторизации.
+[Стабильный Orvim 0.4.60](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.60): [Android ARM64 APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Orvim-0.4.60-Android-arm64.apk), [Windows x64 EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Orvim-0.4.60-Windows-x64-setup.exe), [инструкции](https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.md), [SHA-256](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/SHA256SUMS.txt). Скачивание без авторизации.
 
-Исходники 0.4.59 зафиксированы в [коммите 1703194](https://github.com/Adeptus-Amohus/orvim/commit/17031940f1bd95b4a9e838502a67c3ce0f40272f). [Заметки и проверки выпуска](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.59).
+Исходники 0.4.60 зафиксированы в [коммите 134b78a](https://github.com/Adeptus-Amohus/orvim/commit/134b78a2a1c2b0e65c455823ff9fde5d0d27f87b). [Заметки и проверки выпуска](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.60).
 
-`release.json` содержит ссылки на проверенные публичные файлы в Releases этого репозитория. Для 0.4.59 прямые ссылки также записаны в HTML: скачивание работает без JavaScript и при недоступности JSON. Короткие инструкции остаются рядом с кнопками, помощь и перенос данных вынесены в [help.html](help.html).
+`release.json` содержит ссылки на проверенные публичные файлы в Releases этого репозитория. Для 0.4.60 прямые ссылки также записаны в HTML: скачивание работает без JavaScript и при недоступности JSON. Короткие инструкции остаются рядом с кнопками, помощь и перенос данных вынесены в [help.html](help.html).
 
 После публикации APK/EXE укажите `version`, `windows`, `android`, `notes` и при необходимости `notice`. Windows — установщик x64, Android — APK ARM64. Не указывайте ссылки на приватный репозиторий: посетитель не сможет скачать файл. Версия исходников не является подтверждением версии установщика.
 
