@@ -75,7 +75,7 @@ class OrvimFingerprint(private val activity:Activity) {
       if(en)"No fingerprint for this backup on this phone. Enter the password." else "Для этой копии отпечаток на этом телефоне не подключён. Введите пароль."))
     val cipher=try{
       Cipher.getInstance("AES/GCM/NoPadding").apply{
-        init(Cipher.DECRYPT_MODE,secret(false),GCMParameterSpec(128,Base64.decode(entry.getString("iv"),Base64.NO_WRAP)))
+        init(Cipher.DECRYPT_MODE,secret(false,en),GCMParameterSpec(128,Base64.decode(entry.getString("iv"),Base64.NO_WRAP)))
       }
     }catch(_:KeyPermanentlyInvalidatedException){
       forget()
@@ -111,10 +111,10 @@ class OrvimFingerprint(private val activity:Activity) {
     })
   }
 
-  private fun secret(create:Boolean):SecretKey {
+  private fun secret(create:Boolean,en:Boolean=false):SecretKey {
     val store=keyStore()
     if(!store.containsAlias(alias)){
-      check(create){"Отпечаток не подключён."}
+      check(create){if(en)"Fingerprint is not turned on." else "Отпечаток не подключён."}
       KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply{
         init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
           .setBlockModes(KeyProperties.BLOCK_MODE_GCM)

@@ -2942,14 +2942,30 @@ export function mountWorkspace(root, initialDocument, services) {
       make(
         "p",
         "",
-        data.tasks.length +
-          " задач · " +
-          data.events.length +
-          " событий · " +
-          data.checkins.length +
-          " отметок самочувствия · " +
-          data.foodLogs.length +
-          " записей питания",
+        [
+          [data.tasks.length, "задача", "задачи", "задач"],
+          [data.events.length, "событие", "события", "событий"],
+          [
+            data.checkins.length,
+            "отметка",
+            "отметки",
+            "отметок",
+            " самочувствия",
+          ],
+          [data.foodLogs.length, "запись", "записи", "записей", " питания"],
+        ]
+          .map(([n, one, few, many, tail = ""]) => {
+            const d = n % 10,
+              h = n % 100;
+            const word =
+              d === 1 && h !== 11
+                ? one
+                : d >= 2 && d <= 4 && (h < 12 || h > 14)
+                  ? few
+                  : many;
+            return n + " " + word + tail;
+          })
+          .join(" · "),
       ),
       make("p", "aux-note", "Восстановление заменит текущие данные."),
     );

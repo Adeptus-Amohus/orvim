@@ -9,6 +9,8 @@ mod integrations;
 mod lan;
 mod media;
 mod platform;
+#[cfg(test)]
+mod qa_tests;
 mod storage;
 #[cfg(target_os = "windows")]
 mod tray;

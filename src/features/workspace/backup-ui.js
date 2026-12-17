@@ -436,6 +436,10 @@ export function installBackupSettings(ctx, panel, ui) {
   const protectedGo = action(
     "Сохранить",
     async () => {
+      if (mode === "saved") {
+        ctx.closeDialog();
+        return;
+      }
       protectedStatus.textContent = "";
       if (
         password.value.length < 12 ||
@@ -518,11 +522,22 @@ export function installBackupSettings(ctx, panel, ui) {
                   english: english(),
                 });
               } catch (error) {
+                // The file is already written: offer only to close the
+                // dialog, so a second press does not save another copy.
+                mode = "saved";
+                passwordField.hidden =
+                  repeatField.hidden =
+                  hintField.hidden =
+                  fingerprintField.hidden =
+                    true;
+                protectedGo.textContent = ctx.translate("Закрыть", "Close");
                 protectedStatus.textContent =
                   ctx.translate(
                     "Копия сохранена. Отпечаток не подключён: ",
                     "Backup saved. Fingerprint not turned on: ",
                   ) + String(error);
+                await refresh().catch(() => undefined);
+                ctx.fitDialog();
                 return;
               }
             }
@@ -580,6 +595,7 @@ export function installBackupSettings(ctx, panel, ui) {
     mode = next;
     password.value = repeat.value = hint.value = "";
     protectedStatus.textContent = "";
+    passwordField.hidden = false;
     repeatField.hidden = hintField.hidden = mode === "open";
     periodField.hidden = mode !== "ai";
     passwordLabel.textContent =

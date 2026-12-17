@@ -234,9 +234,10 @@ fn hint(bytes: &[u8]) -> Option<String> {
         .map(str::to_string)
 }
 fn password_key(password: &str, salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
-    if password.len() < 12 || password.len() > 1024 {
+    let length = password.chars().count();
+    if !(12..=1024).contains(&length) {
         return Err(
-            "Пароль копии: от 12 до 1024 байт. Используйте длинную парольную фразу.".into(),
+            "Пароль копии: от 12 до 1024 символов. Используйте длинную парольную фразу.".into(),
         );
     }
     let params = argon2::Params::new(65536, 3, 1, Some(32)).map_err(|e| e.to_string())?;
