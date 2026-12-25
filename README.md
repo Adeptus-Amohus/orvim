@@ -6,14 +6,13 @@
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/assets/readme/hero-mobile-ru.png" />
-    <img src="docs/assets/readme/hero-ru.png" alt="Orvim — Фундамент твоего успеха." width="1200" />
+    <img src="docs/assets/readme/hero-ru.png" alt="Orvim. Ordo vitae meae — порядок моей жизни" width="1200" />
   </picture>
 </p>
 
 <p align="center">
   Задачи, проекты, мысли и личные записи — в одном локальном пространстве.<br />
-  Основные разделы работают без аккаунта и интернета.<br />
-  <em>Фундамент твоего успеха.</em>
+  Основные разделы работают без аккаунта и интернета.
 </p>
 
 <p align="center">
@@ -220,7 +219,7 @@ third-party/                 сторонние лицензии и уведом
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/assets/readme/hero-mobile.png" />
-    <img src="docs/assets/readme/hero.png" alt="Orvim — A foundation for your success." width="1200" />
+    <img src="docs/assets/readme/hero.png" alt="Orvim. Ordo vitae meae — the order of my life" width="1200" />
   </picture>
 </p>
 

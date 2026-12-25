@@ -1024,11 +1024,6 @@ details p {
   font-size: 1.2rem;
 }
 
-.footer p {
-  color: var(--gold);
-  font: 400 1.1rem/1.4 var(--serif);
-}
-
 .footer > div {
   display: flex;
   flex-wrap: wrap;

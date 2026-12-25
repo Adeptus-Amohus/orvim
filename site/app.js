@@ -163,7 +163,6 @@ const translations = {
       'Email for feedback and questions: <a href="mailto:a.baimurzinov1@gmail.com">a.baimurzinov1@gmail.com</a>',
     feedback_github_note:
       "A GitHub account is required to submit an issue. Do not attach personal logs or data files.",
-    footer_slogan: "A foundation for your success.",
     footer_privacy: "Site Privacy",
     dialog_aria: "Enlarged interface screenshot",
     dialog_close_aria: "Close screenshot",

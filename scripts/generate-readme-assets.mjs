@@ -15,12 +15,12 @@ const [emblem, desktop, mobile] = await Promise.all([
 const heroCopy = [
   {
     suffix: "",
-    slogan: "A foundation for your success.",
+    slogan: "Ordo vitae meae — the order of my life",
     description: "The Orvim wordmark and original ivory ceramic app icon on a soft sage background.",
   },
   {
     suffix: "-ru",
-    slogan: "Фундамент твоего успеха.",
+    slogan: "Ordo vitae meae — порядок моей жизни",
     description: "Название Orvim и оригинальный керамический знак на светло-зелёном фоне.",
   },
 ];
@@ -29,7 +29,7 @@ for (const { suffix, slogan, description } of heroCopy) {
   await fs.writeFile(
     new URL(`hero${suffix}.svg`, output),
     `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="250" viewBox="0 0 1200 250" role="img" aria-labelledby="title desc">
-  <title id="title">Orvim — ${slogan}</title>
+  <title id="title">Orvim. ${slogan}</title>
   <desc id="desc">${description}</desc>
   <defs>
     <linearGradient id="paper" x1="0" y1="0" x2="1200" y2="250" gradientUnits="userSpaceOnUse"><stop stop-color="#f8f6ef"/><stop offset="1" stop-color="#e9efe9"/></linearGradient>
@@ -52,12 +52,12 @@ for (const { suffix, slogan, description } of heroCopy) {
   await fs.writeFile(
     new URL(`hero-mobile${suffix}.svg`, output),
     `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="320" viewBox="0 0 600 320" role="img" aria-labelledby="title desc">
-<title id="title">Orvim — ${slogan}</title><desc id="desc">${description}</desc>
+<title id="title">Orvim. ${slogan}</title><desc id="desc">${description}</desc>
 <defs><linearGradient id="paper" x2="1" y2="1"><stop stop-color="#f8f6ef"/><stop offset="1" stop-color="#e9efe9"/></linearGradient><clipPath id="bounds"><rect width="600" height="320" rx="24"/></clipPath></defs>
 <g clip-path="url(#bounds)"><rect width="600" height="320" fill="url(#paper)"/><circle cx="485" cy="112" r="92" fill="none" stroke="#d4dfd3"/><circle cx="485" cy="112" r="120" fill="none" stroke="#dce5d9"/>
 <text x="30" y="176" font-family="'Segoe UI',Arial,sans-serif" font-size="112" font-weight="650" letter-spacing="-5" fill="#263d32">Orvim</text>
 <image x="382" y="8" width="210" height="210" href="${emblem}"/>
-<text x="36" y="246" font-family="'Segoe UI',Arial,sans-serif" font-size="32" fill="#536859">${slogan}</text></g></svg>
+<text x="36" y="246" font-family="'Segoe UI',Arial,sans-serif" font-size="28" fill="#536859">${slogan}</text></g></svg>
 `,
   );
 }
