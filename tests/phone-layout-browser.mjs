@@ -32,9 +32,7 @@ try {
             const a = e
                 .querySelector(".workflow-color-trigger")
                 .getBoundingClientRect(),
-              b = e
-                .querySelector("input:not([type])")
-                .getBoundingClientRect();
+              b = e.querySelector("input:not([type])").getBoundingClientRect();
             return (
               a.left < b.right &&
               a.right > b.left &&
@@ -48,23 +46,58 @@ try {
   }
   await nav("projects");
   await p.locator('[data-project-view="list"]:visible').click();
-  const row = p.locator('.project-table .project-board-card').first();
-  const tableLayout = await row.evaluate(e => {
-    const title = e.querySelector('.project-item-name'),
-      check = e.querySelector('.task-check').getBoundingClientRect(),
+  const row = p.locator(".project-table .project-board-card").first();
+  const tableLayout = await row.evaluate((e) => {
+    const title = e.querySelector(".project-item-name"),
+      check = e.querySelector(".task-check").getBoundingClientRect(),
       text = new Range();
     text.selectNodeContents(title);
     const firstLine = text.getClientRects()[0];
     return {
       height: e.getBoundingClientRect().height,
-      offset: Math.abs(check.top + check.height / 2 - firstLine.top - firstLine.height / 2),
-      menu: getComputedStyle(e.querySelector('.project-card-footer')).display,
+      offset: Math.abs(
+        check.top + check.height / 2 - firstLine.top - firstLine.height / 2,
+      ),
+      menu: getComputedStyle(e.querySelector(".project-card-footer")).display,
     };
   });
-  assert.ok(tableLayout.height < 100, 'Mobile table stays compact');
-  assert.ok(tableLayout.offset < 4, 'Checkbox aligns with the first text line');
-  assert.equal(tableLayout.menu, 'none', 'Task title provides editing without a separate menu');
+  assert.ok(tableLayout.height < 100, "Mobile table stays compact");
+  assert.ok(tableLayout.offset < 4, "Checkbox aligns with the first text line");
+  assert.equal(
+    tableLayout.menu,
+    "none",
+    "Task title provides editing without a separate menu",
+  );
+  // The list of thoughts reaches the bottom menu, and its last card can be
+  // scrolled above it.
+  await p.evaluate(() => {
+    const next = JSON.parse(JSON.stringify(window.testRuntime.snapshot()));
+    next.data.thoughts = Array.from({ length: 12 }, (_, index) => ({
+      id: 7000 + index,
+      title: "Мысль " + index,
+      body: "Текст мысли",
+      context: "Личное",
+      date: next.data.selectedDate,
+    }));
+    window.testRuntime.applyRemote(next);
+  });
   await nav("thoughts");
+  const feed = () =>
+    p.evaluate(() => {
+      const box = (selector) =>
+          document.querySelector(selector).getBoundingClientRect(),
+        cards = [...document.querySelectorAll("#thoughts-list > *")];
+      return {
+        list: box(".thought-feed-scroll").bottom,
+        menu: box(".mobile-nav").top,
+        last: cards.at(-1).getBoundingClientRect().bottom,
+      };
+    });
+  assert((await feed()).list >= (await feed()).menu, "no band above the menu");
+  await p
+    .locator(".thought-feed-scroll")
+    .evaluate((e) => (e.scrollTop = e.scrollHeight));
+  assert((await feed()).last < (await feed()).menu, "the last card is in view");
   await p
     .locator("#thought-feed-capture")
     .fill("Длинная мысль / Long thought\n".repeat(40));

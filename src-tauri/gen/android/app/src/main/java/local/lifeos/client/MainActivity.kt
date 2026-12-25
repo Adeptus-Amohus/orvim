@@ -1,5 +1,6 @@
 package local.lifeos.client
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -64,9 +65,14 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    // A restored window still has the intent it was first opened with: that click was handled long ago.
+    if (savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+      intent.data = null
+      intent.removeExtra("lifeKind")
+    }
+    appearanceMode = appearancePreferences.getString("mode", "system") ?: "system"
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    appearanceMode = appearancePreferences.getString("mode", "system") ?: "system"
     applySystemBarAppearance()
     // Own insets here so older Android WebViews also resize above the IME.
     // Consuming them prevents CSS safe-area padding from being applied twice.
@@ -82,6 +88,12 @@ class MainActivity : TauriActivity() {
     ViewCompat.requestApplyInsets(content)
   }
 
+  override fun onNewIntent(intent: Intent) {
+    // The plugin may not be there yet: it reads the click from the window later.
+    setIntent(intent)
+    super.onNewIntent(intent)
+  }
+
   fun setOrvimAppearance(mode: String) {
     if (appearanceMode != mode) {
       appearanceMode = mode
@@ -90,19 +102,25 @@ class MainActivity : TauriActivity() {
     applySystemBarAppearance()
   }
 
+  private fun darkAppearance() = when (appearanceMode) {
+    "dark" -> true
+    "light" -> false
+    else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+      Configuration.UI_MODE_NIGHT_YES
+  }
+
+  private fun workspaceBackground() =
+    if (darkAppearance()) Color.rgb(16, 19, 23) else Color.rgb(243, 245, 247)
+
   @Suppress("DEPRECATION")
   private fun applySystemBarAppearance() {
-    val dark = when (appearanceMode) {
-      "dark" -> true
-      "light" -> false
-      else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-        Configuration.UI_MODE_NIGHT_YES
-    }
+    val dark = darkAppearance()
     // Keep the native padding behind the transparent bars in the workspace theme.
-    val background = if (dark) Color.rgb(16, 19, 23) else Color.rgb(243, 245, 247)
+    val background = workspaceBackground()
     val content = findViewById<View>(android.R.id.content)
     window.setBackgroundDrawable(ColorDrawable(background))
     content.setBackgroundColor(background)
+    lifeWebView?.setBackgroundColor(background)
     val controller = WindowInsetsControllerCompat(window, content)
     controller.isAppearanceLightStatusBars = !dark
     controller.isAppearanceLightNavigationBars = !dark
@@ -122,6 +140,9 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     lifeWebView = webView
+    OrvimPlugin.attach(this, webView)
+    // A new WebView is white until the page paints something, also in a dark workspace.
+    webView.setBackgroundColor(workspaceBackground())
     webView.post { preferSmoothRendering() }
     if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
       WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, false)

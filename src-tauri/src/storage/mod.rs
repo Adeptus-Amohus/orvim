@@ -1,7 +1,7 @@
 mod snapshot;
 mod workspace;
 pub use workspace::WorkspaceDocument;
-pub(crate) use workspace::{validate_workspace, COLLECTIONS};
+pub(crate) use workspace::{validate_finance_ledger, validate_workspace, COLLECTIONS};
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -68,39 +68,73 @@ impl Repository {
                 ));
             }
         }
+        let mut copied = true;
+        let mut backup_error = None;
         if has_document || schema > 0 {
             let old_version: Option<String> =
                 std::fs::read_to_string(path.with_extension("app-version")).ok();
             if schema < 3 || old_version.as_deref() != Some(env!("CARGO_PKG_VERSION")) {
-                std::fs::create_dir_all(backup_root)?;
-                let copy = backup_root.join(format!(
-                    "orvim-{}-before-version-{}.sqlite3",
-                    chrono::Utc::now().format("%Y%m%dT%H%M%S%3f"),
-                    uuid::Uuid::new_v4()
-                ));
-                connection.execute("VACUUM INTO ?1", [copy.to_string_lossy().as_ref()])?;
-                let backup = crate::encryption::open(&copy).map_err(Error::Validation)?;
-                backup.pragma_update(None, "secure_delete", "ON")?;
-                if has_document {
-                    backup.execute("UPDATE workspace_document SET settings=json_remove(settings,'$.connectionSettings','$.webdavSettings','$.updateSettings','$.lanSettings')",[])?;
+                if let Err(error) =
+                    Self::copy_before_version(&connection, backup_root, has_document)
+                {
+                    if schema < 3 {
+                        return Err(Error::Validation(format!("Не удалось сохранить копию перед обновлением базы, поэтому записи не изменены. Освободите место или проверьте папку копий и нажмите «Повторить». {error}")));
+                    }
+                    // Healthy records open without the copy; it is tried again
+                    // at the next start.
+                    copied = false;
+                    backup_error = Some(error.to_string());
                 }
-                backup.execute_batch("VACUUM")?;
-                drop(backup);
-                crate::backups::prune(backup_root).map_err(Error::Validation)?;
             }
         }
-        crate::backups::protect_existing(backup_root).map_err(Error::Validation)?;
+        let _ = crate::backups::prune(backup_root);
+        if let Err(error) = crate::backups::protect_existing(backup_root) {
+            backup_error.get_or_insert(error);
+        }
         Self::migrate(&mut connection)?;
-        std::fs::write(
-            path.with_extension("app-version"),
-            env!("CARGO_PKG_VERSION"),
-        )?;
+        if copied {
+            let _ = std::fs::write(
+                path.with_extension("app-version"),
+                env!("CARGO_PKG_VERSION"),
+            );
+        }
         Ok(Self {
             connection,
             backup_root: backup_root.to_path_buf(),
-            backup_error: None,
+            backup_error,
             last_backup: None,
         })
+    }
+
+    fn copy_before_version(
+        connection: &Connection,
+        backup_root: &Path,
+        has_document: bool,
+    ) -> Result<()> {
+        std::fs::create_dir_all(backup_root)?;
+        let copy = backup_root.join(format!(
+            "orvim-{}-before-version-{}.sqlite3",
+            chrono::Utc::now().format("%Y%m%dT%H%M%S%3f"),
+            uuid::Uuid::new_v4()
+        ));
+        // Only a finished copy gets a name that is offered for restoring.
+        let partial = copy.with_extension("partial");
+        let result: Result<()> = (|| {
+            connection.execute("VACUUM INTO ?1", [partial.to_string_lossy().as_ref()])?;
+            let backup = crate::encryption::open(&partial).map_err(Error::Validation)?;
+            backup.pragma_update(None, "secure_delete", "ON")?;
+            if has_document {
+                backup.execute("UPDATE workspace_document SET settings=json_remove(settings,'$.connectionSettings','$.webdavSettings','$.updateSettings','$.lanSettings')",[])?;
+            }
+            backup.execute_batch("VACUUM")?;
+            drop(backup);
+            std::fs::rename(&partial, &copy)?;
+            Ok(())
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(&partial);
+        }
+        result
     }
 
     pub fn backup_now(&mut self, reason: &str) -> Result<PathBuf> {
@@ -163,12 +197,7 @@ impl Repository {
     pub fn wipe_personal_data(&mut self) -> Result<()> {
         // Fail before changing records if a managed copy cannot be removed.
         // Otherwise an error after commit could let the open UI save stale data.
-        for copy in crate::backups::list(&self.backup_root).map_err(Error::Validation)? {
-            std::fs::remove_file(
-                crate::backups::selected(&self.backup_root, copy["name"].as_str().unwrap())
-                    .map_err(Error::Validation)?,
-            )?;
-        }
+        crate::backups::clear(&self.backup_root).map_err(Error::Validation)?;
         self.connection.pragma_update(None, "secure_delete", "ON")?;
         let revision: i64 = self.connection.query_row(
             "SELECT revision FROM workspace_document WHERE id=1",

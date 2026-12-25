@@ -1,0 +1,4 @@
+<!-- A tap on the root of a nested layout is ignored, so the button stands inside a frame. -->
+<android.widget.FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+  <android.widget.TextView android:id="@+id/widget_schedule_more" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:background="@drawable/widget_button" android:gravity="center" android:textSize="14sp" android:textStyle="bold" android:maxLines="1"/>
+</android.widget.FrameLayout>

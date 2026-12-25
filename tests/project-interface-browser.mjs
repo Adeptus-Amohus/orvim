@@ -191,6 +191,18 @@ try {
     ).includes("Документ QA"),
   );
   await p.screenshot({ path: root + "/desktop-tabs.png", fullPage: true });
+  await p.locator('[aria-label="Поиск"]:visible').first().click();
+  await p
+    .locator("#search-dialog input[type=search]")
+    .first()
+    .fill("Документ QA");
+  await p.locator(".search-result").first().waitFor();
+  assert.match(
+    await p.locator(".search-result small").first().textContent(),
+    /· Материалы проектов$/,
+    "a found material names its collection in words",
+  );
+  await p.locator("#search-dialog .close").click();
   await p
     .locator("#project-section-tabs button")
     .filter({ hasText: "Файлы", exact: true })
@@ -225,7 +237,7 @@ try {
   await p.waitForFunction(
     () => !document.querySelector("#backup-preview").hidden,
   );
-  await p.locator("#backup-preview button").evaluate((e) => e.click());
+  await p.locator("#backup-preview .button-primary").evaluate((e) => e.click());
   await p.waitForTimeout(300);
   const restored = await p.evaluate(() => window.testRuntime.snapshot());
   assert.deepEqual(restored.data.tasks, exported.data.tasks);

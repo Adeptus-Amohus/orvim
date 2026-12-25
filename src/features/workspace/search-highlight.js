@@ -1,14 +1,17 @@
 // Build search emphasis as DOM nodes so saved text never becomes HTML.
+/** One letter for «ё» and «е»: people type both. The length does not change. */
+export const searchable = (value, locale) =>
+  String(value ?? "")
+    .toLocaleLowerCase(locale)
+    .replaceAll("ё", "е");
 export function highlightText(host, text, query) {
   const value = String(text || ""),
-    needle = String(query || "")
-      .trim()
-      .toLocaleLowerCase();
+    needle = searchable(String(query || "").trim());
   if (!needle) {
     host.append(document.createTextNode(value));
     return;
   }
-  const normalized = value.toLocaleLowerCase();
+  const normalized = searchable(value);
   let start = 0,
     index;
   while ((index = normalized.indexOf(needle, start)) !== -1) {

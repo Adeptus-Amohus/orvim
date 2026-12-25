@@ -9,6 +9,9 @@ const url = process.env.ORVIM_BENCH_URL || "http://127.0.0.1:5182";
     executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
   });
   const errors = [];
+  // A first start offers the tutorial; skipping it opens the app.
+  const skipTutorial = (page) =>
+    page.locator(".tutorial-card .button:not(.button-primary)").click();
   try {
     await fs.mkdir(".artifacts/performance", { recursive: true });
     for (const [name, width, height] of [
@@ -61,6 +64,7 @@ const url = process.env.ORVIM_BENCH_URL || "http://127.0.0.1:5182";
       release();
       console.log(name + ": loading verified, opening workspace");
       await page.locator("#life-os-workspace").waitFor({ state: "visible" });
+      await skipTutorial(page);
       for (const target of ["projects", "archive", "home"]) {
         console.log(name + ": " + target);
         await page.locator(`[data-page="${target}"]:visible`).first().click();
@@ -82,6 +86,7 @@ const url = process.env.ORVIM_BENCH_URL || "http://127.0.0.1:5182";
     await english.goto(url);
     await english.locator("#life-os-workspace").waitFor({ state: "visible" });
     english.setDefaultTimeout(12000);
+    await skipTutorial(english);
     await english.locator('[data-page="archive"]:visible').first().click();
     await english.locator('[data-page="home"]:visible').first().click();
     await english.waitForTimeout(300);

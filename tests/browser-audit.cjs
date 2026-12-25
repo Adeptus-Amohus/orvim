@@ -486,6 +486,8 @@ async function scenario(label, run) {
       (await page.locator(".finance-flow-ring").count()) === 2,
       "Separate income / spending shares",
     );
+    if (await page.locator(".finance-accounts-toggle").isVisible())
+      await page.locator(".finance-accounts-toggle").click();
     await page.locator(".finance-manage-accounts").click();
     await page.locator("#account-name").fill("Счёт проверки");
     await page.locator("#account-currency").fill("KZT");

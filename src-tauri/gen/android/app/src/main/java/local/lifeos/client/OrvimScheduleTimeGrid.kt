@@ -34,18 +34,42 @@ internal class OrvimScheduleTimeGrid(
   fun scrollToTask(){(parent as? ScrollView)?.post{(parent as? ScrollView)?.scrollTo(0,((start-60).coerceAtLeast(0)*perMinute).toInt())}}
   override fun onMeasure(widthSpec:Int,heightSpec:Int){setMeasuredDimension(MeasureSpec.getSize(widthSpec),(1440*perMinute+dp(90f)).toInt())}
   private fun clock(value:Int)="%02d:%02d".format(java.util.Locale.US,value/60,value%60)
-  private fun title(canvas:Canvas,text:String,rect:RectF,color:Int){
+  private fun title(canvas:Canvas,text:String,rect:RectF,color:Int,beside:Float=46f){
     ink.color=color;ink.textSize=sp(14f)
-    val layout=StaticLayout.Builder.obtain(text,0,text.length,ink,(rect.width()-dp(46f)).toInt().coerceAtLeast(20))
+    val layout=StaticLayout.Builder.obtain(text,0,text.length,ink,(rect.width()-dp(beside)).toInt().coerceAtLeast(20))
       .setIncludePad(false).setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(((rect.height()-dp(36f)-sp(12f))/ink.fontSpacing).toInt().coerceIn(1,3)).setEllipsize(TextUtils.TruncateAt.END).build()
     canvas.save();canvas.clipRect(rect);canvas.translate(rect.left+dp(10f),rect.top+dp(12f));layout.draw(canvas);canvas.restore()
+  }
+  /** Names of records at one time stand one under another; what does not fit is counted. */
+  private fun names(canvas:Canvas,cluster:OrvimWidgetSchedule.Cluster<JSONObject>,left:Float){
+    ink.color=theme.muted;ink.textSize=sp(13f)
+    val cards=cluster.cards.map{it.first};val line=ink.fontSpacing;val bottom=cluster.end*perMinute-dp(4f)
+    var y=0f
+    for((index,card) in cards.withIndex()){
+      y=maxOf(y,card.start*perMinute+dp(10f))
+      val next=cards.getOrNull(index+1)?.let{maxOf(y+line,it.start*perMinute+dp(10f))}
+      val last=next!=null && next+line>bottom
+      val text=if(last)"+"+(cards.size-index) else TextUtils.ellipsize(card.item.optString("title"),ink,width-left-dp(16f),TextUtils.TruncateAt.END).toString()
+      canvas.drawText(text,left+dp(10f),y-ink.ascent(),ink)
+      if(last)return
+      y+=line
+    }
   }
   override fun onDraw(canvas:Canvas){
     super.onDraw(canvas);canvas.drawColor(theme.surface)
     for(hour in 0..24){val y=hour*60*perMinute;paint.color=theme.line;paint.strokeWidth=dp(1f);canvas.drawLine(dp(42f),y,width.toFloat(),y,paint);paint.color=theme.muted;paint.textSize=sp(11f);canvas.drawText(clock(hour*60),0f,y+dp(13f),paint)}
     val overlap=neighbors.any{val s=OrvimWidgetSchedule.minute(it.optString("start")) ?: -1;s>=0&&s<start+duration&&OrvimWidgetSchedule.end(it,s)>start}
     val selectedRight=if(overlap)(width+dp(42f))/2-dp(3f) else width.toFloat()
-    for(other in neighbors){val at=OrvimWidgetSchedule.minute(other.optString("start")) ?: continue;val end=OrvimWidgetSchedule.end(other,at);val touching=at<start+duration&&end>start;val rect=RectF(if(touching)selectedRight+dp(6f)else dp(42f),at*perMinute,width.toFloat(),(end*perMinute).coerceAtLeast(at*perMinute+dp(44f)));paint.color=theme.soft;paint.alpha=120;canvas.drawRoundRect(rect,dp(12f),dp(12f),paint);paint.alpha=255;title(canvas,other.optString("title"),rect,theme.muted)}
+    for(cluster in OrvimWidgetSchedule.clusters(neighbors)){
+      val touching=cluster.cards.any{(card,_)->card.start<start+duration&&OrvimWidgetSchedule.end(card.item,card.start)>start}
+      val left=if(touching)selectedRight+dp(6f) else dp(42f)
+      for((card,_) in cluster.cards){
+        val rect=RectF(left,card.start*perMinute,width.toFloat(),(OrvimWidgetSchedule.end(card.item,card.start)*perMinute).coerceAtLeast(card.start*perMinute+dp(44f)))
+        paint.color=theme.soft;paint.alpha=120;canvas.drawRoundRect(rect,dp(12f),dp(12f),paint);paint.alpha=255
+        if(!cluster.shared)title(canvas,card.item.optString("title"),rect,theme.muted,20f)
+      }
+      if(cluster.shared)names(canvas,cluster,left)
+    }
     val minimumCardHeight=maxOf(dp(64f),dp(40f)+sp(14f)*1.3f+sp(12f))
     val rect=RectF(dp(42f),start*perMinute,selectedRight,(start*perMinute+duration*perMinute).coerceAtLeast(start*perMinute+minimumCardHeight))
     paint.color=theme.soft;paint.style=Paint.Style.FILL;canvas.drawRoundRect(rect,dp(12f),dp(12f),paint)

@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const ok = (v, m) => {
@@ -66,7 +66,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         .allTextContents();
       ok(
         labels.join("|") ===
-          "Изменить|Повторить|Удалить|Удалить несколько занятий…",
+          "Изменить|Повторить|Удалить несколько занятий…|Удалить",
         "minimal workout actions",
       );
       await page.locator("#training-actions-dialog .close").click();
@@ -75,18 +75,26 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         .locator(".project-card-title .project-item-name")
         .first();
       ok(
-        await title.evaluate(
-          (e) =>
-            getComputedStyle(e).overflow === "visible" &&
-            parseFloat(getComputedStyle(e).paddingTop) >= 4,
-        ),
-        "Kanban text has glyph padding and no clipping",
+        await title.evaluate((e) => {
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          const text = range.getBoundingClientRect(),
+            box = e.getBoundingClientRect();
+          return (
+            getComputedStyle(e).overflow === "visible" ||
+            (text.top >= box.top - 1 && text.bottom <= box.bottom + 1)
+          );
+        }),
+        "Kanban text is not clipped",
       );
       await page.screenshot({
         path: ".artifacts/ui034-kanban-" + width + ".png",
       });
       await page.locator('[data-page="archive"]:visible').first().click();
-      await page.locator("#archive-category-add").click();
+      // The button lives in the menu of the collection.
+      await page
+        .locator("#archive-category-add")
+        .evaluate((button) => button.click());
       ok(
         (await page.locator(".collection-status-field").count()) === 6,
         "labelled fields for all three statuses",

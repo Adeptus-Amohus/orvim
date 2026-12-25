@@ -7,6 +7,7 @@ const source = require("./fixture.cjs")().replace(
 const errors = [],
   requests = [],
   androidAppearances = [],
+  windowAppearances = [],
   vc = new VirtualConsole();
 vc.on("jsdomError", (e) => {
   if (!e.message.includes("CSS")) errors.push(e.message);
@@ -28,6 +29,7 @@ const dom = new JSDOM(source, {
     w.__services = {
       mobile: true,
       setAndroidAppearance: (mode) => androidAppearances.push(mode),
+      setWindowAppearance: (look) => windowAppearances.push(look),
       credential: async () => ({ configured: true }),
       request: async (args) => {
         requests.push(args);
@@ -84,6 +86,10 @@ const submit = (s) =>
       check(
         androidAppearances.at(-1) === mode,
         "Android system bars follow the chosen appearance: " + mode,
+      );
+      check(
+        windowAppearances.at(-1) === (mode === "dark" ? "dark" : "light"),
+        "The next start of the window has the look seen now: " + mode,
       );
     }
     const data = w.__qa.snapshotData(),

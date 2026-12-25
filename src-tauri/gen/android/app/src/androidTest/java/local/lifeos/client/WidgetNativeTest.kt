@@ -144,7 +144,7 @@ class WidgetNativeTest {
         assertTrue("Thought must fit below nutrition",thought.top>=foodBounds.bottom)
       }
       screenshot("food-and-thought-one-row-each")
-      val monitor=instrumentation.addMonitor(OrvimWidgetCaptureActivity::class.java.name,null,false)
+      val monitor=instrumentation.addMonitor(OrvimWidgetFoodActivity::class.java.name,null,false)
       try{
         instrumentation.runOnMainSync{inside(views[0],"widget_add_food")!!.performClick()}
         val editor=instrumentation.waitForMonitorWithTimeout(monitor,6000)

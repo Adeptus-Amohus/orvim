@@ -7,7 +7,10 @@ import {
   collectionStatus,
   validateCollectionSettings,
 } from "../src/features/workspace/collection-settings.js";
-import { validateDatabaseExtras } from "../src/features/workspace/database.js";
+import {
+  attachmentName,
+  validateDatabaseExtras,
+} from "../src/features/workspace/database.js";
 
 test("collection defaults provide useful game statuses and optional ratings", () => {
   assert.deepEqual(
@@ -130,4 +133,28 @@ test("backup rejects unsafe URLs, draft keys and malformed extra fields", () => 
       }),
     /Некорректные черновики/,
   );
+});
+
+test("a long file name keeps its extension and passes the backup check", () => {
+  const accepts = (name) =>
+      validateDatabaseExtras({
+        archiveItems: [
+          {
+            attachments: [
+              { name, size: 1, data: "data:application/pdf;base64,YQ==" },
+            ],
+          },
+        ],
+      }),
+    long = "д".repeat(190) + ".pdf";
+  assert.equal(attachmentName("Договор.pdf"), "Договор.pdf");
+  assert.equal(attachmentName(long).length, 180);
+  assert.ok(attachmentName(long).endsWith("д.pdf"));
+  // A sign of two halves is never cut in the middle.
+  assert.ok(attachmentName("🎬".repeat(100) + ".docx").isWellFormed());
+  accepts(attachmentName(long));
+  // Earlier versions cut the extension off: such a backup still opens.
+  accepts(long.slice(0, 180));
+  assert.throws(() => accepts("x".repeat(179)), /Некорректные материалы/);
+  assert.throws(() => accepts("x".repeat(181)), /Некорректные материалы/);
 });

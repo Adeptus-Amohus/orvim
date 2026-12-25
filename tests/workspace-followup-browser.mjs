@@ -87,16 +87,22 @@ try {
   const status = project.workflow.statuses.at(-1),
     priority = project.workflow.priorities.at(-1);
   assert.equal(priority.color, "#e06090");
-  await p.locator(".project-stage-select").first().evaluate((e, v) => {
-    // Native select is hidden behind the rounded control; drive it directly.
-    e.value = v;
-    e.dispatchEvent(new Event("change", { bubbles: true }));
-  }, status.id);
-  await p.locator(".project-priority-select").first().evaluate((e, v) => {
-    // Native select is hidden behind the rounded control; drive it directly.
-    e.value = v;
-    e.dispatchEvent(new Event("change", { bubbles: true }));
-  }, priority.id);
+  await p
+    .locator(".project-stage-select")
+    .first()
+    .evaluate((e, v) => {
+      // Native select is hidden behind the rounded control; drive it directly.
+      e.value = v;
+      e.dispatchEvent(new Event("change", { bubbles: true }));
+    }, status.id);
+  await p
+    .locator(".project-priority-select")
+    .first()
+    .evaluate((e, v) => {
+      // Native select is hidden behind the rounded control; drive it directly.
+      e.value = v;
+      e.dispatchEvent(new Event("change", { bubbles: true }));
+    }, priority.id);
   doc = await p.evaluate(() => window.testRuntime.snapshot());
   assert.ok(
     [...doc.data.tasks, ...doc.data.events].some(
@@ -114,6 +120,27 @@ try {
   await p.locator("#project-task-add").click();
   assert.equal(await p.locator("#capture-priority option").count(), 5);
   await p.locator("#capture-dialog [data-close]").first().click();
+  // Undoing the deletion of a project returns its tasks and their own stages.
+  const contents = () =>
+    p.evaluate(() => {
+      const { data } = window.testRuntime.snapshot();
+      return [...data.tasks, ...data.events]
+        .map((x) => [x.id, x.context, x.workflowStatus, x.done].join("|"))
+        .sort();
+    });
+  const full = await contents(),
+    inProject = (rows) =>
+      rows.filter((row) => row.split("|")[1] === project.name).length;
+  assert.ok(inProject(full) > 0);
+  await p.evaluate(() => document.querySelector("#project-remove").click());
+  assert.match(
+    await p.locator("#project-delete-dialog").innerText(),
+    /перейдут в «Задачи без проекта»/,
+  );
+  await p.locator("#project-delete-confirm").click();
+  assert.equal(inProject(await contents()), 0);
+  await p.getByRole("button", { name: "Отменить", exact: true }).click();
+  assert.deepEqual(await contents(), full);
   // Topic at capture; conversion removes source, undo restores it.
   await p.locator('[data-page="thoughts"]:visible').first().click();
   await p.locator("#thought-feed-capture").fill("Мысль для преобразования");
@@ -152,6 +179,29 @@ try {
     (await p.locator(".search-result").allTextContents()).every((x) =>
       x.includes("Задача"),
     ),
+  );
+  const found = await p.locator(".search-result strong").first().textContent();
+  await p.locator("#search-dialog input[type=search]").first().fill(found);
+  await p.locator(".search-result strong mark").first().waitFor();
+  assert.equal(
+    await p.locator(".search-result strong mark").first().textContent(),
+    found,
+    "the found words are marked in the title",
+  );
+  const searchedProject = doc.data.projects.find((x) =>
+    doc.data.tasks.some(
+      (task) => task.context === x.name && !task.title.includes(x.name),
+    ),
+  ).name;
+  await p
+    .locator("#search-dialog input[type=search]")
+    .first()
+    .fill(searchedProject);
+  await p.locator(".search-result small mark").first().waitFor();
+  assert.equal(
+    await p.locator(".search-result small mark").first().textContent(),
+    searchedProject,
+    "a task found by its project says which one",
   );
   await p.locator("#search-dialog .close").click();
   await p.locator('[data-page="life"]:visible').first().click();
@@ -194,7 +244,7 @@ try {
   await p.waitForFunction(
     () => !document.querySelector("#backup-preview").hidden,
   );
-  await p.locator("#backup-preview button").evaluate((e) => e.click());
+  await p.locator("#backup-preview .button-primary").evaluate((e) => e.click());
   assert.deepEqual(
     (await p.evaluate(() => window.testRuntime.snapshot())).data.projects,
     exported.data.projects,

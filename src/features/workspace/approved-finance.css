@@ -2,6 +2,8 @@
   max-width: 760px;
   margin: auto;
   display: grid;
+  /* Long sums may not widen the page on a narrow screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 #life-os-workspace .finance-journal h3 {
@@ -19,7 +21,7 @@
 #life-os-workspace .finance-journal-accounts,
 #life-os-workspace .finance-payment-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
   gap: 8px;
 }
 #life-os-workspace .finance-journal-accounts .finance-account-card {
@@ -95,6 +97,34 @@
   background: var(--lo-surface);
   border-radius: 18px;
   padding: 0 14px;
+}
+#life-os-workspace .finance-journal-empty {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  min-height: 136px;
+  padding: 24px 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+#life-os-workspace .finance-journal-empty p {
+  margin: 0;
+  font-size: 14px;
+}
+#life-os-workspace .finance-journal-start {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid var(--lo-line);
+  border-radius: 14px;
+  background: var(--lo-bg);
+}
+#life-os-workspace .finance-journal-start p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
 }
 #life-os-workspace .finance-journal-day {
   font-size: 12px;
@@ -177,15 +207,51 @@
   display: grid;
   gap: 8px;
 }
+#life-os-workspace .finance-payment-hint {
+  font-size: 13px;
+  color: var(--lo-muted);
+}
+#life-os-workspace .finance-payment[data-chosen="false"] .finance-payment-hint {
+  color: var(--lo-accent-text);
+}
 #life-os-workspace .finance-payment-option {
+  position: relative;
   display: grid;
   gap: 6px;
   text-align: left;
   border: 1px solid var(--lo-line);
   border-radius: 12px;
   background: var(--lo-bg);
-  padding: 12px;
+  padding: 12px 42px 12px 12px;
   min-height: 65px;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace
+  .finance-payment[data-chosen="false"]
+  .finance-payment-option {
+  border-color: var(--lo-accent);
+}
+/* A radio mark makes the cards read as "pick one of these". */
+#life-os-workspace .finance-payment-mark {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--lo-muted);
+  border-radius: 50%;
+}
+#life-os-workspace [aria-pressed="true"] > .finance-payment-mark {
+  border: 6px solid var(--lo-accent);
+}
+#life-os-workspace .finance-payment-options > .aux-note {
+  grid-column: 1/-1;
+}
+#life-os-workspace .finance-payment-add {
+  justify-self: start;
+}
+#life-os-workspace .finance-payment-effect[data-short="true"] {
+  color: var(--finance-expense);
 }
 #life-os-workspace .finance-payment-effect {
   grid-column: 1/-1;
@@ -242,4 +308,7 @@
   #life-os-workspace .finance-journal-amount {
     font-size: 12px;
   }
+}
+#life-os-workspace .finance-money-group {
+  padding-bottom: 14px;
 }

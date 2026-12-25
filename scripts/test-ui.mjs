@@ -53,6 +53,11 @@ for (const file of [
   "updates.test.mjs",
   "food-time.test.mjs",
   "qa-deep.test.mjs",
+  "amount.test.mjs",
+  "ui-language.test.mjs",
+  "start-appearance.test.mjs",
+  "search-snippet.test.mjs",
+  "quick-parse.test.mjs",
 ]) {
   const result = spawnSync(process.execPath, [`tests/${file}`], {
     stdio: "inherit",

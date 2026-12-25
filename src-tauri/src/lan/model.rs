@@ -1,5 +1,5 @@
 //! Field-level journal. Workspace files and device-only settings never travel over the wire.
-use crate::storage::{validate_workspace, WorkspaceDocument, COLLECTIONS};
+use crate::storage::{validate_finance_ledger, validate_workspace, WorkspaceDocument, COLLECTIONS};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -142,6 +142,7 @@ impl Hub {
             return Err("Слишком много изменений для одного обмена.".into());
         }
         let mut changed = false;
+        let mut known: BTreeSet<String> = self.conflicts.iter().map(|c| c.id.clone()).collect();
         for patch in patches {
             if !allowed(&patch.collection)
                 || !safe_field(&patch.field)
@@ -206,7 +207,7 @@ impl Hub {
                     &other,
                     &patch.stamp,
                 ));
-                if !self.conflicts.iter().any(|c| c.id == id) {
+                if known.insert(id.clone()) {
                     let title = value(entity, "title")
                         .or_else(|| value(entity, "name"))
                         .and_then(|v| v.as_str().map(str::to_owned))
@@ -235,7 +236,7 @@ impl Hub {
                         (previous.value.clone(), patch.value.clone())
                     };
                     let id = hash(&(key_of(patch), &previous.stamp, &patch.stamp));
-                    if !self.conflicts.iter().any(|c| c.id == id) {
+                    if known.insert(id.clone()) {
                         let title = value(entity, "title")
                             .or_else(|| value(entity, "name"))
                             .and_then(|v| v.as_str().map(str::to_owned))
@@ -268,7 +269,14 @@ impl Hub {
                 changed = true;
             }
         }
-        if self.conflicts.iter().filter(|c| !c.resolved).count() > 1000 {
+        // Count records: one long edited record can differ in many fields.
+        let unresolved: BTreeSet<_> = self
+            .conflicts
+            .iter()
+            .filter(|c| !c.resolved)
+            .map(|c| (&c.collection, &c.uid))
+            .collect();
+        if unresolved.len() > 10_000 {
             return Err(
                 "Накопилось много конфликтов. Разберите их в настройках синхронизации.".into(),
             );
@@ -441,7 +449,17 @@ impl Hub {
             .collect::<Vec<_>>();
         root.insert("financeCategories".into(), json!(finance));
         root.insert("nextId".into(), json!(ids.last().copied().unwrap_or(0) + 1));
+        // Two devices can spend the same money while apart. Version 0 makes the
+        // interface post the transactions again, in one order on every device,
+        // and mark the one that no longer fits the balance.
+        let posted = result.data["uiPreferences"]["financeLedgerVersion"] == 1;
+        if posted {
+            result.data["uiPreferences"]["financeLedgerVersion"] = json!(0);
+        }
         validate_workspace(&result).map_err(|e| e.to_string())?;
+        if posted && validate_finance_ledger(&result.data).is_ok() {
+            result.data["uiPreferences"]["financeLedgerVersion"] = json!(1);
+        }
         Ok(result)
     }
 }
@@ -878,6 +896,36 @@ impl Client {
             {
                 for preset in presets {
                     rewrite(&mut preset["selection"]);
+                }
+            }
+            // The exchange replaces numeric ids; keep the order and the drafts.
+            let moved = |collection: &str, id: &str| {
+                self.aliases
+                    .get(&format!("{collection}/{id}"))
+                    .map(|uid| numeric_id(uid))
+            };
+            if let Some(order) = prefs.get_mut("thoughtOrder").and_then(Value::as_array_mut) {
+                let mut seen = BTreeSet::new();
+                order.retain_mut(|id| {
+                    if let Some(next) = moved("thoughts", &id.to_string()) {
+                        *id = json!(next);
+                    }
+                    seen.insert(id.to_string())
+                });
+            }
+            if let Some(drafts) = prefs
+                .get_mut("databaseDrafts")
+                .and_then(Value::as_object_mut)
+            {
+                for (key, mut draft) in std::mem::take(drafts) {
+                    let next = match key.strip_prefix("project-") {
+                        Some(id) => moved("projects", id).map(|id| format!("project-{id}")),
+                        None => moved("archiveItems", &key).map(|id| id.to_string()),
+                    };
+                    if let Some(id) = moved("projects", &draft["originProjectId"].to_string()) {
+                        draft["originProjectId"] = json!(id);
+                    }
+                    drafts.entry(next.unwrap_or(key)).or_insert(draft);
                 }
             }
         }

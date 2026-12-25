@@ -233,8 +233,8 @@ pub(super) fn action(
         "fileImport" => {
             let content = args["content"]
                 .as_str()
-                .filter(|s| s.len() <= 110 * 1024 * 1024)
-                .ok_or("Выберите файл переноса до 110 МБ.")?;
+                .filter(|s| s.len() <= crate::encryption::LIMIT)
+                .ok_or("Выберите файл переноса до 160 МБ.")?;
             let bytes = crate::encryption::unseal(
                 content.as_bytes(),
                 Some(args["password"].as_str().unwrap_or("")),

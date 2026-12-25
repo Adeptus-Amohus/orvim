@@ -1,3 +1,4 @@
+import { errorText } from "./ui-language.js";
 export function installLicenseSettings(ctx, panel, ui) {
   const { make, action, services } = ctx,
     card = make("section", "settings-data-card about-card"),
@@ -17,7 +18,7 @@ export function installLicenseSettings(ctx, panel, ui) {
             await response.text(),
           );
         } catch (error) {
-          form.append(make("p", "connection-status", String(error)));
+          form.append(make("p", "connection-status", errorText(error)));
         }
       },
       "button",
@@ -60,7 +61,7 @@ export function installLicenseSettings(ctx, panel, ui) {
           );
           text.textContent = documents.join("\n\n");
         } catch (error) {
-          text.textContent = String(error);
+          text.textContent = errorText(error);
         }
         ctx.fitDialog();
       },

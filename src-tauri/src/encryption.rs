@@ -18,7 +18,7 @@ use zeroize::Zeroizing;
 static KEY: OnceLock<Zeroizing<[u8; 32]>> = OnceLock::new();
 static MIGRATION: Mutex<()> = Mutex::new(());
 const AAD: &[u8] = b"orvim-encrypted-backup-v1";
-const LIMIT: usize = 160 * 1024 * 1024;
+pub const LIMIT: usize = 160 * 1024 * 1024;
 type Result<T> = std::result::Result<T, String>;
 
 pub fn initialize(app: &tauri::AppHandle) -> Result<()> {
@@ -48,7 +48,8 @@ pub fn initialize(app: &tauri::AppHandle) -> Result<()> {
         .map_err(|_| "Хранилище уже открыто.".to_string())
 }
 pub fn initialize_recovery(app: &tauri::AppHandle) -> Result<()> {
-    if active() {
+    // Never replace a key that can still be read.
+    if active() || initialize(app).is_ok() {
         return Ok(());
     }
     let mut key = [0; 32];
@@ -89,6 +90,15 @@ pub fn plain(path: &Path) -> bool {
         .and_then(|mut f| f.read_exact(&mut head))
         .is_ok()
         && head == *b"SQLite format 3\0"
+}
+/// Recognises a protected copy by its first bytes.
+pub fn sealed(path: &Path) -> bool {
+    use std::io::Read;
+    let mut head = [0; 34];
+    fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && head == *br#"{"format":"orvim-encrypted-backup""#
 }
 pub fn open(path: &Path) -> Result<Connection> {
     #[cfg(test)]
@@ -417,6 +427,62 @@ mod tests {
                 document.data["thoughts"]
             );
         }
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn unreadable_copies_do_not_block_a_healthy_database() {
+        if std::env::var_os("ORVIM_ENCRYPTION_TEST_CHILD").is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "encryption::tests::unreadable_copies_do_not_block_a_healthy_database",
+                    "--exact",
+                    "--nocapture",
+                ])
+                .env("ORVIM_ENCRYPTION_TEST_CHILD", "1")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        KEY.set(Zeroizing::new([43; 32])).unwrap();
+        let root =
+            std::env::temp_dir().join(format!("orvim-unreadable-copies-{}", uuid::Uuid::new_v4()));
+        let (path, copies) = (root.join("main.sqlite3"), root.join("copies"));
+        fs::create_dir_all(&copies).unwrap();
+        let mut repo = crate::storage::Repository::open_with_backups(&path, &copies).unwrap();
+        let document = repo.load_workspace().unwrap();
+        drop(repo);
+        let copy = |name: &str, content: &[u8]| {
+            let path = copies.join(name);
+            fs::write(&path, content).unwrap();
+            path
+        };
+        let unfinished = copy("orvim-20261201T000000000-hourly-1.partial", b"{");
+        copy(
+            "orvim-20261201T000000001-before-version-2.sqlite3",
+            b"SQLite format 3\0damaged",
+        );
+        let plain_copy = copy("orvim-20261201T000000002-manual-3.json", b"{}");
+        let busy = copy("orvim-20261201T000000003-manual-4.json", b"{}");
+        #[cfg(windows)]
+        let lock = {
+            use std::os::windows::fs::OpenOptionsExt;
+            fs::OpenOptions::new()
+                .read(true)
+                .share_mode(0)
+                .open(&busy)
+                .unwrap()
+        };
+        let mut repo = crate::storage::Repository::open_with_backups(&path, &copies).unwrap();
+        assert!(repo.backup_error.is_some());
+        assert_eq!(repo.load_workspace().unwrap().data, document.data);
+        assert!(!unfinished.exists());
+        assert!(sealed(&plain_copy));
+        drop(repo);
+        #[cfg(windows)]
+        drop(lock);
+        drop(crate::storage::Repository::open_with_backups(&path, &copies).unwrap());
+        assert!(sealed(&busy));
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

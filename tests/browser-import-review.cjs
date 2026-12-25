@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const b = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const errors = [];
@@ -65,10 +65,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         testServices.googleLogin = async () => ({});
       }, width < 720);
       const open = async (tab) => {
-        await p
-          .locator('[data-open="settings-dialog"]:visible')
-          .first()
-          .click();
+        // A connection closed by the cross returns to the settings by itself.
+        if (!(await p.locator("#settings-dialog").isVisible()))
+          await p
+            .locator('[data-open="settings-dialog"]:visible')
+            .first()
+            .click();
         await p.locator("#settings-tab-connections").click();
         await p.locator(`[data-settings-connection="${tab}"]`).click();
         for (const details of await p

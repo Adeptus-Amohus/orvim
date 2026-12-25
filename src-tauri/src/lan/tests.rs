@@ -513,3 +513,225 @@ fn unauthenticated_frame_is_bounded() {
     stream.write_all(&100000u32.to_be_bytes()).unwrap();
     handle.join().unwrap();
 }
+/// What migrateFinance in finance-ledger.js does with one account.
+fn post_again(document: &mut WorkspaceDocument) {
+    let rows = document.data["financeLogs"].as_array_mut().unwrap();
+    let mut order: Vec<_> = rows.iter_mut().collect();
+    order.sort_by_key(|row| {
+        (
+            row["date"].as_str().unwrap().to_owned(),
+            row["postedAt"].as_i64(),
+            row["id"].as_i64(),
+        )
+    });
+    let mut balance = 0;
+    for row in order {
+        let amount = row["amount"].as_i64().unwrap();
+        if row["type"] == "income" {
+            balance += amount;
+        } else if balance < amount {
+            row["legacyFinance"] = json!(true);
+        } else {
+            balance -= amount;
+        }
+    }
+    document.data["uiPreferences"]["financeLedgerVersion"] = json!(1);
+}
+#[test]
+fn the_same_money_spent_on_two_devices_does_not_stop_the_exchange() {
+    let (mut a, mut b, mut hub) = (Client::default(), Client::default(), Hub::default());
+    let mut start = document("Учёт");
+    start.data["uiPreferences"] = json!({"financeLedgerVersion":1,"financeAccounts":[
+        {"key":"cash","name":"Наличные","currency":"KZT","from":"2026-10-01","opening":0}
+    ]});
+    start.data["financeLogs"] = json!([{
+        "id":3,"date":"2026-10-01","type":"income","amount":1000,"currency":"KZT",
+        "category":"Зарплата","note":"","accountKey":"cash","postedAt":1
+    }]);
+    let spend = |document: &mut WorkspaceDocument, amount: i64, posted: i64| {
+        let id = document.data["nextId"].as_i64().unwrap();
+        document.data["nextId"] = json!(id + 1);
+        document.data["financeLogs"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "id":id,"date":"2026-10-02","type":"expense","amount":amount,"currency":"KZT",
+                "category":"Питание","note":"","accountKey":"cash","postedAt":posted
+            }));
+    };
+    let mut pc = roundtrip(&mut a, &mut hub, &start);
+    let mut phone = roundtrip(&mut b, &mut hub, &pc);
+    spend(&mut pc, 500, 20);
+    spend(&mut phone, 800, 10);
+    validate_workspace(&pc).unwrap();
+    validate_workspace(&phone).unwrap();
+    let pc = roundtrip(&mut a, &mut hub, &pc);
+    assert_eq!(pc.data["uiPreferences"]["financeLedgerVersion"], 1);
+    let mut phone = roundtrip(&mut b, &mut hub, &phone);
+    let mut pc = roundtrip(&mut a, &mut hub, &pc);
+    for document in [&mut phone, &mut pc] {
+        assert_eq!(document.data["financeLogs"].as_array().unwrap().len(), 3);
+        assert_eq!(document.data["uiPreferences"]["financeLedgerVersion"], 0);
+        validate_workspace(document).unwrap();
+        post_again(document);
+        validate_workspace(document).unwrap();
+    }
+    assert_eq!(phone.data["financeLogs"], pc.data["financeLogs"]);
+    // Both mark the same transaction, so nothing is left to choose.
+    let pc = roundtrip(&mut a, &mut hub, &pc);
+    let phone = roundtrip(&mut b, &mut hub, &phone);
+    let pc = roundtrip(&mut a, &mut hub, &pc);
+    assert!(hub.conflicts.is_empty());
+    assert_eq!(phone.data["financeLogs"], pc.data["financeLogs"]);
+    assert_eq!(phone.data["uiPreferences"]["financeLedgerVersion"], 1);
+    assert_eq!(pc.data["uiPreferences"]["financeLedgerVersion"], 1);
+    let outside: Vec<_> = pc.data["financeLogs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["legacyFinance"] == true)
+        .map(|row| row["amount"].as_i64())
+        .collect();
+    assert_eq!(outside, [Some(500)]);
+
+    // An ordinary save still explains what is missing.
+    let mut short = start.clone();
+    short.data["nextId"] = json!(4);
+    spend(&mut short, 1200, 2);
+    assert_eq!(
+        validate_workspace(&short).unwrap_err().to_string(),
+        "На счёте «Наличные» не хватает 200.00 KZT для операции от 02.10.2026 на 1200.00 KZT. Добавьте доход или исправьте эту операцию."
+    );
+}
+#[test]
+fn thought_order_and_drafts_follow_records_when_ids_are_canonicalized() {
+    let (mut client, mut hub) = (Client::default(), Hub::default());
+    let mut original = document("Порядок");
+    original.data["thoughts"] = json!([
+        {"id":3,"title":"Первая","body":"Текст","context":"Личное","date":"2026-10-07"},
+        {"id":4,"title":"Вторая","body":"Текст","context":"Личное","date":"2026-10-07"}
+    ]);
+    original.data["archiveItems"] = json!([{"id":5,"name":"Книга","category":"Книги","date":"2026-10-07","rating":4.5,"review":""}]);
+    original.data["uiPreferences"] = json!({"thoughtOrder":[4,3],"databaseDrafts":{
+        "new":{"name":"Новая"},"5":{"name":"Правка"},"project-2":{"name":"Материал","originProjectId":2}
+    }});
+    let merged = roundtrip(&mut client, &mut hub, &original);
+    let id = |collection: &str, name: &str| {
+        merged.data[collection]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["title"] == name || row["name"] == name)
+            .unwrap()["id"]
+            .clone()
+    };
+    let (project, book) = (id("projects", "Поездка"), id("archiveItems", "Книга"));
+    let expected = json!([id("thoughts", "Вторая"), id("thoughts", "Первая")]);
+    let drafts = &merged.data["uiPreferences"]["databaseDrafts"];
+    assert_eq!(merged.data["uiPreferences"]["thoughtOrder"], expected);
+    assert_eq!(drafts.as_object().unwrap().len(), 3);
+    assert_eq!(drafts["new"]["name"], "Новая");
+    assert_eq!(drafts[book.to_string()]["name"], "Правка");
+    assert_eq!(
+        drafts[format!("project-{project}")],
+        json!({"name":"Материал","originProjectId":project})
+    );
+    let again = roundtrip(&mut client, &mut hub, &merged);
+    assert_eq!(again.data["uiPreferences"], merged.data["uiPreferences"]);
+}
+#[test]
+fn many_different_fields_of_few_records_do_not_stop_the_exchange() {
+    let (mut a, mut b, mut hub) = (Client::default(), Client::default(), Hub::default());
+    let fill = |document: &mut WorkspaceDocument, value: &str| {
+        for row in document.data["tasks"].as_array_mut().unwrap() {
+            for field in 0..600 {
+                row[format!("field{field}")] = json!(value);
+            }
+        }
+    };
+    let mut start = document("Первая");
+    start.data["tasks"].as_array_mut().unwrap().push(
+        json!({"id":3,"title":"Вторая","context":"Поездка","date":"2026-10-07","done":false}),
+    );
+    fill(&mut start, "общее");
+    let mut pc = roundtrip(&mut a, &mut hub, &start);
+    let mut phone = roundtrip(&mut b, &mut hub, &pc);
+    fill(&mut pc, "ПК");
+    fill(&mut phone, "телефон");
+    roundtrip(&mut a, &mut hub, &pc);
+    let phone = roundtrip(&mut b, &mut hub, &phone);
+    assert_eq!(phone.data["tasks"].as_array().unwrap().len(), 2);
+    assert_eq!(hub.conflicts.iter().filter(|c| !c.resolved).count(), 1200);
+}
+#[test]
+fn paired_pc_is_looked_for_only_at_another_address() {
+    let found = json!({"devices":[
+        {"id":"other","address":"192.168.1.20:42673"},
+        {"id":"pc","address":"8.8.8.8:42673"},
+        {"id":"pc","address":"192.168.1.30:42673"}
+    ]});
+    assert_eq!(
+        other_address(&found, "pc", "192.168.1.12:42673"),
+        Some("192.168.1.30:42673".parse().unwrap())
+    );
+    assert_eq!(other_address(&found, "pc", "192.168.1.30:42673"), None);
+    assert_eq!(other_address(&found, "lost", "192.168.1.12:42673"), None);
+    assert_eq!(other_address(&json!({}), "pc", "192.168.1.12:42673"), None);
+}
+#[test]
+fn device_that_does_not_read_the_answer_does_not_block_the_others() {
+    use std::io::Read;
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let mut profile = HostProfile::default();
+    let peer = Peer {
+        id: Uuid::new_v4().to_string(),
+        ..profile.local.clone()
+    };
+    profile.peers.push(peer.clone());
+    // A deleted record: large on the wire, absent from the document.
+    let stamp = json!({"clock":1,"device":"pc"});
+    let hub = json!({"generation":1,"clock":1,"conflicts":[],"entities":{"thoughts/large":{
+        "collection":"thoughts","uid":"large","fields":{
+            "_deleted":{"stamp":stamp,"value":true},
+            "_padding":{"stamp":stamp,"value":"x".repeat(12 * 1024 * 1024)}
+        }
+    }}});
+    let data = Arc::new(Mutex::new(HostData {
+        profile,
+        code: None,
+        expires: 0,
+        attempts: 0,
+        hub: serde_json::from_value(hub).unwrap(),
+    }));
+    let stop = Arc::new(AtomicBool::new(false));
+    spawn_server(
+        listener,
+        data.clone(),
+        stop.clone(),
+        std::env::temp_dir().join(format!("orvim-unread-{}.sqlite3", Uuid::new_v4())),
+        Arc::new(|_| Ok(())),
+    );
+    let mut stream = wire::connect(address).unwrap();
+    let hello = json!({"protocol":PROTOCOL,"operation":"sync","peer":peer.id});
+    wire::write(&mut stream, &hello).unwrap();
+    let request = wire::Request {
+        challenge: wire::read_small(&mut stream).unwrap()["challenge"]
+            .as_str()
+            .unwrap()
+            .to_owned(),
+        device: peer.id.clone(),
+        generation: 0,
+        patches: vec![],
+        resolve: None,
+    };
+    let context = format!("LifeOS LAN request v1 {}", peer.id);
+    let request = wire::seal(&peer.key, &context, &request).unwrap();
+    wire::write(&mut stream, &request).unwrap();
+    let mut length = [0; 4];
+    stream.read_exact(&mut length).unwrap();
+    assert!(u32::from_be_bytes(length) > 12 * 1024 * 1024);
+    assert!(data.try_lock().is_ok());
+    stop.store(true, Ordering::SeqCst);
+}

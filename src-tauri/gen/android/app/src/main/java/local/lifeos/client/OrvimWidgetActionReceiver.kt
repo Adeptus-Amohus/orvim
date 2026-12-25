@@ -10,6 +10,12 @@ import org.json.JSONObject
 class OrvimWidgetActionReceiver:BroadcastReceiver(){
   override fun onReceive(context:Context,intent:Intent){
     val payload=OrvimWidgets.takeAction(context,intent) ?: return
+    // The name of a task without a time. Its list can only send broadcasts, so that a tick there opens no window.
+    val task=intent.getStringExtra("widgetEditItem")
+    if(payload.optString("action")=="rows" && task!=null){
+      context.startActivity(OrvimWidgets.intent(context,intent.getIntExtra("widgetId",0),"item").putExtra("widgetEditItem",task))
+      return
+    }
     val pending=goAsync()
     Thread{
       try{

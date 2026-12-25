@@ -1,0 +1,7 @@
+<!-- An hour with records for launchers that ignore taps inside nested layouts (before Android 12). -->
+<android.widget.FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+  <include layout="@layout/widget_schedule_hour"/>
+  <android.widget.FrameLayout android:id="@+id/widget_touch" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="43dp">
+    <android.widget.FrameLayout android:id="@+id/widget_touch_check" android:layout_width="40dp" android:layout_height="wrap_content" android:minHeight="44dp"/>
+  </android.widget.FrameLayout>
+</android.widget.FrameLayout>

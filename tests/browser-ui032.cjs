@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const b = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const errors = [];
@@ -141,7 +141,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
                 check(
                   (
                     await p.locator(".life-tracking-value").innerText()
-                  ).includes("73.4"),
+                  ).includes("73,4"),
                   "weight persisted",
                 );
                 await overflow("weight");

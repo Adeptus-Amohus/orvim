@@ -103,9 +103,10 @@ try {
     }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator('[data-project-view="board"]').click();
-  // A real pointer drag between stages, on synthetic records.
+  // A real pointer drag between stages, on synthetic records. With a mouse the
+  // card itself is dragged: there is no separate handle.
   const handle = page
-    .locator('.project-column[data-stage="planned"] .project-drag-handle')
+    .locator('.project-column[data-stage="planned"] .project-card-title')
     .first();
   const target = page.locator('.project-column[data-stage="active"]');
   const a = await handle.boundingBox(),

@@ -1,5 +1,6 @@
 // Optional metadata extends existing records without rewriting their identifiers.
 import { ledgerError } from "./finance-ledger.js";
+import { searchable } from "./search-highlight.js";
 export const foodNumbers = ["calories", "protein", "fat", "carbs"];
 export const roundAmount = (value) => Math.round(value * 100) / 100;
 
@@ -62,16 +63,26 @@ export function foodPortion(values, grams, basis) {
 
 export function searchFragment(text, query, radius = 65) {
   const value = String(text || "");
-  const index = value
-    .toLocaleLowerCase()
-    .indexOf(String(query).toLocaleLowerCase());
-  if (index < 0) return value.slice(0, radius * 2);
+  const index = searchable(value).indexOf(searchable(query));
+  if (index < 0)
+    return value.length > radius * 2
+      ? value.slice(0, radius * 2).trimEnd() + "…"
+      : value;
   const start = Math.max(0, index - radius),
     end = Math.min(value.length, index + query.length + radius);
   return (
     (start ? "…" : "") +
     value.slice(start, end).replace(/\s+/g, " ") +
     (end < value.length ? "…" : "")
+  );
+}
+/** The title is shown, and marked, above: its words are not repeated in the text below. */
+export function searchSnippet(title, text, query) {
+  const value = String(text || "").trim(),
+    name = String(title || "").trim();
+  return searchFragment(
+    (name && value.startsWith(name) ? value.slice(name.length) : value).trim(),
+    query,
   );
 }
 

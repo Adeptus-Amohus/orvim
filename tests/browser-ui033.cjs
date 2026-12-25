@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const errors = [];
@@ -195,6 +195,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
           (await page.locator("#thoughts-list .thought-feed-note").count()) ===
             1,
           "search reaches notes outside first batch",
+        );
+        check(
+          (await page
+            .locator("#thoughts-list .thought-feed-note-title mark")
+            .textContent()) === "Мысль 0",
+          "the found words are marked in the title",
         );
         await page.locator("#thoughts-list .thought-feed-note").click();
         check(

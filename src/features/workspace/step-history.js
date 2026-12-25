@@ -34,6 +34,7 @@ export function installStepHistory(ctx, host, onSelect) {
     keepSelectionPosition = false,
     alignmentNeeded = true,
     previousWidth = 0,
+    lastVisibleDay = "",
     frame = 0,
     edgeTimer = 0,
     wheelTimer = 0,
@@ -58,6 +59,7 @@ export function installStepHistory(ctx, host, onSelect) {
     if (!viewport.clientWidth) return;
     const nodes = visible();
     if (!nodes.length) return;
+    lastVisibleDay = nodes.at(-1).dataset.stepDay;
     const format = dateFormat(ctx.displayLocale(), {
       day: "numeric",
       month: "short",
@@ -316,8 +318,18 @@ export function installStepHistory(ctx, host, onSelect) {
     const width = viewport.clientWidth;
     if (!width) return;
     if (alignmentNeeded) alignSelection();
-    else if (previousWidth && width !== previousWidth)
-      viewport.scrollLeft *= width / previousWidth;
+    else if (previousWidth && width !== previousWidth) {
+      // The browser has already clamped scrollLeft to the new width, so scaling
+      // it would jump to older weeks. Keep the same last day in view instead.
+      const node = buttons().find(
+        (button) => button.dataset.stepDay === lastVisibleDay,
+      );
+      if (node)
+        viewport.scrollTo({
+          left: Math.max(0, node.offsetLeft + node.offsetWidth - width),
+          behavior: "instant",
+        });
+    }
     previousWidth = width;
     paintPeriod();
   };

@@ -216,7 +216,7 @@ try {
   await p.waitForFunction(
     () => !document.querySelector("#backup-preview").hidden,
   );
-  await p.locator("#backup-preview button").evaluate((e) => e.click());
+  await p.locator("#backup-preview .button-primary").evaluate((e) => e.click());
   await p.waitForFunction(
     () => document.querySelector("#backup-preview").hidden,
   );
@@ -267,7 +267,10 @@ try {
   await phone.locator('[data-page="life"]:visible').first().click();
   await phone.locator('[data-life-tab="finances"]:visible').click();
   const mobileHistory = phone.locator(".finance-journal-history");
-  await mobileHistory.scrollIntoViewIfNeeded();
+  // The lower menu covers the edge of the screen: bring the list above it.
+  await mobileHistory.evaluate((node) =>
+    node.scrollIntoView({ block: "center" }),
+  );
   const bounds = await mobileHistory.boundingBox(),
     cdp = await mobile.newCDPSession(phone);
   const start = {

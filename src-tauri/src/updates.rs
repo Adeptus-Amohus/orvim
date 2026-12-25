@@ -325,6 +325,24 @@ fn check_public_release() -> Result<Value> {
     )
 }
 
+/// Removes packages of installed and earlier versions, by our own names only.
+fn clear_old(root: &Path, keep: &str) {
+    let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+    let ends = ["exe", "apk", "partial"].map(|kind| format!("-{}.{kind}", target()));
+    for entry in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let old = name.strip_prefix("orvim-").is_some_and(|name| {
+            ends.iter()
+                .filter_map(|end| name.strip_suffix(end.as_str()))
+                .any(|version| {
+                    version != keep && semver::Version::parse(version).is_ok_and(|v| v <= current)
+                })
+        });
+        if old && entry.file_type().is_ok_and(|kind| kind.is_file()) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
 fn download(app: &tauri::AppHandle, service: &Updates, version: &str) -> Result<Value> {
     let release = selected(&manifest(app, service)?, version)?;
     let package = &release.platforms[&target()];
@@ -333,6 +351,7 @@ fn download(app: &tauri::AppHandle, service: &Updates, version: &str) -> Result<
         return Ok(json!({"downloaded":true,"version":version}));
     }
     std::fs::create_dir_all(root(app)?).map_err(|e| e.to_string())?;
+    clear_old(&root(app)?, version);
     let partial = path.with_extension("partial");
     let result = (|| {
         let client = reqwest::blocking::Client::builder()
@@ -499,6 +518,31 @@ mod tests {
             result.get("releases").is_none(),
             "unsigned API metadata must not authorize installation"
         );
+    }
+    #[test]
+    fn only_packages_of_earlier_versions_are_cleared() {
+        let root = std::env::temp_dir().join(format!("orvim-updates-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&root).unwrap();
+        let package = |version: &str, kind: &str| format!("orvim-{version}-{}.{kind}", target());
+        let old = [
+            package("0.0.1", "exe"),
+            package("0.0.2", "partial"),
+            package(env!("CARGO_PKG_VERSION"), "apk"),
+        ];
+        let kept = [
+            package("0.0.3", "exe"),
+            package("999.0.0", "exe"),
+            "manifest.json".into(),
+            "orvim-0.0.1-notes.exe".into(),
+            format!("other-0.0.1-{}.exe", target()),
+        ];
+        for name in old.iter().chain(&kept) {
+            std::fs::write(root.join(name), "x").unwrap();
+        }
+        clear_old(&root, "0.0.3");
+        assert!(old.iter().all(|name| !root.join(name).exists()));
+        assert!(kept.iter().all(|name| root.join(name).exists()));
+        std::fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn only_authentic_manifest_and_matching_package_are_accepted() {

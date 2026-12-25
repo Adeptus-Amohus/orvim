@@ -1,0 +1,1013 @@
+/* Schedule blocks: the tick, name and time share one centre line. The label
+   stays inside the visible part of a long event while the day scrolls. */
+#life-os-workspace .event:not(.event-cluster) {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow: clip;
+}
+#life-os-workspace .event > .event-completion {
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  align-self: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 44px;
+  max-height: 100%;
+  padding: 0 0 0 4px;
+}
+#life-os-workspace .event .event-open {
+  display: flex;
+  align-items: center;
+  padding: 0 34px 0 2px;
+  overflow: visible;
+  text-overflow: clip;
+}
+#life-os-workspace .event .event-label {
+  /* Same box as the tick, so both keep one centre line while stuck. */
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  min-width: 0;
+  max-width: 100%;
+  height: 44px;
+  max-height: 100%;
+  overflow: hidden;
+}
+#life-os-workspace .event .event-label > span {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0 4px;
+  /* Keeps the "now" line from striking the text through. */
+  background: var(--lo-event-fill, var(--lo-accent-soft));
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#life-os-workspace .event .event-time {
+  color: var(--lo-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+#life-os-workspace .event[data-done="true"] .event-open {
+  text-decoration: none;
+}
+#life-os-workspace .event[data-done="true"] .event-name {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* With a mouse the row itself is dragged, so handles would only be noise.
+   Touch screens keep them: there they prevent accidental moves. */
+@media (hover: hover) and (pointer: fine) {
+  #life-os-workspace
+    :is(
+      .task-drag,
+      .event-grip,
+      #projects-screen .project-drag-handle,
+      .thought-feed-note[data-pinned="false"] .thought-order-grip
+    ) {
+    display: none;
+  }
+  /* Still reachable with Tab, where the arrow keys move the row. */
+  #life-os-workspace
+    :is(.exercise-order-handle, .db-collection-handle):not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #life-os-workspace
+    :is(
+      .task,
+      .event:not(.event-cluster),
+      .project-board-card,
+      .thought-feed-note[data-pinned="false"],
+      .db-collection-row,
+      [data-exercise-order-key]
+    ) {
+    cursor: grab;
+  }
+  #life-os-workspace .event .event-open {
+    cursor: inherit;
+    padding-right: 8px;
+  }
+  #life-os-workspace
+    :is(
+      [data-calendar-dragging="true"],
+      .exercise-order-dragging,
+      .db-collection-dragging
+    ) {
+    cursor: grabbing;
+  }
+  #life-os-workspace .event-resize::after {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+  #life-os-workspace .event:is(:hover, :focus-within) .event-resize::after {
+    opacity: 0.6;
+  }
+}
+
+/* Symbols of small square buttons sit exactly in the middle. */
+#life-os-workspace :is(.ai-open, #water-settings) {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#life-os-workspace :is(.ai-open, #water-settings) svg {
+  width: 18px;
+  height: 18px;
+}
+#life-os-workspace .thought-feed-capture-footer small {
+  margin-left: auto;
+}
+
+/* Small text stays readable: nothing under 11px. */
+#life-os-workspace
+  :is(
+    #ai-dialog .ai-compose-hint,
+    .food-source-label,
+    .training-previous,
+    .thought-draft-status,
+    .tasks .task-context,
+    .home-thoughts .thought-card-copy small,
+    .calendar-day-label,
+    .training-step-period,
+    .training-inline-name small,
+    .training-day small,
+    .project-stage-count,
+    .finance-type-badge,
+    .life-core-caption
+  ) {
+  font-size: 11px;
+}
+
+/* Month maps: numbers keep their contrast on every shade. */
+#life-os-workspace :is(.mood-month-grid, .sleep-month-grid) .life-weekday {
+  text-align: center;
+  color: var(--lo-muted);
+  font-size: 11px;
+}
+#life-os-workspace .life-day-cell[data-level="3"] {
+  --day-fill: color-mix(in srgb, var(--lo-accent) 42%, var(--lo-surface));
+}
+#life-os-workspace .life-day-cell[data-level="4"] {
+  --day-fill: color-mix(in srgb, var(--lo-accent) 78%, var(--lo-surface));
+}
+#life-os-workspace .life-day-cell[data-level="5"] {
+  --day-fill: var(--lo-accent);
+}
+#life-os-workspace
+  :is(
+    .life-day-cell[data-level="4"],
+    .life-day-cell[data-level="5"],
+    .month-day[data-level="4"]
+  ) {
+  color: var(--lo-on-accent);
+  font-weight: 600;
+}
+#life-os-workspace .month-day[data-level="4"] * {
+  color: inherit;
+}
+/* The colour made for the pure accent may be lost on a mixed shade. There the
+   number is black or white, whichever has more contrast. */
+@supports (color: lch(from red calc((49.44 - l) * infinity) 0 0)) {
+  #life-os-workspace:not([data-palette="sun"]) .month-day[data-level="4"],
+  #life-os-workspace[data-rendered-appearance="light"]:not([data-palette="sun"])
+    .life-day-cell:is([data-level="4"], [data-level="5"]),
+  #life-os-workspace[data-palette="custom"]
+    :is(.month-day, .life-day-cell):is(
+      [data-level="3"],
+      [data-level="4"],
+      [data-level="5"]
+    ) {
+    color: lch(from var(--day-fill) calc((49.44 - l) * infinity) 0 0);
+  }
+  /* A touch darker, so that white numbers stay on the full red and blue. */
+  #life-os-workspace[data-rendered-appearance="light"]:is(
+      [data-palette="scarlet"],
+      [data-palette="winter"]
+    )
+    .life-day-cell[data-level="5"] {
+    --day-fill: color-mix(in srgb, var(--lo-accent) 94%, #000);
+  }
+}
+
+/* Disclosure arrows are drawn, not typed: a font may show "⌄" as a letter. */
+#life-os-workspace .sleep-entry-heading::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: solid var(--lo-muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#life-os-workspace #sleep-entry-disclosure[open] > summary::after {
+  content: "";
+  transform: translateY(2px) rotate(225deg);
+}
+#life-os-workspace #sleep-entry-status:not(:empty) {
+  margin-bottom: 12px;
+}
+
+/* Food log: the menu of a record is quiet and easy to hit. */
+#life-os-workspace #food-log .entity-more {
+  color: var(--lo-muted);
+  font-size: 21px;
+  line-height: 1;
+  min-width: 36px;
+  min-height: 36px;
+}
+
+/* Project bars of the week and month start on one line. */
+#life-os-workspace .project-load {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#life-os-workspace .project-load-name {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(28px, 1fr);
+}
+#life-os-workspace .project-load-name span:first-child {
+  min-width: 0;
+}
+#life-os-workspace .project-load strong {
+  min-width: 54px;
+}
+
+/* Finances: the heading shares the edge of the content under it. */
+@media (min-width: 721px) {
+  #life-os-workspace .life-panel-head:has(~ .finance-journal) {
+    width: min(760px, 100%);
+    margin-inline: auto;
+  }
+  #life-os-workspace .finance-journal-accounts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+#life-os-workspace .finance-account-name,
+#life-os-workspace .finance-account-card small {
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+#life-os-workspace .finance-account-form-title {
+  margin: 18px 0 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--lo-line);
+  font-size: 15px;
+}
+
+/* Workouts */
+#life-os-workspace .training-workout-progress[data-empty="true"] {
+  color: var(--lo-muted);
+}
+/* The timer, the arrow and the menu share the line of the name, also when the
+   workout is unfolded. Touch screens make the menu button taller. */
+#life-os-workspace .training-workout-row > button:last-child {
+  align-self: start;
+  margin-top: -6px;
+  translate: 0 calc(17px - 50%);
+}
+#life-os-workspace .training-workout-summary {
+  align-items: flex-start;
+}
+#life-os-workspace .training-workout-summary > .training-timer-icon {
+  margin-top: -5px;
+}
+#life-os-workspace .training-workout-summary > svg {
+  margin-top: 3px;
+}
+#life-os-workspace .training-exercise-picker > .field {
+  margin-bottom: 0;
+}
+
+/* Collections use the same tabs as projects. */
+#life-os-workspace .database-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--lo-soft);
+  border: 0;
+  border-radius: 12px;
+}
+#life-os-workspace .database-tabs button {
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--lo-muted);
+}
+#life-os-workspace .database-tabs button[aria-pressed="true"] {
+  background: var(--lo-surface);
+  box-shadow: 0 1px 3px #0001;
+  color: var(--lo-ink);
+}
+@media (max-width: 720px) {
+  #life-os-workspace .database-tabs button {
+    min-width: min-content;
+    padding: 10px;
+    font-size: 14px;
+    overflow-wrap: normal;
+  }
+}
+#life-os-workspace .project-show-more {
+  margin: 10px auto;
+  display: block;
+}
+
+/* Weekday names are written the same way in every calendar. */
+#life-os-workspace
+  :is(
+    .life-weekday,
+    .week-day-label,
+    .training-day small,
+    .mood-week-day small
+  ) {
+  text-transform: capitalize;
+}
+
+/* Sleep: the short summary sits next to its arrow, not in mid-air. */
+#life-os-workspace .sleep-entry-heading strong {
+  margin-right: auto;
+}
+
+/* Food names are the main text of their rows. */
+#life-os-workspace #food-log .food-log-copy {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* The reminder dot does not push the title off the centre of its card. */
+#life-os-workspace .state-title {
+  position: relative;
+  width: fit-content;
+  min-width: 0;
+  margin-inline: auto;
+}
+#life-os-workspace .state-title .reminder-dot {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin: 0 0 0 6px;
+  transform: translateY(-50%);
+}
+
+/* Workouts take the same width as the other sections. */
+#life-os-workspace .training-workspace {
+  width: 100%;
+}
+
+/* Every section starts at the same left edge as the page title. */
+#life-os-workspace .aux-screen {
+  width: 100%;
+}
+#life-os-workspace #completed-search {
+  min-width: min(260px, 100%);
+}
+
+/* Thoughts */
+/* The hint takes the free space before the button; without the hint, as on a
+   phone, the row itself keeps the button on the right. */
+#life-os-workspace .thought-feed-capture-footer {
+  justify-content: flex-end;
+}
+#life-os-workspace .thought-feed-capture-footer > button {
+  margin-left: 0;
+}
+#life-os-workspace .thought-feed-detail .thought-convert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+#life-os-workspace .thought-feed-detail .thought-convert > summary {
+  padding-left: 0;
+}
+#life-os-workspace .thought-feed-detail .thought-convert[open] > button {
+  margin: 0;
+}
+
+#life-os-workspace .thought-feed-detail .db-material-heading .text-button {
+  font-size: 12px;
+  color: var(--lo-muted);
+}
+
+/* A 360 px phone, also one with a wide system font: the search shares its line
+   with the settings button, the view switch and "Add task" take the next one. */
+@media (max-width: 400px) {
+  #life-os-workspace #projects-screen .project-search-field {
+    order: -4;
+    flex: 1 1 0;
+    min-width: 150px;
+    margin-right: 0;
+  }
+  #life-os-workspace #projects-screen .project-workflow-open {
+    order: -3;
+  }
+  #life-os-workspace #projects-screen #project-task-add {
+    margin-left: auto;
+  }
+  #life-os-workspace .training-day-navigation {
+    gap: 4px;
+  }
+  #life-os-workspace .training-day-navigation .control-trigger {
+    gap: 6px;
+  }
+  #life-os-workspace .training-day-navigation .training-icon-button {
+    width: 30px;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+  #life-os-workspace .training-day-navigation .training-scope {
+    padding-inline: 10px;
+  }
+}
+/* A long note under a task shows its beginning, the task itself opens it whole. */
+#life-os-workspace .tasks .task-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+@media (max-width: 600px) {
+  /* The finger still gets 44 px of the handle, the words get the empty part. */
+  #life-os-workspace .tasks .task > .task-drag {
+    margin-inline: -8px -14px;
+  }
+  /* Three buttons in one line: each takes the width of its own words. */
+  #life-os-workspace .training-toolbar .training-actions button {
+    flex: 1 1 auto;
+    padding-inline: 9px;
+  }
+  /* Events that share a line leave the place to the name. The hours beside them
+     tell the time, and a tap opens the rest. */
+  #life-os-workspace .event[data-shared] > .event-completion {
+    flex-basis: 28px;
+    width: 28px;
+    padding: 0 0 0 3px;
+  }
+  #life-os-workspace .event[data-shared] > .event-completion svg {
+    width: 20px;
+    height: 20px;
+  }
+  #life-os-workspace .event[data-shared] .event-open {
+    padding-right: 20px;
+  }
+  #life-os-workspace .event[data-shared] .event-grip {
+    width: 20px;
+    min-width: 0;
+  }
+  #life-os-workspace .event[data-shared] .event-time {
+    display: none;
+  }
+  #life-os-workspace .event[data-shared] .event-label > .event-name {
+    display: -webkit-box;
+    padding: 0 2px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+@media (max-width: 400px) {
+  #life-os-workspace .event[data-shared="crowded"] .event-grip {
+    display: none;
+  }
+  #life-os-workspace .event[data-shared="crowded"] .event-open {
+    padding: 0;
+  }
+  #life-os-workspace .event[data-shared="crowded"] > .event-completion {
+    flex-basis: 25px;
+    width: 25px;
+    padding: 0;
+  }
+}
+/* On the narrowest screens the name needs the whole column; such an event is
+   ticked off in its window. */
+@media (max-width: 340px) {
+  #life-os-workspace .event[data-shared="crowded"] > .event-completion {
+    display: none;
+  }
+  #life-os-workspace .event[data-shared="crowded"] .event-open {
+    padding-left: 4px;
+  }
+}
+/* On a phone the stage goes under the name of a task: beside it the name would
+   stand in a column of syllables. */
+@media (max-width: 420px) {
+  #life-os-workspace #projects-screen .project-table .project-board-card {
+    grid-template-columns: minmax(0, 1fr) 36px 44px;
+  }
+  #life-os-workspace #projects-screen .project-table .project-status-control {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+    width: 120px;
+    margin-left: 28px;
+  }
+  #life-os-workspace #projects-screen .project-table .project-priority-control {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #life-os-workspace #projects-screen .project-table .project-drag-handle {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+/* A hint that does not fit ends with dots. */
+#life-os-workspace input:placeholder-shown {
+  text-overflow: ellipsis;
+}
+/* Seven days do not fit beside the total on a phone. */
+@media (max-width: 420px) {
+  #life-os-workspace .training-step-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phone header: the three buttons share the line with the title and move
+   under it only when enlarged text leaves no room. */
+@media (max-width: 720px) {
+  #life-os-workspace .header {
+    align-items: center;
+    gap: 8px;
+  }
+  #life-os-workspace .header-heading {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+  #life-os-workspace .header-actions {
+    width: auto;
+    margin-left: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  #life-os-workspace .header h1 {
+    font-size: clamp(20px, 6.2vw, 28px);
+    white-space: nowrap;
+  }
+  #life-os-workspace .header .date {
+    white-space: nowrap;
+  }
+  /* The time range may take two lines so the row itself stays one. When even
+     its words do not fit, as with enlarged text, the buttons go under it. */
+  #life-os-workspace #range-caption {
+    flex: 1 1 min-content;
+    min-width: min-content;
+    white-space: normal;
+  }
+}
+
+/* The name opens its editor: a small pencil says so. */
+#life-os-workspace
+  :is(#project-name, #archive-category-title)[data-editable="true"]::after {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-left: 8px;
+  vertical-align: -1px;
+  background: var(--lo-muted);
+  opacity: 0.75;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.17 6.81a1 1 0 0 0-3.98-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z'/%3E%3Cpath d='m15 5 4 4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+#life-os-workspace
+  :is(#project-name, #archive-category-title)[data-editable="true"]:is(
+    :hover,
+    :focus-visible
+  )::after {
+  background: var(--lo-ink);
+  opacity: 1;
+}
+
+/* Windows */
+#life-os-workspace .life-tracking-period button[aria-pressed="true"] {
+  background: var(--lo-accent-soft);
+  border-color: var(--lo-accent);
+  color: var(--lo-accent-text);
+}
+#life-os-workspace .training-actions-list .button {
+  text-align: left;
+  min-height: 44px;
+  padding-inline: 14px;
+}
+#life-os-workspace[data-rendered-appearance="light"]
+  .collection-delete-from-editor {
+  color: #a83132;
+}
+#life-os-workspace[data-rendered-appearance="dark"]
+  .collection-delete-from-editor {
+  color: #ff9295;
+}
+#life-os-workspace .collection-status-field {
+  align-content: end;
+}
+#life-os-workspace .collection-status-row .collection-status-field > * {
+  margin: 0;
+}
+#life-os-workspace .collection-status-row input {
+  height: 40px;
+}
+#life-os-workspace .body-weight-chart small {
+  display: block;
+  margin-top: 4px;
+}
+
+/* Long account names wrap around the radio mark, not beside an empty column. */
+#life-os-workspace .finance-payment-option {
+  padding: 12px;
+  align-content: start;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+#life-os-workspace .finance-payment-option > strong {
+  font-size: 14px;
+  line-height: 1.35;
+}
+#life-os-workspace .finance-payment-option > strong::before {
+  content: "";
+  float: right;
+  width: 28px;
+  height: 20px;
+}
+/* Enlarged text gets wider cards. "ch" is measured on the drawn font, so it
+   follows the text size of the phone too. */
+#life-os-workspace .finance-payment-options {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(max(135px, 15ch), 100%), 1fr)
+  );
+}
+
+/* A one-line title is easier to hit; the row keeps its height. */
+#life-os-workspace #projects-screen .project-card-title .project-item-name {
+  position: relative;
+}
+#life-os-workspace
+  #projects-screen
+  .project-card-title
+  .project-item-name::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+/* Restoring a file: text and buttons do not stick together. The answer belongs
+   to the row above it, so the line between the rows comes after the answer. */
+#life-os-workspace .backup-restore-preview {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  border-bottom: 1px solid var(--lo-line);
+  scroll-margin-block: 20px;
+}
+#life-os-workspace .backup-restore-preview:has(> :not([hidden], :empty)) {
+  padding-bottom: 16px;
+}
+#life-os-workspace .backup-restore-preview > .backup-preview {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 14px;
+  font-size: 13px;
+}
+#life-os-workspace .backup-restore-preview p {
+  margin: 0;
+}
+#life-os-workspace .backup-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+
+/* Arrows are letters of the font: at the size of a caption they are specks. */
+#life-os-workspace :is(.workflow-order, .life-option-row) > .button,
+#life-os-workspace .project-sort-direction {
+  font-size: 16px;
+  line-height: 1;
+}
+/* Stages and priorities: on a phone each takes two lines. */
+@media (max-width: 720px) {
+  #life-os-workspace .workflow-row {
+    align-items: center;
+    row-gap: 6px;
+    padding-block: 10px;
+  }
+  #life-os-workspace .workflow-row + .workflow-row {
+    border-top: 1px solid var(--lo-line);
+  }
+  #life-os-workspace .workflow-row :is(.workflow-final, .workflow-rank) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  #life-os-workspace .workflow-row .workflow-order {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: end;
+  }
+}
+
+/* One quiet scroll bar for the mouse: thin, without arrows, so it neither cuts
+   the round corners of windows nor competes with the content. Phones keep their
+   own overlay bars. */
+@media (hover: hover) and (pointer: fine) {
+  html {
+    /* The header stays in place between short and long pages. */
+    scrollbar-gutter: stable;
+    /* The strip under the bar has the colour of the page (--lo-bg). */
+    background: light-dark(#f3f5f7, #101317);
+  }
+  /* The standard properties switch the drawn bars off in Chromium. */
+  #life-os-workspace
+    :is(
+      .task-list,
+      .project-column-body,
+      .db-reference-list,
+      .steps-stat-graph,
+      .training-plan-list,
+      .rounded-options,
+      .finance-category-options,
+      #goals-list
+    ) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  html::-webkit-scrollbar,
+  #life-os-workspace *::-webkit-scrollbar,
+  #life-os-workspace :is(.task-list, .steps-stat-graph)::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+    background: transparent;
+  }
+  #life-os-workspace
+    :is(
+      .timeline-window,
+      .training-step-week,
+      .training-days
+    )::-webkit-scrollbar {
+    display: none;
+  }
+  html::-webkit-scrollbar-button,
+  #life-os-workspace *::-webkit-scrollbar-button {
+    display: none;
+  }
+  html::-webkit-scrollbar-track,
+  html::-webkit-scrollbar-corner,
+  #life-os-workspace *::-webkit-scrollbar-corner,
+  #life-os-workspace *::-webkit-scrollbar-track,
+  #life-os-workspace
+    :is(.task-list, .steps-stat-graph)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  /* The bar of a tall window starts after its round corners. */
+  #life-os-workspace .dialog::-webkit-scrollbar-track {
+    margin-block: 12px;
+  }
+  html::-webkit-scrollbar-thumb,
+  #life-os-workspace *::-webkit-scrollbar-thumb,
+  #life-os-workspace
+    :is(.task-list, .steps-stat-graph)::-webkit-scrollbar-thumb {
+    min-height: 40px;
+    min-width: 40px;
+    border: 3px solid transparent;
+    border-radius: 10px;
+    background: rgb(128 138 148 / 55%) padding-box;
+  }
+  html::-webkit-scrollbar-thumb:hover,
+  #life-os-workspace *::-webkit-scrollbar-thumb:hover,
+  #life-os-workspace
+    :is(.task-list, .steps-stat-graph)::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(128 138 148 / 85%);
+  }
+}
+
+/* A large window is filled to the bottom: lists do not scroll inside a card
+   while a third of the screen below it stays empty. */
+@media (min-width: 1000px) {
+  #life-os-workspace {
+    /* Header line and the two paddings of .main around a page. */
+    --lo-page-frame: calc(73px + 2 * clamp(16px, 2.4vw, 42px));
+  }
+  #life-os-workspace .workspace {
+    min-height: max(530px, calc(100dvh - var(--lo-page-frame)));
+  }
+  #life-os-workspace #life-screen:not(:has(.life-detail-header:not([hidden]))) {
+    min-height: calc(100dvh - var(--lo-page-frame));
+  }
+  #life-os-workspace .project-column-body {
+    max-height: max(520px, calc(100dvh - 570px));
+  }
+}
+/* The link belongs to the cards, so it stands at their edge. */
+#life-os-workspace .life-customize-button {
+  margin-right: max(0px, calc((100% - 1360px) / 2));
+}
+
+/* On a phone the stretching line lies on the edge of the event, not under the
+   digits of its time. */
+@media (pointer: coarse) {
+  #life-os-workspace .event-resize::after {
+    bottom: 8px;
+  }
+  /* A finger cannot catch the corner that stretches a text box. */
+  #life-os-workspace textarea {
+    resize: none;
+  }
+}
+
+/* The buttons of a tall window stay in view, its fields scroll away under them.
+   Phones have had the same footer in usability.css. */
+@media (min-width: 721px) {
+  #life-os-workspace .overlay .dialog-actions:last-child {
+    position: sticky;
+    bottom: -21px;
+    z-index: 3;
+    margin: 7px -21px -21px;
+    padding: 12px 21px 21px;
+    background: var(--lo-surface);
+  }
+}
+#life-os-workspace .overlay .dialog-actions:last-child::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 14px;
+  background: linear-gradient(transparent, var(--lo-surface));
+  pointer-events: none;
+}
+/* "Delete?" windows: the answer stands on the right, like in every other window,
+   and looks like a button. In editors "Delete" stays apart on the left. */
+#life-os-workspace .dialog-actions > .button-danger:last-child {
+  margin-right: 0;
+  padding-inline: 14px;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+}
+#life-os-workspace .rest-dial-hint {
+  display: block;
+  margin-bottom: 14px;
+  text-align: center;
+}
+/* A line with a tick is set like the fields around it, not like a headline. */
+#life-os-workspace
+  :is(.experience-choice, .life-tracking-toggle, .training-batch-done) {
+  font-size: 14px;
+}
+/* Windows that get taller and shorter while they are used keep their upper edge:
+   the menu of the settings and a search field stay where they were. */
+@media (min-width: 761px) {
+  #life-os-workspace #settings-dialog {
+    --dialog-top: calc(50dvh - 390px);
+  }
+  #life-os-workspace
+    :is(
+      #search-dialog,
+      #all-tasks-dialog,
+      #exercise-library-dialog,
+      #db-reference-dialog
+    ) {
+    --dialog-top: calc(22dvh - 108px);
+  }
+  #life-os-workspace
+    :is(
+      #settings-dialog,
+      #search-dialog,
+      #all-tasks-dialog,
+      #exercise-library-dialog,
+      #db-reference-dialog
+    )
+    .dialog {
+    --dialog-gap: clamp(12px, 3vh, 32px);
+    --dialog-offset: max(0px, calc(var(--dialog-top) - var(--dialog-gap)));
+    max-height: calc(
+      var(--dialog-viewport-height, 100dvh) - 2 * var(--dialog-gap) -
+        var(--dialog-offset)
+    ) !important;
+    margin-block: var(--dialog-offset) auto;
+  }
+  /* Any other window keeps it from the first use of its fields (usability.js):
+     what unfolds grows downwards, and the window moves up only when there is no
+     room left below. */
+  #life-os-workspace .overlay[data-held] {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  #life-os-workspace .overlay[data-held]::before {
+    content: "";
+    flex: 0 1 var(--held-top);
+  }
+  #life-os-workspace .overlay[data-held] .dialog {
+    flex: none;
+    margin-block: 0;
+  }
+}
+@media (max-width: 760px) {
+  #life-os-workspace
+    :is(
+      #settings-dialog,
+      #search-dialog,
+      #all-tasks-dialog,
+      #exercise-library-dialog,
+      #db-reference-dialog
+    )
+    .dialog {
+    height: calc(var(--dialog-viewport-height, 100dvh) - 12px);
+  }
+}
+
+/* The menu and the settings button stay in view while a long page scrolls. */
+@media (min-width: 721px) {
+  #life-os-workspace .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    box-sizing: border-box;
+    height: var(--dialog-viewport-height, 100dvh);
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+}
+
+/* Phones: the list of thoughts runs under the bottom menu, as other pages do,
+   instead of ending in an empty band above it. */
+@media (max-width: 720px) {
+  #life-os-workspace
+    .main:has(> #thoughts-screen:not([hidden], [data-reading="true"])) {
+    padding-bottom: 0;
+  }
+  #life-os-workspace
+    #thoughts-screen:not([data-reading="true"])
+    .thought-feed-scroll {
+    padding-bottom: 100px;
+  }
+}
+/* On the narrowest phones these buttons take a second row, still at the right. */
+#life-os-workspace .thought-feed-head-actions {
+  margin-left: auto;
+}
+/* A folded stage on a phone is one line, not an empty field under it. */
+@media (max-width: 720px) {
+  #life-os-workspace
+    #projects-screen
+    .project-board
+    .project-column[data-collapsed="true"] {
+    min-height: 0;
+  }
+}
+
+/* These rows cut whatever sticks out of them, so the frame of the keyboard
+   goes inside. */
+#life-os-workspace .thought-swipe-row .thought-feed-note:focus-visible,
+#life-os-workspace #task-list :is(.task-check, .task-more):focus-visible {
+  outline-offset: -2px;
+}
+
+/* An empty box in these windows is seen as well as a ticked one. */
+#life-os-workspace
+  :is(.overdue-choice, .workflow-final, .training-check-label)
+  input[type="checkbox"]:not(:checked) {
+  border-color: var(--lo-muted);
+}
+
+/* Cards and names that open something answer the mouse like their neighbours. */
+@media (hover: hover) {
+  #life-os-workspace :is(.finance-account-card, .finance-currency-total):hover {
+    border-color: var(--lo-accent);
+  }
+  #life-os-workspace
+    :is(.training-goals-toggle, .archive-card-title, .project-item-name):hover,
+  #life-os-workspace
+    :is(#project-name, #archive-category-title)[data-editable="true"]:hover {
+    color: var(--lo-accent-text);
+  }
+}
+/* A wide page has room for the whole name of the chosen account. */
+@media (min-width: 721px) {
+  #life-os-workspace .finance-journal-hero {
+    padding-right: 232px;
+  }
+  #life-os-workspace .finance-accounts-toggle:not([hidden]) {
+    max-width: 220px;
+  }
+}

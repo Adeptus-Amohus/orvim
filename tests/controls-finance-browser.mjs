@@ -202,7 +202,7 @@ try {
   );
   assert.match(
     await page.locator(".finance-repeat-amount").first().innerText(),
-    /^−/,
+    /^\d/,
   );
   assert.equal(
     await css(
@@ -219,6 +219,9 @@ try {
     "rgb(22, 115, 77)",
   );
   await page.screenshot({ path: out + "/finances-light.png" });
+  // Accounts stay out of the way until they are asked for.
+  assert.ok(await page.locator(".finance-accounts-panel").isHidden());
+  await page.locator(".finance-accounts-toggle").click();
   await page.locator(".finance-manage-accounts").click();
   assert.ok(await page.locator("#account-name").isVisible());
   await page.locator("#finance-accounts-dialog .close").click();
@@ -272,6 +275,7 @@ try {
   assert.ok(await checkbox.isChecked());
   await page.screenshot({ path: out + "/finance-dialog.png" });
   await page.locator("#finance-dialog .close").click();
+  await page.getByRole("button", { name: "Не сохранять" }).click();
   await page.evaluate(() => {
     const d = window.testRuntime.snapshot();
     d.data.appearance = "dark";

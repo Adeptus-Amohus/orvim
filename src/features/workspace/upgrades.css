@@ -123,7 +123,8 @@
   flex: none;
 }
 #life-os-workspace .completed-row-body {
-  flex: 1;
+  /* A long name sends the button to the next line. */
+  flex: 1 1 170px;
   min-width: 0;
 }
 #life-os-workspace .completed-row-body .project-item-name {
@@ -134,6 +135,8 @@
   font-weight: 600;
   white-space: normal;
   padding: 0;
+  /* Without padding a round corner cuts the first letter. */
+  border-radius: 0;
   line-height: 1.45;
 }
 #life-os-workspace .completed-meta {
@@ -352,6 +355,10 @@
 }
 #life-os-workspace .rating-star-fill svg {
   fill: currentColor;
+}
+/* An empty moon is only its outline, so the outline takes the darker shade. */
+#life-os-workspace .sleep-moon-rating .rating-star svg {
+  stroke: var(--lo-accent-text);
 }
 #life-os-workspace .rating-half {
   position: absolute;

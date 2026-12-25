@@ -416,3 +416,22 @@
 #life-os-workspace[data-rendered-appearance="dark"] .calendar-drag-ghost {
   box-shadow: 0 6px 22px #0008;
 }
+/* An own colour may be anything, also black or white. What is written on it and
+   what is written with it stays readable; usual colours keep the mixes above. */
+@supports (color: lch(from red calc((49.44 - l) * infinity) 0 0)) {
+  #life-os-workspace[data-palette="custom"] {
+    --lo-on-accent: lch(from var(--lo-accent) calc((49.44 - l) * infinity) 0 0);
+  }
+  #life-os-workspace[data-rendered-appearance="light"][data-palette="custom"] {
+    --lo-accent-text: oklch(
+      from color-mix(in srgb, var(--lo-custom-color, #8c6ad8) 56%, #000)
+        min(l, 0.48) c h
+    );
+  }
+  #life-os-workspace[data-rendered-appearance="dark"][data-palette="custom"] {
+    --lo-accent-text: oklch(
+      from color-mix(in srgb, var(--lo-custom-color, #8c6ad8) 66%, #fff)
+        max(l, 0.75) c h
+    );
+  }
+}

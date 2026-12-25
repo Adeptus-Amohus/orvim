@@ -194,6 +194,55 @@ export function proposedSnapshot(
       record.createdDate ||= localDay(new Date());
       record.date ||= "";
     }
+    // An answer may leave out what the app knows by itself.
+    if (["tasks", "events"].includes(change.collection))
+      record.context ||= personalProject;
+    if (["tasks", "workouts"].includes(change.collection))
+      record.done ??= false;
+    if (["projects", "events"].includes(change.collection))
+      record.tone ||= "pine";
+    if (change.collection === "projects") record.description ??= "";
+    if (change.collection === "thoughts") {
+      if (!record.body?.trim()) record.body = record.title || "";
+      if (!record.title?.trim()) {
+        record.title = record.body.trim().split("\n")[0].slice(0, 200);
+        record.titleAuto = true;
+      }
+    }
+    if (change.collection === "financeLogs") record.note ??= "";
+    const answer = JSON.parse(change.data);
+    // The card keeps a list of genres; the model names them in one line.
+    if (change.collection === "archiveItems" && answer.genre !== undefined) {
+      record.genres = [
+        ...new Set(
+          String(answer.genre || "")
+            .split(/[,;]/)
+            .map((name) => name.trim().slice(0, 60))
+            .filter(Boolean),
+        ),
+      ].slice(0, 50);
+      delete record.genre;
+    }
+    // The model names a rating on the scale of the collection, not the scale.
+    if (
+      change.collection === "archiveItems" &&
+      answer.rating &&
+      answer.ratingMax === undefined
+    )
+      record.ratingMax =
+        data.uiPreferences?.databaseCollections?.find(
+          (c) => c.name === record.category,
+        )?.ratingMax || 5;
+    // The stage kept for the project would win over the proposed one.
+    if (
+      change.collection === "tasks" &&
+      answer.status !== undefined &&
+      answer.status !== old?.status
+    ) {
+      delete record.workflowStatus;
+      delete record.previousWorkflowStatus;
+      record.done = answer.done ?? answer.status === "done";
+    }
     if (
       ["tasks", "events"].includes(change.collection) &&
       record.context === "Личное"
@@ -211,6 +260,24 @@ export function proposedSnapshot(
       if (!supported.includes(record.status))
         throw Error("ИИ предложил несуществующий статус коллекции.");
     }
+    // The database refuses blank names, and with them every later save.
+    const named =
+      {
+        tasks: ["title"],
+        events: ["title"],
+        thoughts: ["title", "body"],
+        projects: ["name"],
+        foodLogs: ["name"],
+        workouts: ["name"],
+        exercises: ["name"],
+        trainingGoals: ["name"],
+        archiveItems: ["name", "category"],
+        financeLogs: ["category"],
+      }[change.collection] || [];
+    if (named.some((field) => !String(record[field] ?? "").trim()))
+      throw Error(
+        "В предложении ИИ не хватает данных. Ничего не изменено: повторите запрос или уточните его.",
+      );
     if (idField === "date" && old && record.date !== old.date)
       throw Error("Для смены даты создайте новую запись и удалите прежнюю.");
     if (idField === "id") record.id = old?.id || data.nextId++;
@@ -601,6 +668,10 @@ export function mergeImport(snapshot, rows) {
     )
       next.data.archiveCategories.push(record.category);
   }
+  // The database refuses a picture whose record was removed.
+  next.covers = next.covers.filter(([id]) =>
+    next.data.archiveItems.some((item) => item.id === id),
+  );
   return { snapshot: next, counts };
 }
 export function signature(record) {
@@ -649,13 +720,61 @@ export const personalProject = "Задачи без проекта";
 export const legacyPersonalProject = "Задачи без проекта и даты";
 export const personalProjectDescription =
   "Дату выполнения можно назначить позже.";
-export function taskDay(item) {
+/** Records of no project; older documents have other names for that list. */
+export function withoutProject(context) {
   return (
-    item.date ||
-    (!item.context ||
-    ["Личное", legacyPersonalProject, personalProject].includes(item.context)
-      ? item.createdDate
-      : "")
+    !context ||
+    ["Личное", legacyPersonalProject, personalProject].includes(context)
+  );
+}
+export function taskDay(item) {
+  return item.date || (withoutProject(item.context) ? item.createdDate : "");
+}
+/**
+ * Unfinished work from earlier days. Timed entries are offered for a week only:
+ * nobody ticks every past meeting. A repeat is skipped when its next occurrence
+ * already exists, and workouts and imported calendars keep their own dates.
+ */
+export function overdueItems(data, today) {
+  const weekAgo = new Date(today + "T12:00:00");
+  weekAgo.setDate(weekAgo.getDate() - 7);
+  const pad = (value) => String(value).padStart(2, "0"),
+    oldest =
+      weekAgo.getFullYear() +
+      "-" +
+      pad(weekAgo.getMonth() + 1) +
+      "-" +
+      pad(weekAgo.getDate());
+  const series = (item) => item.repeatKey || item.seriesId;
+  const pick = (kind, rows) => {
+    const last = new Map();
+    for (const row of rows)
+      if (series(row) && row.date > (last.get(series(row)) || ""))
+        last.set(series(row), row.date);
+    return rows
+      .map((item) => ({
+        kind,
+        item,
+        day: kind === "task" ? taskDay(item) : item.date,
+      }))
+      .filter(
+        ({ item, day }) =>
+          day &&
+          day < today &&
+          !item.done &&
+          !item.workoutId &&
+          !item.source &&
+          (kind === "task" || day >= oldest) &&
+          !(series(item) && last.get(series(item)) > item.date),
+      );
+  };
+  return [
+    ...pick("task", data.tasks || []),
+    ...pick("event", data.events || []),
+  ].sort(
+    (a, b) =>
+      b.day.localeCompare(a.day) ||
+      (a.item.start || "").localeCompare(b.item.start || ""),
   );
 }
 export function homeItems(data, day) {

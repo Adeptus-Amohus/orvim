@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Button
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class HealthRationaleActivity: Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -18,6 +20,13 @@ class HealthRationaleActivity: Activity() {
         else "Orvim reads only the steps, sleep duration and workout sessions you permit in Health Connect. Records are stored on your device. Heart rate, routes, location and medical records are not requested.\n\nOrvim does not write back to Health Connect. Revoke permissions in Android settings, or disable import in Orvim while retaining your history.\n\nRecords are shared with another device, included in a backup, or sent to AI only through the corresponding features you choose. JSON backups are not encrypted; protect access to them. Data is not sold or used for advertising."
     })
     layout.addView(Button(this).apply { text = if(russian) "Закрыть" else "Close"; setOnClickListener { finish() } })
-    val scroll = android.widget.ScrollView(this); scroll.addView(layout); setContentView(scroll)
+    val scroll = android.widget.ScrollView(this); scroll.addView(layout)
+    // Since Android 15 a window reaches under the system bars. Android 9 and 10 would count the camera cutout twice.
+    if (android.os.Build.VERSION.SDK_INT >= 35) ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+      view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      insets
+    }
+    setContentView(scroll)
   }
 }

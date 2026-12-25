@@ -1,9 +1,16 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { basename } from "@tauri-apps/api/path";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { readFile, writeTextFile, writeFile } from "@tauri-apps/plugin-fs";
+import {
+  open as openHandle,
+  readFile,
+  writeTextFile,
+  writeFile,
+} from "@tauri-apps/plugin-fs";
 import type { WorkspaceDocument, WorkspaceSnapshot } from "./runtime";
 import { createPersistence as queuePersistence } from "./persistence";
 import { reminderPlan } from "./reminders";
+import { errorText, interfaceLanguage } from "./ui-language.js";
 import { widgetSnapshot } from "./widget-model.js";
 
 const collections = [
@@ -167,7 +174,7 @@ export function createPersistence(
         } catch (error) {
           window.dispatchEvent(
             new CustomEvent("life-os:reminder-status", {
-              detail: { message: String(error), error: true },
+              detail: { message: errorText(error), error: true },
             }),
           );
         }
@@ -176,9 +183,12 @@ export function createPersistence(
   }
   const persistence = queuePersistence(
     document,
-    async (document) => {
+    async (document, coversChanged) => {
       if (!isTauri()) return browserWrite(document);
-      const revision = await invoke<number>("save_workspace", { document });
+      const revision = await invoke<number>("save_workspace", {
+        document: coversChanged ? document : { ...document, covers: [] },
+        coversUnchanged: !coversChanged,
+      });
       window.dispatchEvent(new CustomEvent("life-os:workspace-saved"));
       await syncReminders(document);
       // A launcher failure must never turn a successful database write into a retry.
@@ -189,7 +199,15 @@ export function createPersistence(
   );
   return { ...persistence, syncReminders, syncWidgets };
 }
-let androidAppearanceUpdate = Promise.resolve();
+let appearanceUpdate = Promise.resolve();
+/** One after another: the look chosen last has to be the one that stays. */
+function updateAppearance(operation: string, args: Record<string, string>) {
+  appearanceUpdate = appearanceUpdate
+    .then(async () => {
+      await invoke("platform_action", { operation, args });
+    })
+    .catch(() => {});
+}
 export const nativeServices = {
   cancelRequest: async (requestId: string) => {
     if (isTauri()) await invoke("cancel_connection_request", { requestId });
@@ -225,15 +243,13 @@ export const nativeServices = {
   },
   mobile: /Android/i.test(navigator.userAgent),
   setAndroidAppearance(mode: string) {
-    if (!isTauri() || !/Android/i.test(navigator.userAgent)) return;
-    androidAppearanceUpdate = androidAppearanceUpdate
-      .then(async () => {
-        await invoke("platform_action", {
-          operation: "setAndroidAppearance",
-          args: { mode },
-        });
-      })
-      .catch(() => {});
+    if (isTauri() && /Android/i.test(navigator.userAgent))
+      updateAppearance("setAndroidAppearance", { mode });
+  },
+  /** Windows paints the window before the page is loaded, see appearance.rs. */
+  setWindowAppearance(rendered: string) {
+    if (isTauri() && /Windows/i.test(navigator.userAgent))
+      updateAppearance("windowAppearance", { rendered });
   },
   desktopTray: isTauri() && /Windows/i.test(navigator.userAgent),
   credential: async (
@@ -264,72 +280,102 @@ export const nativeServices = {
   googleLogin: (clientId: string, clientSecret: string) =>
     invoke("google_login", { clientId, clientSecret }),
 };
-export async function openFile(
-  kind: "backup" | "image" | "document",
-): Promise<File | null> {
+/** What the system file window offers. It must not hide a file the app can read:
+    the contents are checked after the choice, with a text for the person.
+    `android` lists the types that phones give to such files besides their own:
+    a messenger or a cloud often names none, and Android greys the file out. */
+const fileKinds = {
+  image: {
+    ru: "Картинки",
+    en: "Pictures",
+    extensions: "jpg jpeg jfif png webp avif gif bmp svg ico",
+    android: "",
+    megabytes: 0, // readCover knows the limit and explains it
+  },
+  document: {
+    ru: "Документы",
+    en: "Documents",
+    extensions: "pdf doc docx txt md",
+    android: "text/markdown application/octet-stream",
+    megabytes: 5,
+  },
+  font: {
+    ru: "Шрифты",
+    en: "Fonts",
+    extensions: "ttf otf woff woff2",
+    android: "application/octet-stream",
+    megabytes: 5,
+  },
+  backup: {
+    ru: "Копия Orvim",
+    en: "Orvim backup",
+    extensions: "json",
+    android: "text/plain application/octet-stream",
+    megabytes: 160,
+  },
+};
+export type FileKind = keyof typeof fileKinds;
+/** Android gets the bytes as text, several times their size: a copy with
+    pictures in one piece takes all the memory and leaves an empty file. */
+async function writeInParts(path: string, bytes: Uint8Array): Promise<void> {
+  const file = await openHandle(path, {
+    // Opened for reading too, a file in a cloud folder may be refused.
+    read: false,
+    write: true,
+    create: true,
+    truncate: true,
+  });
+  try {
+    for (let at = 0; at < bytes.length;) {
+      const written = await file.write(bytes.subarray(at, at + 256 * 1024));
+      if (!written) throw new Error("Не удалось записать файл.");
+      at += written;
+    }
+  } finally {
+    await file.close();
+  }
+}
+const onAndroid = () => /Android/i.test(navigator.userAgent);
+/** The size is known before the file is read into the memory. */
+async function fileSize(path: string): Promise<number> {
+  const file = await openHandle(path, { read: true });
+  try {
+    return (await file.stat()).size;
+  } finally {
+    await file.close();
+  }
+}
+export async function openFile(kind: FileKind): Promise<File | null> {
+  const wanted = fileKinds[kind],
+    extensions = wanted.extensions.split(" ");
   if (isTauri()) {
+    if (/Android/i.test(navigator.userAgent))
+      extensions.push(...wanted.android.split(" ").filter(Boolean));
     const path = await open({
       multiple: false,
       directory: false,
-      filters: [
-        {
-          name:
-            kind === "image"
-              ? "JPEG / PNG"
-              : kind === "document"
-                ? "Documents"
-                : "Orvim backup",
-          extensions:
-            kind === "image"
-              ? ["jpg", "jpeg", "png"]
-              : kind === "document"
-                ? ["pdf", "doc", "docx", "txt", "md"]
-                : ["json"],
-        },
-      ],
+      // Phones: every picture. Windows goes by the names of the files.
+      pickerMode: kind === "image" ? "image" : "document",
+      filters: [{ name: wanted[interfaceLanguage()], extensions }],
     });
     if (!path || Array.isArray(path)) return null;
-    const bytes = await readFile(path);
-    if (
-      bytes.length >
-      (kind === "image" ? 10 : kind === "document" ? 5 : 160) * 1024 * 1024
-    )
+    const limit = wanted.megabytes ? wanted.megabytes * 1024 * 1024 : Infinity;
+    if (limit < Infinity && (await fileSize(path).catch(() => 0)) > limit)
       throw new Error("Файл слишком большой.");
-    const png =
-      bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71;
-    const jpg = bytes[0] === 255 && bytes[1] === 216;
-    if (kind === "image" && !png && !jpg)
-      throw new Error("Выберите изображение JPEG или PNG.");
-    return new File(
-      [bytes],
-      kind === "document"
-        ? path.split(/[\\/]/).pop() || "document.pdf"
-        : kind === "backup"
-          ? "backup.json"
-          : png
-            ? "cover.png"
-            : "cover.jpg",
-      {
-        type:
-          kind === "document"
-            ? "application/octet-stream"
-            : kind === "backup"
-              ? "application/json"
-              : png
-                ? "image/png"
-                : "image/jpeg",
-      },
-    );
+    const bytes = await readFile(path);
+    if (bytes.length > limit) throw new Error("Файл слишком большой.");
+    // On Android the path is an address inside the system: only the system
+    // knows the name of the file behind it.
+    const name = await basename(path).catch(() => "");
+    return new File([bytes], name || path.split(/[\\/]/).pop() || kind);
   }
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
     input.accept =
-      kind === "backup"
-        ? ".json"
-        : kind === "document"
-          ? ".pdf,.doc,.docx,.txt,.md"
-          : "image/jpeg,image/png";
+      kind === "image"
+        ? "image/*"
+        : extensions.map((extension) => "." + extension).join();
     input.onchange = () => resolve(input.files?.[0] ?? null);
     input.addEventListener("cancel", () => resolve(null), { once: true });
     input.click();
@@ -348,13 +394,16 @@ export async function saveAttachment(
       defaultPath: name.replace(/[\\/:*?"<>|]/g, "_"),
       filters: [
         {
-          name: /\.zip$/i.test(name) ? "ZIP" : "Document",
+          name: /\.zip$/i.test(name)
+            ? "ZIP"
+            : fileKinds.document[interfaceLanguage()],
           extensions: [name.split(".").pop()!.toLowerCase()],
         },
       ],
     });
     if (!path) return false;
-    await writeFile(path, bytes);
+    if (onAndroid()) await writeInParts(path, bytes);
+    else await writeFile(path, bytes);
     return true;
   }
   const url = URL.createObjectURL(
@@ -398,7 +447,9 @@ export async function saveFile(
       ],
     });
     if (!path) return false;
-    await writeTextFile(path, content);
+    if (onAndroid())
+      await writeInParts(path, new TextEncoder().encode(content));
+    else await writeTextFile(path, content);
     return true;
   }
   const url = URL.createObjectURL(new Blob([content], { type }));

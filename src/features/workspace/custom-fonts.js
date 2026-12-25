@@ -9,6 +9,7 @@ export function installCustomFonts(ctx) {
   file.accept = ".ttf,.otf,.woff,.woff2";
   file.hidden = true;
   file.id = "custom-font-file";
+  status.id = "custom-font-status";
   status.setAttribute("role", "status");
   const add = make("option", "", "+ Свой шрифт…"),
     remove = action(

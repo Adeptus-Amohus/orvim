@@ -53,6 +53,13 @@ button {
   animation: startup-progress 1.4s ease-in-out infinite alternate;
   will-change: transform;
 }
+[data-startup="dark"] .startup {
+  background: #101317;
+  color: #f3f5f7;
+}
+[data-startup="dark"] .startup-progress {
+  background: #2a3036;
+}
 @keyframes startup-turn {
   to {
     transform: rotate(1turn);

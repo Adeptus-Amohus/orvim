@@ -1,7 +1,12 @@
+import { errorText } from "./ui-language.js";
 // Thoughts keep their existing IDs and storage fields; new metadata is optional.
 import { searchFragment } from "./experience-model.js";
-import { highlightText, highlightTree } from "./search-highlight.js";
-import { personalProject } from "./changes.js";
+import {
+  highlightText,
+  highlightTree,
+  searchable,
+} from "./search-highlight.js";
+import { personalProject, withoutProject } from "./changes.js";
 export function installThoughtFeed(ctx) {
   const { screen, root, make, listen, services, extraState: state } = ctx;
   let selected = null,
@@ -18,6 +23,7 @@ export function installThoughtFeed(ctx) {
     suppressOpenUntil = 0,
     editOriginal = null,
     lastEditorBody = "",
+    panelShown = "",
     listFilter = "";
   const t = (ru, en) => {
     ctx.translations[ru] = en;
@@ -116,8 +122,14 @@ export function installThoughtFeed(ctx) {
       plain.startsWith(item.title) ? plain.slice(item.title.length) : plain
     )
       .trim()
-      .replace(/^[-*]\s/gm, "")
-      .replace(/\n+/g, " ");
+      .replace(/^(?:[-*]|\d+[.)])\s+/gm, "")
+      .split(/\s*\n+\s*/)
+      .filter(Boolean)
+      .reduce(
+        (all, line) =>
+          all ? all + (/[.!?…:;,]$/.test(all) ? " " : " · ") + line : line,
+        "",
+      );
   }
   screen.classList.add("thought-feed");
   screen.innerHTML = `<div class="thought-feed-toolbar"><label class="thought-feed-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" id="thought-feed-search" maxlength="200" aria-label="Поиск в мыслях" placeholder="Найти мысль"></label></div>
@@ -150,7 +162,10 @@ export function installThoughtFeed(ctx) {
   captureTopic.setAttribute("aria-label", t("Тема мысли", "Thought topic"));
   captureTopic.value = state.uiPreferences.thoughtDraftTopic || "";
   $(".thought-feed-capture-footer").prepend(captureTopic);
-  listen(captureTopic, "input", () => saveDraft());
+  listen(captureTopic, "input", () => {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveDraft, 350);
+  });
   capture.value = state.uiPreferences.thoughtDraft || "";
   const draftStatus = make("small", "thought-draft-status");
   draftStatus.setAttribute("role", "status");
@@ -224,17 +239,16 @@ export function installThoughtFeed(ctx) {
       listScroll.scrollTop = 0;
     }
     if (topic && !items().some((item) => item.topic === topic)) topic = "";
-    const normalized = query.trim().toLocaleLowerCase(ctx.displayLocale());
+    const normalized = searchable(query.trim(), ctx.displayLocale());
     const rows = orderedThoughts().filter(
       (item) =>
         (!pinnedOnly || item.pinned === true) &&
         (!topic || item.topic === topic) &&
         (!normalized ||
-          [item.title, item.body, item.topic]
-            .filter(Boolean)
-            .join(" ")
-            .toLocaleLowerCase(ctx.displayLocale())
-            .includes(normalized)),
+          searchable(
+            [item.title, item.body, item.topic].filter(Boolean).join(" "),
+            ctx.displayLocale(),
+          ).includes(normalized)),
     );
     for (const item of rows.slice(0, limit)) {
       const node = button("", "open", "thought-feed-note");
@@ -257,14 +271,11 @@ export function installThoughtFeed(ctx) {
       node.append(grip);
       node.setAttribute("aria-pressed", String(item.id === selected));
       node.setAttribute("data-tooltip", item.title);
-      const heading = userText(
-        "span",
-        "thought-feed-note-title",
-        item.title || autoTitle(item.body),
-      );
+      const heading = userText("span", "thought-feed-note-title", "");
+      highlightText(heading, item.title || autoTitle(item.body), query);
       node.append(heading);
       const preview = normalized
-        ? searchFragment(item.body, query)
+        ? searchFragment(excerpt(item), query.trim())
         : excerpt(item);
       if (preview) {
         const snippet = userText("span", "thought-feed-excerpt", "");
@@ -272,7 +283,7 @@ export function installThoughtFeed(ctx) {
         node.append(snippet);
       }
       const meta = make("span", "thought-feed-meta");
-      meta.append(make("time", "", ctx.shortDate(item.date)));
+      meta.append(make("time", "", ctx.datedLabel(item.date)));
       if (item.topic)
         meta.append(userText("span", "thought-feed-tag", item.topic));
       if (targets(item).length || item.materialIds?.length)
@@ -447,7 +458,7 @@ export function installThoughtFeed(ctx) {
         "",
         editing
           ? t("Сохраняется автоматически", "Autosaves as you type")
-          : ctx.shortDate(item.date),
+          : ctx.datedLabel(item.date),
       );
     status.id = "thought-feed-status";
     status.dataset.userContent = "";
@@ -638,6 +649,32 @@ export function installThoughtFeed(ctx) {
     actions.append(save);
     form.append(actions);
     host.append(form);
+    panelShown = panelValues();
+  }
+  function panelValues() {
+    return JSON.stringify(
+      [
+        ...screen.querySelectorAll(
+          "#thought-feed-panel input,#thought-feed-panel select",
+        ),
+      ].map((input) => input.value),
+    );
+  }
+  /** Leaves an open panel; what was typed there is dropped after a question. */
+  function leavePanel(leave) {
+    const form = $("#thought-feed-panel");
+    if (
+      !form ||
+      panelValues() === panelShown ||
+      form.dispatchEvent(
+        new CustomEvent("life-os:unsaved", {
+          bubbles: true,
+          cancelable: true,
+          detail: leave,
+        }),
+      )
+    )
+      leave();
   }
   function flush() {
     clearTimeout(timer);
@@ -681,7 +718,7 @@ export function installThoughtFeed(ctx) {
       .catch((error) => {
         if (status.isConnected)
           status.textContent =
-            t("Не сохранено: ", "Not saved: ") + String(error);
+            t("Не сохранено: ", "Not saved: ") + errorText(error);
       });
   }
   function saveDraft() {
@@ -719,10 +756,12 @@ export function installThoughtFeed(ctx) {
     const id = selected;
     flush();
     if (panel || menuOpen) {
-      panel = null;
-      menuOpen = false;
-      renderDetail();
-      $("[data-thought-action='menu']")?.focus({ preventScroll: true });
+      leavePanel(() => {
+        panel = null;
+        menuOpen = false;
+        renderDetail();
+        $("[data-thought-action='menu']")?.focus({ preventScroll: true });
+      });
       return;
     }
     closeSelection();
@@ -768,7 +807,7 @@ export function installThoughtFeed(ctx) {
     Promise.resolve(services.flush())
       .then(() => ctx.notify(t("Мысль сохранена", "Thought saved")))
       .catch((error) =>
-        ctx.notify(t("Не сохранено: ", "Not saved: ") + String(error)),
+        ctx.notify(t("Не сохранено: ", "Not saved: ") + errorText(error)),
       );
   }
   function submitPanel() {
@@ -807,6 +846,15 @@ export function installThoughtFeed(ctx) {
         return;
       let target, targetKind;
       if (kind === "project") {
+        if (withoutProject(name)) {
+          fail(
+            t(
+              "Так приложение называет задачи без проекта. Выберите другое название, например «Личные дела».",
+              "The app uses this name for tasks without a project. Choose another name, for example “Personal tasks”.",
+            ),
+          );
+          return;
+        }
         if (
           ctx.projects.some(
             (project) =>
@@ -1015,7 +1063,7 @@ export function installThoughtFeed(ctx) {
     if (event.target.id === "thought-feed-search") {
       query = event.target.value;
       limit = 60;
-      closeSelection();
+      leavePanel(closeSelection);
     }
   });
   listen(screen, "beforeinput", (event) => {
@@ -1034,6 +1082,31 @@ export function installThoughtFeed(ctx) {
       "Text kept. Use the menu to delete the thought.",
     );
   });
+  const tooLong = () =>
+    ctx.notify(
+      t(
+        "Текст не поместился целиком: в одной мысли до 10 000 знаков.",
+        "The text did not fit: a thought holds up to 10,000 characters.",
+      ),
+    );
+  // The browser cuts the rest of a long paste without a word.
+  listen(screen, "beforeinput", (event) => {
+    const field = event.target;
+    if (
+      !["thought-feed-capture", "thought-feed-editor"].includes(field.id) ||
+      !event.inputType?.startsWith("insert") ||
+      event.isComposing
+    )
+      return;
+    const text = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";
+    if (
+      field.value.length -
+        (field.selectionEnd - field.selectionStart) +
+        text.replace(/\r\n?/g, "\n").length >
+      field.maxLength
+    )
+      tooLong();
+  });
   listen(screen, "focusout", (event) => {
     if (event.target.id === "thought-feed-editor") flush();
     if (event.target.id === "thought-feed-capture") saveDraft();
@@ -1042,7 +1115,7 @@ export function installThoughtFeed(ctx) {
     if (event.target.id === "thought-feed-topic") {
       topic = event.target.value;
       limit = 60;
-      closeSelection();
+      leavePanel(closeSelection);
     }
   });
   function wrapCard(node, item) {
@@ -1074,11 +1147,12 @@ export function installThoughtFeed(ctx) {
     });
   }
   // Whole-card mouse drag; touch uses the grip so vertical scrolling and swipe-delete remain available.
+  // Gestures of accessibility services may come without a pointer type: they count as touch.
   listen(screen, "pointerdown", (event) => {
     const node = event.target.closest(".thought-feed-note");
     if (!node || event.button !== 0 || event.isPrimary === false) return;
     if (
-      event.pointerType === "touch" &&
+      !["mouse", "pen"].includes(event.pointerType) &&
       !event.target.closest(".thought-order-grip")
     )
       return;
@@ -1197,7 +1271,7 @@ export function installThoughtFeed(ctx) {
     if (
       node &&
       screen.contains(node) &&
-      (event.pointerType !== "touch" ||
+      (["mouse", "pen"].includes(event.pointerType) ||
         event.target.closest(".thought-order-grip"))
     )
       return;
@@ -1332,12 +1406,26 @@ export function installThoughtFeed(ctx) {
       let a = start,
         b = end,
         replacement = value.slice(start, end);
-      if (node.dataset.format === "bold")
-        replacement =
-          replacement.startsWith("**") && replacement.endsWith("**")
-            ? replacement.slice(2, -2)
-            : "**" + (replacement || t("текст", "text")) + "**";
-      else {
+      if (node.dataset.format === "bold") {
+        // Emphasis lives within one line, after the mark of a list or heading.
+        const lines = (replacement || t("текст", "text"))
+            .split("\n")
+            .map((line) =>
+              /^(\s*(?:(?:[-*]|#+)\s+)?)(.*?)(\s*)$/.exec(line).slice(1),
+            ),
+          mark = /^\*\*((?:(?!\*\*).)+)\*\*$/,
+          bold = lines.every(([, text]) => !text || mark.test(text));
+        replacement = lines
+          .map(
+            ([before, text, after]) =>
+              before +
+              (bold || !text
+                ? text.replace(mark, "$1")
+                : "**" + text.replaceAll("**", "") + "**") +
+              after,
+          )
+          .join("\n");
+      } else {
         a = value.lastIndexOf("\n", start - 1) + 1;
         b = value.indexOf("\n", end);
         if (b < 0) b = value.length;
@@ -1353,7 +1441,10 @@ export function installThoughtFeed(ctx) {
           )
           .join("\n");
       }
-      if (value.length - (b - a) + replacement.length > 10000) return;
+      if (value.length - (b - a) + replacement.length > 10000) {
+        tooLong();
+        return;
+      }
       editor.setRangeText(replacement, a, b, "select");
       editor.focus();
       flush();
@@ -1368,13 +1459,18 @@ export function installThoughtFeed(ctx) {
         event.preventDefault();
         return;
       }
-      open(items().find((item) => item.id === Number(node.dataset.thoughtId)));
+      const next = items().find(
+        (item) => item.id === Number(node.dataset.thoughtId),
+      );
+      leavePanel(() => open(next));
       return;
     }
     if (key === "all" || key === "pinned") {
-      pinnedOnly = key === "pinned";
-      limit = 60;
-      closeSelection();
+      leavePanel(() => {
+        pinnedOnly = key === "pinned";
+        limit = 60;
+        closeSelection();
+      });
       return;
     }
     if (key === "more") {
@@ -1383,7 +1479,7 @@ export function installThoughtFeed(ctx) {
       return;
     }
     if (key === "close") {
-      closeSelection();
+      leavePanel(closeSelection);
       return;
     }
     if (key === "delete-row") {

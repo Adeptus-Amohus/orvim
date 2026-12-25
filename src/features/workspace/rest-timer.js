@@ -3,7 +3,10 @@ export function installRestTimer(ctx) {
   const { make, action, listen } = ctx;
   const prefs = () => ctx.extraState.uiPreferences;
   const t = (ru, en) => ctx.translate(ru, en);
+  // How long the finished timer stays on the screen, in milliseconds.
+  const lingering = 60000;
   let end = 0,
+    finished = 0,
     duration = 0,
     pointer = null,
     target = null,
@@ -103,6 +106,8 @@ export function installRestTimer(ctx) {
           "stroke-dasharray",
           `${Math.max(0, portion) * 320.44} 320.44`,
         );
+        // Round ends leave a dot on the ring even when nothing is left.
+        fill.style.visibility = portion > 0 ? "" : "hidden";
       },
     };
   }
@@ -133,7 +138,7 @@ export function installRestTimer(ctx) {
     action(
       "×",
       () => {
-        end = 0;
+        end = finished = 0;
         rest.hidden = true;
       },
       "close",
@@ -150,7 +155,7 @@ export function installRestTimer(ctx) {
   const title = make("h2", "", t("Отдых между подходами", "Rest between sets"));
   title.id = "rest-timer-title";
   dialog.setAttribute("aria-labelledby", title.id);
-  heading.append(title, action("×", ctx.closeDialog, "close"));
+  heading.append(title, action("×", ctx.dismissDialog, "close"));
   const subtitle = make("p", "aux-note rest-session-name");
   subtitle.dataset.userContent = "";
   const dial = ring("rest-duration-dial");
@@ -290,7 +295,7 @@ export function installRestTimer(ctx) {
   );
   overlay.append(dialog);
   ctx.root.append(overlay);
-  installBackdropClose(overlay, ctx.closeDialog, listen);
+  installBackdropClose(overlay, ctx.dismissDialog, listen);
   function open(button, workout, persist = true) {
     target = workout;
     persistTarget = persist;
@@ -319,6 +324,11 @@ export function installRestTimer(ctx) {
   });
   observer.observe(overlay, { attributes: true, attributeFilter: ["hidden"] });
   const timer = window.setInterval(() => {
+    // The next set is under way: the card makes room for the page by itself.
+    if (finished && Date.now() - finished > lingering) {
+      finished = 0;
+      rest.hidden = true;
+    }
     if (!end) return;
     if (
       activeWorkout?.trainingKey &&
@@ -336,6 +346,7 @@ export function installRestTimer(ctx) {
     active.paint(remaining, remaining / duration);
     if (!remaining) {
       end = 0;
+      finished = Date.now();
       status.textContent = t("Можно продолжать", "Ready for the next set");
       if (settings(activeWorkout || {}).restSound) {
         sound.muted = false;
@@ -348,6 +359,7 @@ export function installRestTimer(ctx) {
     if (!workout || (!manual && !settings(workout).restAutomatic)) return;
     activeWorkout = workout;
     duration = settings(workout).restSeconds;
+    finished = 0;
     primeSound(workout);
     end = Date.now() + duration * 1000;
     rest.hidden = false;

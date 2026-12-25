@@ -1,3 +1,4 @@
+import { errorText } from "./ui-language.js";
 export function installFileTransfer(ctx, panel, ui) {
   const { make, action, services } = ctx;
   const card = make("section", "settings-data-card file-transfer-card"),
@@ -77,11 +78,11 @@ export function installFileTransfer(ctx, panel, ui) {
         try {
           const file = await services.openFile("backup");
           if (!file) return;
-          if (file.size > 110 * 1024 * 1024)
-            throw Error("Выберите файл до 110 МБ.");
+          if (file.size > 160 * 1024 * 1024)
+            throw Error("Выберите файл до 160 МБ.");
           open("fileImport", await file.text());
         } catch (error) {
-          status.textContent = String(error);
+          status.textContent = errorText(error);
         }
       },
       "button",

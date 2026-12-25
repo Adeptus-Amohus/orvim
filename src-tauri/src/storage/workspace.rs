@@ -170,20 +170,30 @@ fn validate_life_preferences(state: &Value) -> Result<()> {
     }
     Ok(())
 }
+/// Records and pictures together; a larger workspace is not saved.
+const WORKSPACE_LIMIT: usize = 100 * 1024 * 1024;
+fn workspace_size(document: &WorkspaceDocument) -> Result<usize> {
+    serde_json::to_vec(document)
+        .map(|bytes| bytes.len())
+        .map_err(|_| invalid("Невозможно сохранить данные."))
+}
+fn within_limit(size: usize) -> Result<()> {
+    if size > WORKSPACE_LIMIT {
+        return Err(invalid("Рабочее пространство превышает 100 МБ. Сохраните резервную копию и уменьшите изображения."));
+    }
+    Ok(())
+}
 pub fn validate_workspace(document: &WorkspaceDocument) -> Result<()> {
+    validate_content(document)?;
+    within_limit(workspace_size(document)?)
+}
+fn validate_content(document: &WorkspaceDocument) -> Result<()> {
     let state = &document.data;
     let version = state.get("version").and_then(Value::as_u64);
     if !matches!(version, Some(30..=32)) || !safe_keys(state) {
         return Err(invalid("Неподдерживаемый формат рабочего пространства."));
     }
     validate_life_preferences(state)?;
-    if serde_json::to_vec(document)
-        .map_err(|_| invalid("Невозможно сохранить данные."))?
-        .len()
-        > 100 * 1024 * 1024
-    {
-        return Err(invalid("Рабочее пространство превышает 100 МБ. Сохраните резервную копию и уменьшите изображения."));
-    }
     for collection in COLLECTIONS {
         if version != Some(32)
             && ["weightLogs", "illnessLogs", "nutrientLogs"].contains(&collection)
@@ -696,7 +706,7 @@ pub fn validate_workspace(document: &WorkspaceDocument) -> Result<()> {
     }
     Ok(())
 }
-fn validate_finance_ledger(state: &Value) -> Result<()> {
+pub(crate) fn validate_finance_ledger(state: &Value) -> Result<()> {
     let accounts: HashMap<&str, &Value> = state["uiPreferences"]["financeAccounts"]
         .as_array()
         .map(|rows| {
@@ -749,9 +759,17 @@ fn validate_finance_ledger(state: &Value) -> Result<()> {
         let income = row["type"] == "income";
         let balance = balances.get_mut(key).unwrap();
         if !income && *balance < amount {
-            return Err(invalid(
-                "Недостаточно средств на счёте. Отрицательный остаток запрещён.",
-            ));
+            let money = |cents: i64| format!("{}.{:02}", cents / 100, cents % 100);
+            let mut date: Vec<&str> = row["date"].as_str().unwrap_or("").split('-').collect();
+            date.reverse();
+            let currency = row["currency"].as_str().unwrap_or("");
+            return Err(invalid(&format!(
+                "На счёте «{}» не хватает {} {currency} для операции от {} на {} {currency}. Добавьте доход или исправьте эту операцию.",
+                account["name"].as_str().unwrap_or(key),
+                money(amount - *balance),
+                date.join("."),
+                money(amount),
+            )));
         }
         if income && *balance > 9_007_199_254_740_991 - amount {
             return Err(invalid("Сумма на счёте слишком велика для точного учёта."));
@@ -789,6 +807,15 @@ fn record_key(collection: &str, value: &Value) -> Result<String> {
         .filter(|id| *id > 0)
         .map(|id| id.to_string())
         .ok_or_else(|| invalid("Некорректный идентификатор записи."))
+}
+
+fn stored_covers(connection: &rusqlite::Connection) -> Result<Vec<(i64, String)>> {
+    let mut statement =
+        connection.prepare("SELECT item_id,source FROM workspace_covers ORDER BY item_id")?;
+    let covers = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(covers)
 }
 
 impl Repository {
@@ -829,12 +856,7 @@ impl Repository {
             }
             data[collection] = Value::Array(items);
         }
-        let mut statement =
-            tx.prepare("SELECT item_id,source FROM workspace_covers ORDER BY item_id")?;
-        let covers = statement
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        drop(statement);
+        let covers = stored_covers(&tx)?;
         tx.commit()?;
         if data["version"] == 30 || data["version"] == 31 {
             data["version"] = json!(32);
@@ -844,11 +866,23 @@ impl Repository {
             data,
             covers,
         };
-        validate_workspace(&document)?;
+        // What was saved once must open, whatever its size: only from inside the
+        // app can pictures be removed.
+        validate_content(&document)?;
         Ok(document)
     }
     pub fn save_workspace(&mut self, document: &WorkspaceDocument) -> Result<u64> {
-        validate_workspace(document)?;
+        self.write_workspace(document, true)
+    }
+    /// Saves everything but the pictures. The stored ones belong to the revision
+    /// being replaced and stay as they are, so a small change stays small.
+    pub fn save_workspace_records(&mut self, document: &WorkspaceDocument) -> Result<u64> {
+        self.write_workspace(document, false)
+    }
+    fn write_workspace(&mut self, document: &WorkspaceDocument, with_covers: bool) -> Result<u64> {
+        validate_content(document)?;
+        let size = workspace_size(document)?;
+        within_limit(size)?;
         let mut settings = document.data.as_object().unwrap().clone();
         for collection in COLLECTIONS {
             settings.remove(collection);
@@ -897,19 +931,39 @@ impl Repository {
                 )?;
             }
         }
-        let mut existing_covers: HashSet<i64> = {
-            let mut statement = tx.prepare("SELECT item_id FROM workspace_covers")?;
-            let ids = statement
-                .query_map([], |row| row.get(0))?
-                .collect::<rusqlite::Result<HashSet<_>>>()?;
-            ids
-        };
-        for (id, source) in &document.covers {
-            existing_covers.remove(id);
-            tx.execute("INSERT INTO workspace_covers(item_id,source) VALUES(?1,?2) ON CONFLICT(item_id) DO UPDATE SET source=excluded.source WHERE source<>excluded.source", params![id,source])?;
-        }
-        for id in existing_covers {
-            tx.execute("DELETE FROM workspace_covers WHERE item_id=?1", [id])?;
+        if with_covers {
+            let mut existing_covers: HashSet<i64> = {
+                let mut statement = tx.prepare("SELECT item_id FROM workspace_covers")?;
+                let ids = statement
+                    .query_map([], |row| row.get(0))?
+                    .collect::<rusqlite::Result<HashSet<_>>>()?;
+                ids
+            };
+            for (id, source) in &document.covers {
+                existing_covers.remove(id);
+                tx.execute("INSERT INTO workspace_covers(item_id,source) VALUES(?1,?2) ON CONFLICT(item_id) DO UPDATE SET source=excluded.source WHERE source<>excluded.source", params![id,source])?;
+            }
+            for id in existing_covers {
+                tx.execute("DELETE FROM workspace_covers WHERE item_id=?1", [id])?;
+            }
+        } else {
+            // A picture left without its record would make the whole workspace
+            // unreadable at the next start.
+            let orphaned: bool = tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM workspace_covers WHERE CAST(item_id AS TEXT) NOT IN (SELECT record_key FROM workspace_records WHERE collection='archiveItems'))",
+                [],
+                |row| row.get(0),
+            )?;
+            if orphaned {
+                return Err(invalid("Некорректная обложка архива."));
+            }
+            // The pictures left in place count as well.
+            let pictures: i64 = tx.query_row(
+                "SELECT COALESCE(SUM(octet_length(source)+16),0) FROM workspace_covers",
+                [],
+                |row| row.get(0),
+            )?;
+            within_limit(size + pictures as usize)?;
         }
         let revision = current
             .checked_add(1)
@@ -922,15 +976,19 @@ impl Repository {
         {
             let mut copy = document.clone();
             copy.revision = revision as u64;
-            match crate::backups::write_snapshot(&self.backup_root, &copy, "hourly") {
-                Ok(_) => {
-                    self.last_backup = Some(std::time::Instant::now());
-                    self.backup_error = None;
-                }
-                Err(error) => {
-                    self.backup_error = Some(error);
-                }
-            }
+            let pictures = if with_covers {
+                Ok(())
+            } else {
+                stored_covers(&self.connection)
+                    .map(|covers| copy.covers = covers)
+                    .map_err(|error| error.to_string())
+            };
+            // After a failure wait for the next hour as well: otherwise every
+            // save would write the whole copy again.
+            self.last_backup = Some(std::time::Instant::now());
+            self.backup_error = pictures
+                .and_then(|()| crate::backups::write_snapshot(&self.backup_root, &copy, "hourly"))
+                .err();
         }
         Ok(revision as u64)
     }

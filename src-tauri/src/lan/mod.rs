@@ -13,7 +13,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    net::TcpListener,
+    net::{SocketAddr, TcpListener},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
@@ -165,15 +165,7 @@ impl Lan {
                 std::fs::remove_file(path).map_err(|e| e.to_string())?;
             }
         }
-        let copies = self.0.root.join("sync-backups");
-        for item in crate::backups::list(&copies)? {
-            std::fs::remove_file(crate::backups::selected(
-                &copies,
-                item["name"].as_str().unwrap(),
-            )?)
-            .map_err(|e| e.to_string())?;
-        }
-        Ok(())
+        crate::backups::clear(&self.0.root.join("sync-backups"))
     }
     pub fn new(root: PathBuf) -> Self {
         Self(Arc::new(Inner {
@@ -319,7 +311,22 @@ impl Lan {
             client.device = peer.peer.id.clone();
             let patches = client.export(&document)?;
             save(&path, "client", &client)?;
-            let result = wire::exchange(peer, &client.device, client.generation, patches, resolve)?;
+            let mut result = wire::exchange(
+                peer,
+                &client.device,
+                client.generation,
+                patches,
+                resolve.clone(),
+            );
+            if result.is_err() {
+                if let Some(address) = find_again(&peer.host_id, &peer.address) {
+                    peer.address = address.to_string();
+                    let patches = client.pending.values().cloned().collect();
+                    result =
+                        wire::exchange(peer, &client.device, client.generation, patches, resolve);
+                }
+            }
+            let result = result?;
             peer.peer.last_seen = now();
             put_credential(app, "lan-peer", peer)?;
             result.hub.unwrap_or_else(|| client.received.clone())
@@ -411,11 +418,17 @@ impl Lan {
                     return Err("Сначала выключите подключение ПК.".into());
                 }
                 let address = wire::address(args["address"].as_str().unwrap_or(""))?;
-                let profile = wire::pair_client(
-                    address,
-                    args["code"].as_str().unwrap_or(""),
-                    args["name"].as_str().unwrap_or("Телефон"),
-                )?;
+                let code = args["code"].as_str().unwrap_or("");
+                let name = args["name"].as_str().unwrap_or("Телефон");
+                let mut paired = wire::pair_client(address, code, name);
+                // Any other answer has already used one of the few attempts.
+                if paired.as_ref().err().map(String::as_str) == Some(wire::UNREACHABLE) {
+                    let id = args["expectedId"].as_str().unwrap_or("");
+                    if let Some(address) = find_again(id, &address.to_string()) {
+                        paired = wire::pair_client(address, code, name);
+                    }
+                }
+                let profile = paired?;
                 if args["expectedId"]
                     .as_str()
                     .is_some_and(|id| !id.is_empty() && id != profile.host_id)
@@ -508,6 +521,26 @@ pub async fn lan_sync(
     tauri::async_runtime::spawn_blocking(move || service.action(&app, &operation, args, document))
         .await
         .map_err(|e| e.to_string())?
+}
+/// A router can give the PC another address; its identifier stays the same.
+fn find_again(host_id: &str, old: &str) -> Option<SocketAddr> {
+    if host_id.is_empty() {
+        return None;
+    }
+    other_address(&discovery::discover().ok()?, host_id, old)
+}
+/// None while the PC still answers at the old address: the reason is another.
+fn other_address(found: &Value, host_id: &str, old: &str) -> Option<SocketAddr> {
+    let addresses: Vec<SocketAddr> = found["devices"]
+        .as_array()?
+        .iter()
+        .filter(|device| device["id"] == host_id)
+        .filter_map(|device| wire::address(device["address"].as_str()?).ok())
+        .collect();
+    if wire::address(old).is_ok_and(|old| addresses.contains(&old)) {
+        return None;
+    }
+    addresses.first().copied()
 }
 fn pair_code() -> String {
     let bytes = Uuid::new_v4();
@@ -645,6 +678,7 @@ fn spawn_server(
                                 d.profile = profile;
                                 d.code = None;
                                 d.expires = 0;
+                                drop(d);
                                 wire::confirm_pair(
                                     &mut stream,
                                     &peer,
@@ -704,6 +738,8 @@ fn spawn_server(
                                         .filter(|c| !c.resolved)
                                         .count(),
                                 };
+                                // A slow device must not keep the others waiting.
+                                drop(d);
                                 wire::write(
                                     &mut stream,
                                     &wire::seal(
@@ -728,7 +764,8 @@ fn spawn_server(
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     thread::sleep(Duration::from_millis(100))
                 }
-                Err(_) => break,
+                // A dropped connection or a network change; only stop ends this.
+                Err(_) => thread::sleep(Duration::from_millis(500)),
             }
         }
     });

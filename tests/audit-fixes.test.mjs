@@ -7,6 +7,7 @@ import {
 import { assistantContext } from "../src/features/workspace/assistant.js";
 import { financialSummary } from "../src/features/workspace/changes.js";
 import { financeRange } from "../src/features/workspace/finance-period.js";
+import { ledgerError } from "../src/features/workspace/finance-ledger.js";
 
 const now = new Date("2026-10-21T12:00:00");
 let checks = 0;
@@ -25,6 +26,37 @@ for (const [prompt, from, until] of [
   assert.deepEqual(requestLifePeriod(prompt, now), { from, until }, prompt);
   checks++;
 }
+// Without a year a month that has not come yet is the one of the last year.
+const january = new Date("2027-01-02T10:00:00");
+for (const [prompt, from, until] of [
+  ["Сколько калорий я съел за декабрь?", "2026-12-01", "2026-12-31"],
+  ["Как я спал 31 декабря?", "2026-12-31", "2026-12-31"],
+  ["Сводка с 28 декабря по 3 января", "2026-12-28", "2027-01-03"],
+  ["Сводка с 28.12 по 03.01", "2026-12-28", "2027-01-03"],
+  ["Шаги с 1 по 15 декабря", "2026-12-01", "2026-12-15"],
+  ["Сон за январь", "2027-01-01", "2027-01-31"],
+  ["Сон за декабрь 2025", "2025-12-01", "2025-12-31"],
+]) {
+  assert.deepEqual(requestLifePeriod(prompt, january), { from, until }, prompt);
+  checks++;
+}
+assert.match(
+  ledgerError(
+    [{ key: "cash", name: "Наличные", currency: "KZT", from: "2026-01-01" }],
+    [
+      {
+        id: 1,
+        type: "expense",
+        amount: 5,
+        currency: "KZT",
+        date: "2026-12-25",
+        accountKey: "cash",
+      },
+    ],
+  ),
+  /«Наличные» на 25\.12\.2026\. Изменение/,
+);
+checks++;
 for (const prompt of [
   "с 18.10.2026 по 12.10.2026",
   "с 30 по 31 февраля 2026",

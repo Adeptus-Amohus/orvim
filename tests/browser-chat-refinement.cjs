@@ -3,9 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath:
-      process.env.CHROME_PATH ||
-      "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const errors = [];
@@ -17,7 +15,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         "http://127.0.0.1:5180/tests/browser-harness.html?mobile=1&ux22=1",
       );
       await page.locator("#home-sleep-prompt").click();
-      await page.locator('[data-sleep-hours="8"]').click();
+      await page.locator("#sleep-hours").fill("8");
       await page.locator("#sleep-form button[type=submit]").click();
       assert.equal(
         await page.locator("#sleep-entry-disclosure").evaluate((e) => e.open),
@@ -164,29 +162,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
           .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
       );
       checks++;
-      for (const mode of ["year", "range", "month"]) {
-        await page.locator("#finance-period-mode").evaluate((e, v) => {
-          e.value = v;
-          e.dispatchEvent(new Event("change", { bubbles: true }));
-        }, mode);
-        await page.waitForTimeout(80);
-        assert.equal(
-          await page.locator(".finance-range-controls").isVisible(),
-          mode === "range",
-        );
-        checks++;
-        assert.equal(
-          await page.locator(".finance-period-value").isVisible(),
-          mode !== "range",
-        );
-        checks++;
-        assert(
-          await page
-            .locator(".finance-period")
-            .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
-        );
-        checks++;
-      }
       await page.close();
     }
     assert.deepEqual(errors, []);

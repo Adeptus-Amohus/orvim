@@ -1,3 +1,4 @@
+import { errorText } from "./ui-language.js";
 import { installBackdropClose } from "./backdrop-close.js";
 import { numberFormat } from "./formatters.js";
 import {
@@ -7,6 +8,7 @@ import {
   validateCollectionSettings,
 } from "./collection-settings.js";
 import { createRatingPicker } from "./rating.js";
+import { searchable } from "./search-highlight.js";
 export const PROJECT_MATERIAL_CATEGORY = "@project-materials";
 // Optional fields extend existing database records; IDs and covers stay intact.
 export function installDatabase(ctx) {
@@ -114,6 +116,10 @@ export function installDatabase(ctx) {
     layout = state.uiPreferences.databaseLayout || "catalog";
   const selected = new Set();
   let editor = undefined,
+    // The form as it showed the entry before anything was typed.
+    opening = null,
+    cancelled = false,
+    coverJob = null,
     draftTimer = 0,
     duplicateAllowed = false,
     pendingFile = false,
@@ -122,6 +128,9 @@ export function installDatabase(ctx) {
     attachments = [],
     entryGenres = [],
     editorRatingMax = 5,
+    // As the person set them: collections tried in between change neither.
+    pickedStatus = {},
+    pickedRating = {},
     editorProject = null,
     requestedProject = null,
     currentProject = null;
@@ -403,12 +412,12 @@ export function installDatabase(ctx) {
     heading.id = id + "-title";
     head.append(
       heading,
-      iconButton("x", t("Закрыть", "Close"), ctx.closeDialog),
+      iconButton("x", t("Закрыть", "Close"), ctx.dismissDialog),
     );
     content.append(head);
     overlay.append(content);
     root.append(overlay);
-    installBackdropClose(overlay, ctx.closeDialog, listen);
+    installBackdropClose(overlay, ctx.dismissDialog, listen);
     return content;
   }
   const quick = dialog("db-quick-dialog", t("Оценка", "Rating"));
@@ -487,10 +496,7 @@ export function installDatabase(ctx) {
     ctx.persistState();
   }
   function normalize(value) {
-    return value
-      .trim()
-      .toLocaleLowerCase(ctx.displayLocale())
-      .replace(/\s+/g, " ");
+    return searchable(value.trim(), ctx.displayLocale()).replace(/\s+/g, " ");
   }
   function filtered() {
     const needle = normalize(query);
@@ -571,8 +577,8 @@ export function installDatabase(ctx) {
       );
       handle.classList.add("db-collection-handle");
       handle.disabled = names.length < 2;
-      bindCollectionDrag(handle, row, name);
       row.append(node, handle);
+      bindCollectionDrag(handle, row, name);
       host.append(row);
     }
     if (!collectionOpen) {
@@ -585,6 +591,9 @@ export function installDatabase(ctx) {
     $("#archive-category-title").textContent = ctx.selectedCollection()
       ? categoryLabel(ctx.selectedCollection())
       : t("Нет коллекций", "No collections");
+    $("#archive-category-title").dataset.editable = String(
+      categories.includes(ctx.selectedCollection()),
+    );
     $("#archive-item-add").hidden =
       ctx.selectedCollection() === PROJECT_MATERIAL_CATEGORY;
     $(".collection-menu").hidden =
@@ -638,12 +647,14 @@ export function installDatabase(ctx) {
     selectToggle.textContent = selecting
       ? t("Готово", "Done")
       : t("Выбрать", "Select");
+    const destination = moveSelect.value;
     moveSelect.replaceChildren();
     for (const name of names) {
       const option = text("option", "", name);
       option.value = name;
       moveSelect.append(option);
     }
+    if (names.includes(destination)) moveSelect.value = destination;
     renderItems();
     ctx.services.refreshIcons($("#archive-screen"));
   }
@@ -704,6 +715,7 @@ export function installDatabase(ctx) {
       frame = 0,
       y = 0,
       startY = 0,
+      suppressUntil = 0,
       dragging = false;
     const host = $("#archive-categories");
     function paint() {
@@ -722,16 +734,25 @@ export function installDatabase(ctx) {
       }
       if (delta) frame = requestAnimationFrame(paint);
     }
-    listen(handle, "pointerdown", (event) => {
-      if (event.button !== 0 || pointer !== null) return;
+    // A mouse drags the row itself; touch keeps the handle so lists can scroll.
+    listen(row, "pointerdown", (event) => {
+      const grip = handle.contains(event.target);
+      if (
+        event.button !== 0 ||
+        pointer !== null ||
+        handle.disabled ||
+        (!grip && !["mouse", "pen"].includes(event.pointerType))
+      )
+        return;
       pointer = event.pointerId;
       startY = event.clientY;
-      handle.setPointerCapture(pointer);
+      if (grip) row.setPointerCapture?.(pointer);
     });
-    listen(handle, "pointermove", (event) => {
+    listen(row, "pointermove", (event) => {
       if (pointer !== event.pointerId) return;
       y = event.clientY;
       if (!dragging && Math.abs(y - startY) < 5) return;
+      if (!dragging) row.setPointerCapture?.(pointer);
       dragging = true;
       row.classList.add("db-collection-dragging");
       if (!frame) frame = requestAnimationFrame(paint);
@@ -743,6 +764,7 @@ export function installDatabase(ctx) {
         dragging && event.type === "pointerup"
           ? target?.dataset.collection
           : null;
+      if (dragging) suppressUntil = Date.now() + 350;
       pointer = target = null;
       dragging = false;
       frame = 0;
@@ -753,7 +775,21 @@ export function installDatabase(ctx) {
       if (destination) moveCollection(name, destination);
     };
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
-      listen(handle, type, finish);
+      listen(row, type, finish);
+    // Pressed without movement and released elsewhere: forget the press.
+    listen(row, "pointerleave", (event) => {
+      if (!dragging && pointer === event.pointerId) pointer = null;
+    });
+    listen(
+      row,
+      "click",
+      (event) => {
+        if (Date.now() >= suppressUntil) return;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      true,
+    );
     listen(handle, "keydown", (event) => {
       if (!["ArrowUp", "ArrowDown"].includes(event.key)) return;
       event.preventDefault();
@@ -890,15 +926,34 @@ export function installDatabase(ctx) {
         label.append(checkbox);
         card.append(label);
       }
-      card.append(cover, info, actions);
+      // Under a cover the buttons share the line of the rating.
+      if (layout === "catalog") quickRow.append(actions);
+      card.append(cover, info);
+      if (layout !== "catalog") card.append(actions);
       host.append(card);
     }
-    if (!rows.length)
+    if (!rows.length && !ctx.selectedCollection()) {
+      const start = make("div", "database-start");
+      start.append(
+        make(
+          "p",
+          "aux-note",
+          t(
+            "Коллекция — это ваш список: фильмы, книги, игры, рецепты. Создайте первую, и в неё можно будет добавлять записи.",
+            "A collection is your own list: films, books, games, recipes. Create the first one, then add entries to it.",
+          ),
+        ),
+        button(t("+ Создать коллекцию", "+ Create a collection"), () =>
+          $("#archive-category-add").click(),
+        ),
+      );
+      host.append(start);
+    } else if (!rows.length)
       host.append(
         make(
           "p",
           "aux-note aux-empty",
-          query || filter
+          query || filter || genreFilter
             ? t("Ничего не найдено.", "No matching entries.")
             : t(
                 "Сохраните сюда то, к чему хочется вернуться.",
@@ -980,6 +1035,7 @@ export function installDatabase(ctx) {
       items.splice(items.indexOf(item), 1);
       ctx.setDatabaseCover(item.id, null);
     }
+    trimDrafts();
     selected.clear();
     selecting = false;
     render();
@@ -1018,19 +1074,19 @@ export function installDatabase(ctx) {
     const category =
       $("#archive-item-collection").value || ctx.selectedCollection();
     const config = collections.config(category);
-    const value =
-      typeof preferred === "string"
-        ? preferred
-        : fields.status.value || "planned";
+    if (typeof preferred === "string")
+      pickedStatus = {
+        status: preferred,
+        statusPhase: config.statuses.find((status) => status.id === preferred)
+          ?.phase,
+      };
     fields.status.replaceChildren();
     for (const status of config.statuses) {
       const option = text("option", "", statusName(status, config));
       option.value = status.id;
       fields.status.append(option);
     }
-    fields.status.value = config.statuses.some((status) => status.id === value)
-      ? value
-      : config.statuses[0].id;
+    fields.status.value = collectionStatus(pickedStatus, config);
     progressBox.hidden =
       config.statuses.find((status) => status.id === fields.status.value)
         .phase !== "active" || !["book", "anime"].includes(fields.kind.value);
@@ -1039,22 +1095,19 @@ export function installDatabase(ctx) {
         ? t("Прочитано страниц", "Pages read")
         : t("Просмотрено эпизодов", "Episodes watched");
     const ratingInput = $("#archive-item-rating");
-    if (
-      editorRatingMax !== config.ratingMax &&
-      config.ratingEnabled &&
-      ratingInput.value
-    )
-      ratingInput.value = String(
-        Math.min(
-          config.ratingMax,
-          Math.round(
-            (Number(ratingInput.value) / editorRatingMax) *
-              config.ratingMax *
-              2,
-          ) / 2,
-        ),
-      );
-    editorRatingMax = config.ratingMax;
+    if (config.ratingEnabled) {
+      if (ratingInput.value !== pickedRating.shown)
+        pickedRating = {
+          rating: Number(ratingInput.value) || null,
+          ratingMax: editorRatingMax,
+        };
+      if (editorRatingMax !== config.ratingMax)
+        ratingInput.value = String(
+          collectionRating(pickedRating, config) || "",
+        );
+      pickedRating.shown = ratingInput.value;
+      editorRatingMax = config.ratingMax;
+    }
     ratingInput.closest("label").hidden =
       !config.ratingEnabled || Boolean(editorProject && !editor);
     ctx.renderDatabaseRating();
@@ -1120,7 +1173,8 @@ export function installDatabase(ctx) {
         current: Number(fields.current.value) || 0,
         total: Number(fields.total.value) || null,
       },
-      attachments: structuredClone(attachments),
+      // The contents are strings: copying the rows is enough and takes no time.
+      attachments: attachments.map((file) => ({ ...file })),
     };
   }
   function draftValue() {
@@ -1129,13 +1183,40 @@ export function installDatabase(ctx) {
       name: $("#archive-item-name").value,
       date: $("#archive-item-date").value,
       rating: Number($("#archive-item-rating").value) || null,
+      ratingMax: editorRatingMax,
       review: $("#archive-item-review").value,
       category: $("#archive-item-collection").value,
       cover: ctx.databaseDraftCover(),
       updatedAt: Date.now(),
     };
   }
+  function sameField(name, a, b) {
+    if (a === b) return true;
+    if (name !== "attachments" || !a || !b)
+      return JSON.stringify(a) === JSON.stringify(b);
+    return (
+      a.length === b.length &&
+      a.every((file, index) =>
+        ["name", "size", "data"].every((key) => file[key] === b[index][key]),
+      )
+    );
+  }
+  /**
+   * What is typed over an existing entry, without the fields left as they were:
+   * a whole copy would later hide a newer rating, status or review of the entry.
+   */
+  function draftChanges() {
+    const value = draftValue();
+    if (editor && opening)
+      for (const name of Object.keys(value))
+        if (name !== "updatedAt" && sameField(name, value[name], opening[name]))
+          delete value[name];
+    return value;
+  }
   function trimDrafts() {
+    for (const key of Object.keys(drafts()))
+      if (/^\d+$/.test(key) && !items.some((item) => String(item.id) === key))
+        delete drafts()[key];
     const keys = Object.keys(drafts()).sort(
       (a, b) => (drafts()[b].updatedAt || 0) - (drafts()[a].updatedAt || 0),
     );
@@ -1147,21 +1228,22 @@ export function installDatabase(ctx) {
       ctx.clearTimeout(draftTimer);
       draftTimer = 0;
     }
-    const value = draftValue();
-    if (
-      !value.name.trim() &&
-      !value.review.trim() &&
-      !value.creator &&
-      !value.url &&
-      !value.cover &&
-      !value.attachments.length &&
-      !editor
-    )
-      delete drafts()[draftKey()];
-    else drafts()[draftKey()] = value;
+    const key = draftKey(),
+      before = drafts()[key],
+      value = draftChanges(),
+      empty = editor
+        ? Object.keys(value).length === 1
+        : !value.name.trim() &&
+          !value.review.trim() &&
+          !value.creator &&
+          !value.url &&
+          !value.cover &&
+          !value.attachments.length;
+    if (cancelled || empty) delete drafts()[key];
+    else drafts()[key] = value;
     // A bounded set of editor drafts prevents abandoned file copies growing forever.
     trimDrafts();
-    changed();
+    if (before || drafts()[key]) changed();
   }
   function queueDraft() {
     if (editor === undefined) return;
@@ -1170,11 +1252,20 @@ export function installDatabase(ctx) {
   }
   listen(form, "input", queueDraft);
   listen(form, "change", queueDraft);
+  // "Cancel" drops what was typed, as in every other window.
+  listen(
+    form,
+    "click",
+    (event) => {
+      if (event.target.closest("[data-close]:not(.close)")) cancelled = true;
+    },
+    true,
+  );
   listen(fields.kind, "change", () => {
     kindTouched = true;
     editorOptions();
   });
-  listen(fields.status, "change", editorOptions);
+  listen(fields.status, "change", () => editorOptions(fields.status.value));
   listen($("#archive-item-collection"), "change", () => {
     if (!editor?.id && !kindTouched) {
       fields.kind.value = kindOf({
@@ -1194,12 +1285,38 @@ export function installDatabase(ctx) {
     kindTouched = Boolean(item?.kind);
     fileToken++;
     pendingFile = false;
-    attachments = structuredClone(item?.attachments || []);
+    cancelled = false;
+    opening = null;
     fileError.hidden = true;
     duplicateAllowed = false;
     duplicate.hidden = true;
+    trimDrafts();
+    fillForm(item, null);
+    if (item) {
+      opening = draftValue();
+      // Earlier versions kept a copy of every entry that was only looked at.
+      const kept = drafts()[draftKey()];
+      if (
+        kept &&
+        Object.keys(kept).every(
+          (name) =>
+            name === "updatedAt" ||
+            !(name in opening) ||
+            sameField(name, kept[name] ?? null, opening[name] ?? null),
+        )
+      )
+        delete drafts()[draftKey()];
+    }
     const draft = drafts()[draftKey()];
-    const value = draft || item || { category: ctx.selectedCollection() };
+    if (draft) fillForm(item, draft);
+  }
+  /** The fields of the window: the entry itself and the draft on top of it. */
+  function fillForm(item, draft) {
+    attachments = structuredClone(item?.attachments || []);
+    const value = {
+      ...(item || { category: ctx.selectedCollection() }),
+      ...draft,
+    };
     entryGenres = [...(value.genres || [])];
     fields.creator.value = value.creator || "";
     fields.kind.value = kindOf(value);
@@ -1216,11 +1333,11 @@ export function installDatabase(ctx) {
     );
     if (draft) {
       for (const key of ["name", "date", "review", "rating"])
-        $("#archive-item-" + key).value = value[key] ?? "";
-      if (categories.includes(value.category))
-        $("#archive-item-collection").value = value.category;
-      attachments = structuredClone(value.attachments || []);
-      ctx.restoreDatabaseDraftCover(value.cover || null);
+        if (key in draft) $("#archive-item-" + key).value = draft[key] ?? "";
+      if (categories.includes(draft.category))
+        $("#archive-item-collection").value = draft.category;
+      if (draft.attachments) attachments = structuredClone(draft.attachments);
+      if ("cover" in draft) ctx.restoreDatabaseDraftCover(draft.cover || null);
       ctx.renderDatabaseRating();
     }
     const collectionInput = $("#archive-item-collection");
@@ -1237,9 +1354,11 @@ export function installDatabase(ctx) {
       collectionInput.value = PROJECT_MATERIAL_CATEGORY;
     }
     collectionInput.closest("label").hidden = Boolean(projectOnly);
-    editorRatingMax = collections.config(
+    const { ratingEnabled, ratingMax } = collections.config(
       $("#archive-item-collection").value,
-    ).ratingMax;
+    );
+    editorRatingMax = ratingEnabled ? ratingMax : value.ratingMax || 5;
+    pickedRating = {};
     if (!draft && item)
       $("#archive-item-rating").value = configOf(item).ratingEnabled
         ? ratingOf(item) || ""
@@ -1394,6 +1513,10 @@ export function installDatabase(ctx) {
   function closing(id) {
     if (id === "archive-item-dialog") {
       saveDraft();
+      if (cancelled && coverJob) coverJob.dropped = true;
+      coverJob = null;
+      cancelled = false;
+      opening = null;
       editor = undefined;
       editorProject = null;
       fileToken++;
@@ -1406,7 +1529,11 @@ export function installDatabase(ctx) {
       const row = make("div", "db-file-row");
       row.append(
         text("span", "", file.name),
-        make("small", "subtle", Math.ceil(file.size / 1024) + " KB"),
+        make(
+          "small",
+          "subtle",
+          Math.ceil(file.size / 1024) + t("\u00a0КБ", "\u00a0KB"),
+        ),
         iconButton("x", t("Убрать файл: ", "Remove file: ") + file.name, () => {
           attachments.splice(index, 1);
           renderFiles();
@@ -1415,6 +1542,8 @@ export function installDatabase(ctx) {
       );
       fileList.append(row);
     }
+    // Files are added while the window is open: nothing else draws their icons.
+    ctx.services.refreshIcons(fileList);
   }
   async function addFile() {
     const token = ++fileToken;
@@ -1437,10 +1566,9 @@ export function installDatabase(ctx) {
         throw Error(
           t("До 6 файлов в одной записи.", "Up to 6 files per entry."),
         );
+      const name = attachmentName(file.name);
       if (
-        attachments.some(
-          (row) => row.name === file.name && row.size === file.size,
-        )
+        attachments.some((row) => row.name === name && row.size === file.size)
       )
         throw Error(
           t("Этот файл уже прикреплён.", "This file is already attached."),
@@ -1484,7 +1612,7 @@ export function installDatabase(ctx) {
           ),
         );
       attachments.push({
-        name: file.name.slice(0, 180),
+        name,
         size: file.size,
         data,
       });
@@ -1550,7 +1678,8 @@ export function installDatabase(ctx) {
           t("Сохранить файл: ", "Save file: ") + file.name,
           async () => {
             try {
-              await ctx.services.saveAttachment(file.name, file.data);
+              if (await ctx.services.saveAttachment(file.name, file.data))
+                ctx.notify(t("Файл сохранён: ", "File saved: ") + file.name);
             } catch (error) {
               ctx.notify(String(error.message || error));
             }
@@ -1718,7 +1847,7 @@ export function installDatabase(ctx) {
     try {
       await ctx.services.openExternal(safeUrl(url));
     } catch (error) {
-      ctx.notify(error.message || String(error));
+      ctx.notify(errorText(error));
     }
   }
   function openProjectMaterial(owner, item, opener) {
@@ -1732,6 +1861,9 @@ export function installDatabase(ctx) {
     pickerOwner = owner;
     pickerKind = kind;
     pickerIds = new Set(owner.materialIds || []);
+    const marked = () => [...pickerIds].sort().join(),
+      openedAs = marked();
+    picker.parentElement.hasUnsaved = () => marked() !== openedAs;
     pickerQuery = "";
     pickerSearch.value = "";
     pickerLimit = 40;
@@ -1901,11 +2033,15 @@ export function installDatabase(ctx) {
     readFields,
     saved,
     closing,
+    trimDrafts,
     coverTarget: () =>
-      editor === undefined ? null : { key: draftKey(), value: draftValue() },
+      (coverJob =
+        editor === undefined
+          ? null
+          : { key: draftKey(), value: editor ? {} : draftValue() }),
     coverChanged(cover, target) {
       if (editor !== undefined) saveDraft();
-      else if (target?.key) {
+      else if (target?.key && !target.dropped) {
         drafts()[target.key] = {
           ...target.value,
           ...drafts()[target.key],
@@ -1965,6 +2101,15 @@ export function installDatabase(ctx) {
   };
 }
 
+/** A long name is cut before its extension: a backup refuses files without one. */
+export function attachmentName(name) {
+  if (name.length <= 180) return name;
+  const extension = /\.\w+$/.exec(name)?.[0] || "";
+  return (
+    name.slice(0, 180 - extension.length).replace(/[\ud800-\udbff]$/, "") +
+    extension
+  );
+}
 // Backups keep the optional fields and reject unsafe/malformed references or files.
 export function validateDatabaseExtras(data) {
   validateCollectionSettings(data);
@@ -1985,7 +2130,9 @@ export function validateDatabaseExtras(data) {
           !file ||
           typeof file.name !== "string" ||
           file.name.length > 180 ||
-          !/\.(pdf|docx?|txt|md)$/i.test(file.name) ||
+          // Names of exactly 180 characters were once cut with the extension.
+          (file.name.length < 180 &&
+            !/\.(pdf|docx?|txt|md)$/i.test(file.name)) ||
           !Number.isInteger(file.size) ||
           file.size < 1 ||
           file.size > 5 * 1024 * 1024 ||

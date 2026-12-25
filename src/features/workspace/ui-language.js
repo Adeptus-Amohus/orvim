@@ -33,3 +33,7 @@ export function interfaceMessage(value, language = interfaceLanguage()) {
     englishLabels[text] || translateAdditionalLabel(text, translate);
   return translate(String(value)) || String(value);
 }
+/** What went wrong, in the app's own words: without the technical "Error:". */
+export function errorText(error) {
+  return String(error?.message || error).replace(/^(?:Error:\s*)+/, "");
+}

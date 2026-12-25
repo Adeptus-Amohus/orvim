@@ -2,6 +2,16 @@ $ErrorActionPreference='Stop'
 [Console]::InputEncoding=[Text.Encoding]::UTF8
 [Console]::OutputEncoding=[Text.Encoding]::UTF8
 $lifeArgs=[Console]::In.ReadToEnd() | ConvertFrom-Json
+# Windows accepts reminders even when it shows none, so the app has to say so.
+function Get-ToastState {
+ try {
+  [Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime] | Out-Null
+  $setting=[string][Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('local.lifeos.client').Setting
+ } catch { $setting='Enabled' }
+ if($setting -eq 'Enabled'){return @{message='Напоминания включены.';granted=$true}}
+ $who=if($setting -eq 'DisabledForApplication'){'Уведомления Orvim выключены'}else{'Уведомления выключены'}
+ @{message="$who в Windows: Параметры → Система → Уведомления.";granted=$false}
+}
 try {
  switch ($lifeArgs.operation) {
   'credential' {
@@ -28,7 +38,9 @@ try {
    } finally { $engine.Dispose() }
   }
   'notificationPermission' {
-   @{message='Разрешите уведомления Orvim в параметрах уведомлений Windows.'} | ConvertTo-Json -Compress
+   $state=Get-ToastState
+   if(!$state.granted -and $lifeArgs.settings){Start-Process 'ms-settings:notifications'}
+   $state | ConvertTo-Json -Compress
   }
   'notificationClick' { @{kind=''} | ConvertTo-Json -Compress }
   'reminders' {
@@ -95,7 +107,10 @@ try {
      try {Register-ScheduledTask -TaskName 'Life OS reminders' -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null} catch { }
     } else {Unregister-ScheduledTask -TaskName 'Life OS reminders' -Confirm:$false -ErrorAction SilentlyContinue}
    }
-   @{message="Напоминания обновлены: $count";scheduled=$count} | ConvertTo-Json -Compress
+   $state=Get-ToastState
+   if(!$lifeArgs.enabled){$state.message='Уведомления выключены.'}
+   $state.scheduled=$count
+   $state | ConvertTo-Json -Compress
   }
   default { throw 'Операция недоступна в Windows.' }
  }

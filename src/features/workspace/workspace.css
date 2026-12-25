@@ -606,7 +606,8 @@
 #life-os-workspace .field-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 11px;
+  /* Every field already keeps its distance to the next one below. */
+  gap: 0 11px;
 }
 #life-os-workspace .dest-label {
   font-size: 12px;
@@ -2075,6 +2076,28 @@
     font-size: 12px;
   }
 }
+/* Under a finger every mark of a scale is 44 px and looks like a part of it. */
+@media (max-width: 540px), (pointer: coarse) {
+  #life-os-workspace .score-strip {
+    flex-wrap: wrap;
+  }
+  #life-os-workspace .score-strip .score-field {
+    gap: 0;
+  }
+  #life-os-workspace .score-strip .score-choices {
+    gap: 0;
+    margin-left: -4px;
+  }
+  #life-os-workspace .score-strip .score-choice {
+    width: 44px;
+    height: 44px;
+  }
+  #life-os-workspace .score-strip .score-choice span {
+    width: 36px;
+    height: 18px;
+    border-radius: 5px;
+  }
+}
 #life-os-workspace .hour {
   height: 36px;
   font-size: 12px;
@@ -2562,16 +2585,20 @@
   font-variant-numeric: tabular-nums;
 }
 #life-os-workspace .month-day[data-level="1"] {
-  background: color-mix(in srgb, var(--lo-accent) 15%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 15%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .month-day[data-level="2"] {
-  background: color-mix(in srgb, var(--lo-accent) 28%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 28%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .month-day[data-level="3"] {
-  background: color-mix(in srgb, var(--lo-accent) 43%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 43%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .month-day[data-level="4"] {
-  background: color-mix(in srgb, var(--lo-accent) 60%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 60%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .month-day[data-selected="true"] {
   outline: 2px solid var(--lo-accent);
@@ -2796,7 +2823,8 @@
   max-width: 330px;
 }
 #life-os-workspace .project-hero .project-progress-fill {
-  background: var(--project-accent);
+  /* A neutral project has no colour of its own. */
+  background: var(--project-accent, var(--lo-muted));
 }
 #life-os-workspace .project-content {
   display: grid;
@@ -3251,19 +3279,24 @@
   font-variant-numeric: tabular-nums;
 }
 #life-os-workspace .life-day-cell[data-level="1"] {
-  background: color-mix(in srgb, var(--lo-accent) 18%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 18%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .life-day-cell[data-level="2"] {
-  background: color-mix(in srgb, var(--lo-accent) 32%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 32%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .life-day-cell[data-level="3"] {
-  background: color-mix(in srgb, var(--lo-accent) 48%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 48%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .life-day-cell[data-level="4"] {
-  background: color-mix(in srgb, var(--lo-accent) 64%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 64%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .life-day-cell[data-level="5"] {
-  background: color-mix(in srgb, var(--lo-accent) 82%, var(--lo-surface));
+  --day-fill: color-mix(in srgb, var(--lo-accent) 82%, var(--lo-surface));
+  background: var(--day-fill);
 }
 #life-os-workspace .life-day-cell[aria-pressed="true"] {
   outline: 2px solid var(--lo-ink);
@@ -4914,8 +4947,7 @@
 #life-os-workspace .repeat-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  margin-top: 12px;
+  gap: 0 12px;
 }
 #life-os-workspace .repeat-note {
   font-size: 12px;

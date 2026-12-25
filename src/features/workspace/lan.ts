@@ -1,3 +1,4 @@
+import { errorText } from "./ui-language.js";
 import type { WorkspaceServices, WorkspaceSnapshot } from "./runtime";
 import { syncDifferences } from "./sync-review.js";
 
@@ -10,6 +11,24 @@ type Persistence = {
   persist(snapshot: WorkspaceSnapshot): void;
   flush(): Promise<void>;
 };
+
+/** The core returns the same records with the keys in another order. */
+function sorted(value: any): any {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, sorted(value[key])]),
+  );
+}
+const sameContents = (left: WorkspaceSnapshot, right: WorkspaceSnapshot) =>
+  left.covers.length === right.covers.length &&
+  left.covers.every(
+    ([id, source], index) =>
+      right.covers[index]?.[0] === id && right.covers[index]?.[1] === source,
+  ) &&
+  JSON.stringify(sorted(left.data)) === JSON.stringify(sorted(right.data));
 
 /** The native journal never writes the workspace SQLite file. All incoming data
  * goes through the same revision queue as local editing, before receipt ack. */
@@ -111,11 +130,18 @@ export function startLanSync(
           );
         if (operation === "fileExport") {
           await services.backups?.("create", "before-file-export");
+          if (JSON.stringify(runtime.snapshot()) !== fingerprint)
+            throw Error(
+              "Данные изменились во время переноса. Повторите действие.",
+            );
           runtime.applyRemote(response.document);
           persistence.persist(runtime.snapshot());
           await persistence.flush();
           const saved = await services.saveFile(
-            "Orvim-transfer-" + new Date().toISOString().slice(0, 10) + ".json",
+            // The person's own date: UTC is still on yesterday in the morning.
+            "Orvim-transfer-" +
+              new Date().toLocaleDateString("en-CA") +
+              ".json",
             "application/json",
             response.content,
           );
@@ -200,6 +226,12 @@ export function startLanSync(
         if (disposed || resetting) return;
         await services.backups?.("create", "before-sync-apply");
         if (disposed || resetting) return;
+        // Something was written down while the copy was being made.
+        if (JSON.stringify(runtime.snapshot()) !== review.fingerprint) {
+          review = undefined;
+          publish({ review: null });
+          throw new Error("Локальные данные изменились. Повторите сравнение.");
+        }
         runtime.applyRemote({
           data: result.document.data,
           covers: result.document.covers,
@@ -281,7 +313,7 @@ export function startLanSync(
           publish({ review, conflicts: response.conflicts || [], error: "" });
           return;
         }
-        if (JSON.stringify(incoming) !== fingerprint) {
+        if (!sameContents(incoming, before)) {
           runtime.applyRemote(incoming);
           persistence.persist(runtime.snapshot());
         }
@@ -303,13 +335,13 @@ export function startLanSync(
         (review?.transport === "file" &&
           ["review", "resolve"].includes(operation));
       publish({
-        ...(fileAction ? {} : { error: String(error), offline: true }),
+        ...(fileAction ? {} : { error: errorText(error), offline: true }),
         reviewError:
           operation === "review" ||
           (operation === "resolve" && review?.transport === "file")
-            ? String(error)
+            ? errorText(error)
             : "",
-        fileError: fileAction ? String(error) : "",
+        fileError: fileAction ? errorText(error) : "",
       });
     } finally {
       busy = false;

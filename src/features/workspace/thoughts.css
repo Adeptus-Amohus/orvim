@@ -270,6 +270,12 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+/* The card behind the label takes the same colour when pointed at or open. */
+#life-os-workspace
+  .thought-feed-note:is(:hover, [aria-pressed="true"])
+  .thought-feed-tag {
+  background: var(--lo-surface);
+}
 #life-os-workspace .thought-feed-detail {
   min-width: 0;
   padding: 18px;
@@ -375,7 +381,7 @@
   justify-content: flex-start;
 }
 #life-os-workspace .thought-feed-danger {
-  color: var(--lo-danger, #bd4557) !important;
+  color: light-dark(#a83132, #ff9295) !important;
 }
 #life-os-workspace .thought-feed-panel {
   display: grid;

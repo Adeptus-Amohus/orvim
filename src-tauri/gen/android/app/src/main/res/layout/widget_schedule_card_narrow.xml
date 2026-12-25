@@ -1,0 +1,9 @@
+<!-- Two and more cards beside each other in a small widget: long words still fit in one line. -->
+<android.widget.FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_schedule_card" android:layout_width="match_parent" android:layout_height="wrap_content">
+  <android.widget.ImageView android:id="@+id/widget_schedule_background" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_schedule_background" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+  <android.widget.ImageView android:id="@+id/widget_schedule_stripe" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/widget_schedule_stripe" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+  <android.widget.LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false">
+    <android.widget.ImageView android:id="@+id/widget_task_check" android:layout_width="31dp" android:layout_height="match_parent" android:paddingStart="7dp" android:paddingEnd="4dp" android:scaleType="fitCenter" android:contentDescription="Отметить выполнение"/>
+    <android.widget.TextView android:id="@+id/widget_hour_event" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:paddingEnd="2dp" android:textSize="11sp" android:maxLines="6" android:ellipsize="end" android:gravity="center_vertical"/>
+  </android.widget.LinearLayout>
+</android.widget.FrameLayout>

@@ -26,6 +26,12 @@ check(history.back().page === "home", "Second back follows actual navigation");
 check(!history.back(), "Home has no previous screen");
 history.replace(life);
 check(!history.back(), "Fallback does not create a back loop");
+history.reset(home);
+check(!history.visit(home, 40), "Drawing the same screen is not a move");
+check(history.visit(life, 40), "Another screen is a move");
+check(history.visit(sleep), "A section is a screen of its own");
+check(history.back().scroll === 0, "A screen that was not scrolled");
+check(history.back().scroll === 40, "The place where the screen was left");
 check(
   isBackSwipe({ x: 12, y: 150, at: 0 }, { x: 120, y: 155, at: 300 }),
   "Intentional edge swipe",

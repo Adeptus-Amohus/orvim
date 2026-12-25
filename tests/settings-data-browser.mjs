@@ -15,7 +15,9 @@ p.on("pageerror", (e) => errors.push(e.message));
 const nav = (name) =>
   p.locator(`[data-page="${name}"]:visible`).first().click();
 const settings = async (tab) => {
-  await p.locator('[data-open="settings-dialog"]:visible').first().click();
+  // A window opened from the settings leads back to them by itself.
+  if (!(await p.locator("#settings-dialog").isVisible()))
+    await p.locator('[data-open="settings-dialog"]:visible').first().click();
   await p.locator("#settings-tab-" + tab).click();
 };
 const disclosure = (name) =>
@@ -43,6 +45,14 @@ try {
       { key: "usd", name: "А", currency: "USD", from: day, opening: 0 },
       { key: "eur", name: "Евро", currency: "EUR", from: day, opening: 0 },
     ];
+    d.data.weightLogs = [
+      { id: 951, date: day, kg: 80 },
+      { id: 952, date: "2020-01-01", kg: 82 },
+    ];
+    d.data.lifePreferences = {
+      ...(d.data.lifePreferences || {}),
+      weight: true,
+    };
     d.data.financeLogs = ["KZT", "USD", "EUR"].map((currency, i) => ({
       id: 910 + i,
       date: day,
@@ -72,6 +82,7 @@ try {
   });
   await nav("life");
   await p.locator('[data-life-tab="finances"]:visible').click();
+  await p.locator(".finance-accounts-toggle").click();
   assert.equal(
     await p.locator(".finance-journal .finance-account-card").count(),
     3,
@@ -103,9 +114,43 @@ try {
     );
     await p.screenshot({ path: out + `/accounts-${width}.png` });
   }
-  await p.locator("#finance-accounts-dialog .close").click();
   await p.setViewportSize({ width: 1280, height: 1000 });
+  // An undone deletion returns to its place in the window that is still open.
+  const undoInside = async (rows, remove) => {
+    const before = await rows.allInnerTexts();
+    await remove();
+    assert.equal(await rows.count(), before.length - 1);
+    await p.getByRole("button", { name: "Отменить", exact: true }).click();
+    assert.deepEqual(await rows.allInnerTexts(), before);
+  };
+  const accountName = p.locator("#finance-accounts-dialog input").first();
+  await accountName.fill("Пустой");
+  await p.locator('#finance-accounts-dialog button[type="submit"]').click();
+  if (!(await p.locator("#finance-accounts-dialog").isVisible()))
+    await p.locator(".finance-manage-accounts").click();
+  const accountRows = p.locator(".finance-account-manager-row");
+  assert.equal(await accountRows.count(), 4);
+  await undoInside(accountRows, () =>
+    accountRows
+      .filter({ hasText: "Пустой" })
+      .getByRole("button", { name: "Удалить" })
+      .click(),
+  );
+  await p.locator("#finance-accounts-dialog .close").click();
   await p.screenshot({ path: out + "/currencies.png" });
+  await p.locator("#life-overview-back").click();
+  await p.locator('[data-life-tab="food"]:visible').click();
+  await p.locator("#nutrition-weight").click();
+  const weights = p.locator("#body-weight-dialog .life-tracking-row");
+  await p
+    .locator("#body-weight-dialog")
+    .getByRole("button", { name: "Всё", exact: true })
+    .click();
+  assert.equal(await weights.count(), 2);
+  await undoInside(weights, () =>
+    weights.first().getByRole("button", { name: "Удалить" }).click(),
+  );
+  await p.locator("#body-weight-dialog .close").click();
   await nav("thoughts");
   async function ids() {
     return p
@@ -151,6 +196,53 @@ try {
   assert.ok(await p.locator("#notifications-schedule").isDisabled());
   await p.locator("#notifications-enabled").check();
   await p.screenshot({ path: out + "/notifications.png" });
+  // The button is there only while the system does not let reminders through.
+  const permission = p.locator("#notifications-permission"),
+    status = p.locator("#notification-status"),
+    report = (detail) =>
+      p.evaluate(
+        (detail) =>
+          window.dispatchEvent(
+            new CustomEvent("life-os:reminder-status", { detail }),
+          ),
+        detail,
+      );
+  await report({ message: "Напоминания включены.", granted: true });
+  assert.ok(await permission.isHidden());
+  assert.equal(await status.getAttribute("data-error"), "false");
+  const refused = {
+    message:
+      "Уведомления выключены в Windows: Параметры → Система → Уведомления.",
+    granted: false,
+  };
+  await report(refused);
+  assert.ok(await permission.isVisible());
+  assert.equal(await status.getAttribute("data-error"), "true");
+  // It opens the system settings; coming back asks the system once more.
+  await p.evaluate((refused) => {
+    const platform = window.testServices.platform;
+    window.testPermissionCalls = [];
+    window.testServices.platform = async (operation, args) => {
+      if (operation !== "notificationPermission")
+        return platform(operation, args);
+      window.testPermissionCalls.push(args);
+      return args.check
+        ? { message: "Напоминания включены.", granted: true }
+        : refused;
+    };
+  }, refused);
+  await permission.click();
+  await p.waitForFunction(() => window.testPermissionCalls.length === 1);
+  assert.equal(await status.textContent(), refused.message);
+  assert.ok(await permission.isVisible());
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await permission.waitFor({ state: "hidden" });
+  assert.equal(await status.textContent(), "Напоминания включены.");
+  await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+  assert.deepEqual(await p.evaluate(() => window.testPermissionCalls), [
+    { settings: true },
+    { check: true },
+  ]);
   await p.locator("#settings-tab-data").click();
   assert.equal(
     await p.locator("#settings-panel-data > .settings-disclosure").count(),
@@ -228,7 +320,7 @@ try {
   await p.locator("#backup-preview:visible").waitFor();
   assert.deepEqual((await snap()).data.tasks, before.data.tasks);
   await p.evaluate(() => (window.failBackup = true));
-  await p.locator("#backup-preview button").click();
+  await p.locator("#backup-preview .button-primary").click();
   await p.waitForFunction(() =>
     document
       .querySelector("#backup-status")
@@ -236,7 +328,7 @@ try {
   );
   assert.deepEqual((await snap()).data.tasks, before.data.tasks);
   await p.evaluate(() => (window.failBackup = false));
-  await p.locator("#backup-preview button").click();
+  await p.locator("#backup-preview .button-primary").click();
   await p.waitForFunction(
     () =>
       window.testRuntime.snapshot().data.tasks[0].title === "Из обычной копии",
@@ -320,7 +412,7 @@ try {
   await p.locator("#protected-backup-dialog .button-primary").click();
   await p.locator("#backup-preview:visible").waitFor();
   assert.deepEqual((await snap()).data.tasks, before.data.tasks);
-  await p.locator("#backup-preview button").click();
+  await p.locator("#backup-preview .button-primary").click();
   await p.waitForFunction(
     () => document.querySelector("#backup-preview").hidden,
   );

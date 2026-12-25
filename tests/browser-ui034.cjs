@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const ok = (v, m) => {
@@ -87,15 +87,13 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         !(await page.locator(".finance-account-tools").isVisible()),
         "finance controls hidden",
       );
-      ok(await page.locator("#finance-add").isVisible(), "add visible");
-      const add = await page.locator("#finance-add").boundingBox();
-      ok(add.y + add.height < 850, "add above fold");
+      const add = page
+        .locator(".finance-journal")
+        .getByRole("button", { name: "Расход", exact: true });
+      ok(await add.isVisible(), "add visible");
+      const box = await add.boundingBox();
+      ok(box.y + box.height < 850, "add above fold");
       await page.screenshot({ path: `.artifacts/ui034-finance-${width}.png` });
-      await page.locator("#finance-options summary").click();
-      ok(
-        await page.locator(".finance-account-tools").isVisible(),
-        "finance settings available",
-      );
       ok(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,

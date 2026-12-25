@@ -1,7 +1,5 @@
 package local.lifeos.client
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -19,7 +17,7 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 /** A small launcher-owned entry window. It never instantiates Tauri or MainActivity. */
-class OrvimWidgetCaptureActivity:AppCompatActivity(){
+open class OrvimWidgetCaptureActivity:AppCompatActivity(){
   override fun attachBaseContext(base:Context){
     val language=base.getSharedPreferences("orvim_widgets",Context.MODE_PRIVATE).getString("language",null)
     if(language in listOf("en","ru")){
@@ -28,6 +26,7 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
       super.attachBaseContext(base.createConfigurationContext(configuration))
     }else super.attachBaseContext(base)
   }
+  private companion object{var shown:java.lang.ref.WeakReference<OrvimWidgetCaptureActivity>?=null}
   private lateinit var content:LinearLayout
   private lateinit var error:TextView
   private lateinit var save:Button
@@ -36,6 +35,12 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
   private var selectedTime=""
   private var mode="thought"
   private var en=false
+  private var food:OrvimWidgetFoodEditor?=null
+  private var body:EditText?=null
+  /** Null while nothing is typed. */
+  private fun typed():JSONObject? = food?.draft()?.let{JSONObject(it)} ?: body?.text?.toString()?.takeIf{it.isNotBlank()}?.let{
+    JSONObject().put("text",it).put("date",selectedDate.toString()).put("time",selectedTime)
+  }
   private fun t(ru:String,english:String)=if(en)english else ru
   private fun selectWidgetDate(widgetId:Int,date:LocalDate){
     val app=applicationContext
@@ -63,11 +68,13 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
     en=OrvimWidgetLanguage.english(this)
     val widgetId=intent.getIntExtra("widgetId",0)
     selectedDate=OrvimWidgets.selectedDate(this,widgetId)
+    // Each tap opens a window of its own: a second tap must not leave a stale copy under the new one.
+    if(mode=="date" || (mode=="item" && !intent.hasExtra("widgetSelectDate") && !intent.hasExtra("widgetRowAction"))) {
+      shown?.get()?.takeIf{!it.closed}?.finish()
+      shown=java.lang.ref.WeakReference(this)
+    }
     if(mode=="date") {
-      DatePickerDialog(this,{_,y,m,d->
-        val date=LocalDate.of(y,m+1,d)
-        selectWidgetDate(widgetId,date)
-      },selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).apply{setOnCancelListener{finish()};show()}
+      OrvimPickers.date(this,selectedDate){selectWidgetDate(widgetId,it)}.apply{setOnCancelListener{finish()};show()}
       return
     }
     if(mode=="item" && intent.hasExtra("widgetSelectDate")) {
@@ -78,8 +85,13 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
     if(mode=="item" && intent.hasExtra("widgetRowAction")) {
       val command=runCatching{val raw=intent.getStringExtra("widgetRowAction") ?: "";require(raw.length<=1000);JSONObject(raw)}.getOrNull()
       if(command?.optString("action")=="complete" && command.optString("kind") in listOf("task","event")) {
+        // Nothing to see here: the next tick goes to the launcher through this window.
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        window.attributes=window.attributes.apply{alpha=0f}
+        // Only this call is remembered: a zero written into the attributes gives way to the dim of the theme.
         window.setDimAmount(0f)
-        Thread{try{OrvimWidgets.enqueue(this,listOf(command))}catch(cause:Exception){runOnUiThread{Toast.makeText(this,t("Не сохранено. Повторите.","Not saved. Try again."),Toast.LENGTH_LONG).show()}}finally{runOnUiThread{finish()}}}.start()
+        val app=applicationContext
+        Thread{try{OrvimWidgets.enqueue(app,listOf(command)){runOnUiThread{finish()}}}catch(cause:Exception){runOnUiThread{Toast.makeText(app,t("Не сохранено. Повторите.","Not saved. Try again."),Toast.LENGTH_LONG).show();finish()}}}.start()
       }else finish()
       return
     }
@@ -91,29 +103,44 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
     window.setLayout(minOf(resources.displayMetrics.widthPixels-dp(32),dp(440)),WindowManager.LayoutParams.WRAP_CONTENT)
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
-    head.addView(ImageView(this).apply{setImageResource(R.mipmap.ic_launcher)},LinearLayout.LayoutParams(dp(28),dp(28)))
+    head.addView(ImageView(this).apply{setImageResource(R.mipmap.ic_launcher_round)},LinearLayout.LayoutParams(dp(28),dp(28)))
     head.addView(label(when(mode){"task"->t("Новая задача","New task");"food"->t("Записать еду","Log food");else->t("Записать мысль","Write a thought")},18f),LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(10)})
     head.addView(button("×").apply{contentDescription=t("Закрыть","Close");setOnClickListener{finish()}},LinearLayout.LayoutParams(dp(44),dp(44)))
     content.addView(head,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
     if(mode=="item"){
-      (head.getChildAt(1) as TextView).text=t("Изменить задачу","Edit task")
       window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-      OrvimWidgetScheduleEditor(this,content,en,intent.getStringExtra("widgetEditItem"))
+      val title=head.getChildAt(1) as TextView
+      fun edit(raw:String?){
+        title.text=t("Изменить задачу","Edit task")
+        content.removeViews(1,content.childCount-1)
+        OrvimWidgetScheduleEditor(this,content,en,raw)
+      }
+      if(intent.hasExtra("widgetMore"))OrvimWidgetOverlaps(this,content,title,en,intent.getStringExtra("widgetMore"),::edit)
+      else edit(intent.getStringExtra("widgetEditItem"))
       return
     }
     if(mode=="food"){
-      OrvimWidgetFoodEditor(this,content,en)
+      food=OrvimWidgetFoodEditor(this,content,en).apply{restore(state?.getString("food") ?: OrvimWidgets.draft(this@OrvimWidgetCaptureActivity,mode)?.toString())}
       window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
       return
     }
     val text=field(when(mode){"food"->t("Что вы съели?","What did you eat?");"task"->t("Что нужно сделать?","What needs doing?");else->t("Текст мысли","Your thought")})
     text.minLines=if(mode=="thought")3 else 2
+    // By this id Android gives the draft back if it had to stop Orvim behind other apps.
+    text.id=android.R.id.edit
+    val draft=OrvimWidgets.draft(this,mode)
+    draft?.let{text.setText(it.optString("text"));text.setSelection(text.length())}
+    body=text
     content.addView(text)
     if(mode=="task"){
       val controls=LinearLayout(this)
-      val date=button(OrvimWidgetLanguage.date(this,selectedDate));val time=button(t("Без времени","No time"))
-      date.setOnClickListener{DatePickerDialog(this,{_,y,m,d->selectedDate=LocalDate.of(y,m+1,d);date.text=OrvimWidgetLanguage.date(this,selectedDate)},selectedDate.year,selectedDate.monthValue-1,selectedDate.dayOfMonth).show()}
-      time.setOnClickListener{TimePickerDialog(this,{_,h,m->selectedTime=String.format(Locale.US,"%02d:%02d",h,m);time.text=selectedTime},LocalDateTime.now().hour,0,true).show()}
+      // The day and the time come back together with the text.
+      // A day that has passed since then gives way to the day of the widget.
+      (state?.getString("taskDate") ?: draft?.optString("date")?.takeIf{it>=LocalDate.now().toString()})?.let{selectedDate=LocalDate.parse(it)}
+      selectedTime=state?.getString("taskTime") ?: draft?.optString("time") ?: ""
+      val date=button(OrvimWidgetLanguage.date(this,selectedDate));val time=button(selectedTime.ifEmpty{t("Без времени","No time")})
+      date.setOnClickListener{OrvimPickers.date(this,selectedDate){selectedDate=it;date.text=OrvimWidgetLanguage.date(this,it)}.show()}
+      time.setOnClickListener{OrvimPickers.time(this,LocalDateTime.now().hour,0){h,m->selectedTime=String.format(Locale.US,"%02d:%02d",h,m);time.text=selectedTime}.show()}
       controls.addView(date,LinearLayout.LayoutParams(0,-2,1f));controls.addView(time,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(8)})
       content.addView(controls,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
     }
@@ -123,12 +150,12 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
       val body=text.text.toString().trim()
       if(body.isEmpty()){text.error=t("Введите текст","Enter text");return@setOnClickListener}
       val at=System.currentTimeMillis()
-      val row=JSONObject().put("action",mode).put("text",body).put("date",selectedDate.toString()).put("at",at)
+      val row=JSONObject().put("action",mode).put("text",body).put("date",(if(mode=="task")selectedDate else LocalDate.now()).toString()).put("at",at)
       if(mode=="task")row.put("time",selectedTime)
       val rows=listOf(row)
       save.isEnabled=false
       Thread{
-        try{OrvimWidgets.enqueue(this,rows);runOnUiThread{if(!closed){Toast.makeText(this,t("Сохранено","Saved"),Toast.LENGTH_SHORT).show();finish()}}}
+        try{OrvimWidgets.enqueue(applicationContext,rows){OrvimWidgets.keepDraft(applicationContext,mode,null);runOnUiThread{if(!closed){Toast.makeText(this,t("Сохранено","Saved"),Toast.LENGTH_SHORT).show();finish()}}}}
         catch(cause:Exception){runOnUiThread{if(!closed){save.isEnabled=true;error.text=cause.message?.let{OrvimWidgetLanguage.message(this,it)} ?: t("Не сохранено. Повторите.","Not saved. Try again.")}}}
       }.start()
     }
@@ -136,5 +163,26 @@ class OrvimWidgetCaptureActivity:AppCompatActivity(){
     text.requestFocus()
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
   }
+  /** Android may stop Orvim behind other apps; what was typed has to be here again after that. */
+  override fun onSaveInstanceState(state:Bundle){
+    super.onSaveInstanceState(state)
+    if(mode=="task"){state.putString("taskDate",selectedDate.toString());state.putString("taskTime",selectedTime)}
+    food?.draft()?.let{state.putString("food",it)}
+  }
+  override fun onPause(){
+    if(!isFinishing && (food!=null || body!=null))OrvimWidgets.keepDraft(this,mode,typed())
+    super.onPause()
+  }
+  /** Closed by the person or saved. When Android itself drops the window, this is not called. */
+  override fun finish(){
+    if(food!=null || body!=null)OrvimWidgets.keepDraft(this,mode,null)
+    super.finish()
+  }
   override fun onDestroy(){closed=true;super.onDestroy()}
 }
+
+// Android keeps windows of one class in one stack: a draft left with the Home gesture would come up instead
+// of another window, or end up under an empty copy of itself. A class for each draft keeps them apart.
+class OrvimWidgetTaskActivity:OrvimWidgetCaptureActivity()
+class OrvimWidgetThoughtActivity:OrvimWidgetCaptureActivity()
+class OrvimWidgetFoodActivity:OrvimWidgetCaptureActivity()

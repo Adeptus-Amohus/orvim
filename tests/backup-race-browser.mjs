@@ -53,7 +53,9 @@ try {
     /^1 задач/,
     "The preview must belong to the last selected file, even if an older read finishes later",
   );
-  await page.locator("#backup-preview button").evaluate((e) => e.click());
+  await page
+    .locator("#backup-preview .button-primary")
+    .evaluate((e) => e.click());
   await page.waitForFunction(
     () => document.querySelector("#backup-preview").hidden,
   );

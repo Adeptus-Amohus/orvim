@@ -1,5 +1,6 @@
+import { errorText } from "./ui-language.js";
 import { installBackdropClose } from "./backdrop-close.js";
-import { dateFormat, numberFormat } from "./formatters.js";
+import { countedWord, dateFormat, numberFormat } from "./formatters.js";
 import {
   activeGoals,
   dailySteps,
@@ -17,6 +18,7 @@ import {
 } from "./training-model.js";
 import { installTrainingTranslations } from "./training-translations.js";
 import { setCompletionIcon } from "./completion-icon.js";
+import { searchable } from "./search-highlight.js";
 import { installWorkoutSession } from "./workout-session.js";
 import { installExerciseOrder } from "./exercise-order.js";
 import { installStepHistory } from "./step-history.js";
@@ -39,6 +41,12 @@ import {
 
 export function installTraining(ctx) {
   installTrainingTranslations(ctx);
+  const stepCount = (count) =>
+    numberFormat(ctx.displayLocale(), { maximumFractionDigits: 0 }).format(
+      count,
+    ) +
+    " " +
+    countedWord(count, "шаг", "шага", "шагов");
   const { $, make, listen, action, root } = ctx;
   let disposed = false,
     busy = false,
@@ -97,6 +105,14 @@ export function installTraining(ctx) {
     node.dataset.userContent = "";
     return node;
   };
+  /** "24 дек. · 18:00 · Name · note": only the name is the person's own text. */
+  const workoutLine = (workout, note) => {
+    const line = make("span"),
+      name = user(make("b", "", workout.name));
+    line.append(ctx.shortDate(workout.date), ` · ${workout.time} · `, name);
+    if (note) line.append(" · ", note);
+    return line;
+  };
   const calculationLabel = (goal) =>
     goal.kind === "count"
       ? "Количество тренировок"
@@ -152,11 +168,10 @@ export function installTraining(ctx) {
     ctx.renderWins();
     ctx.persistState();
   }
-  function dismissTrainingDialog(id) {
-    const returnTo = id === "exercise-edit-dialog" ? exerciseReturn : null;
-    exerciseReturn = null;
-    ctx.closeDialog();
-    if (returnTo) returnTo(null);
+  /** Typed text is dropped only after a question, or by "Cancel". */
+  function dismissTrainingDialog(drop = false) {
+    if (drop) ctx.closeDialog();
+    else ctx.dismissDialog();
   }
   function dialog(id, title) {
     const overlay = make("div", "overlay");
@@ -172,30 +187,24 @@ export function installTraining(ctx) {
     heading.id = id + "-title";
     head.append(
       heading,
-      action("×", () => dismissTrainingDialog(id), "close"),
+      action("×", () => dismissTrainingDialog(), "close"),
     );
     form.append(head);
     overlay.append(form);
     root.append(overlay);
-    installBackdropClose(overlay, () => dismissTrainingDialog(id), listen);
+    installBackdropClose(overlay, () => dismissTrainingDialog(), listen);
     listen(form, "keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        dismissTrainingDialog(id);
+        dismissTrainingDialog();
       }
     });
     return form;
   }
   function saveRow(form, label) {
     const row = make("div", "dialog-actions");
-    row.append(
-      action(
-        "Отмена",
-        () => dismissTrainingDialog(form.parentElement.id),
-        "button",
-      ),
-    );
+    row.append(action("Отмена", () => dismissTrainingDialog(true), "button"));
     const save = make("button", "button button-primary", label);
     save.type = "submit";
     row.append(save);
@@ -389,9 +398,7 @@ export function installTraining(ctx) {
             statsSelected.textContent =
               ctx.shortDate(point.key) +
               " · " +
-              (point.count === null
-                ? "Нет записи"
-                : format(point.count) + " шагов");
+              (point.count === null ? "Нет записи" : stepCount(point.count));
         },
         "steps-stat-point",
       );
@@ -399,9 +406,7 @@ export function installTraining(ctx) {
         "aria-label",
         point.key +
           ": " +
-          (point.count === null
-            ? "Нет записи"
-            : format(point.count) + " шагов"),
+          (point.count === null ? "Нет записи" : stepCount(point.count)),
       );
       const track = make("span", "steps-stat-track"),
         bar = make("span", "steps-stat-bar");
@@ -523,6 +528,9 @@ export function installTraining(ctx) {
     scopeButton,
   );
   plan.append(planHead, dayNavigation, dayStrip, filters, planList);
+  // Where the strip is gliding to by itself: the days it passes on the way
+  // are not a choice, even when a busy phone draws them slowly.
+  let glide = null;
   function alignTrainingDay(smooth = true) {
     const button = dayStrip.querySelector(
       `[data-training-day="${trainingDay}"]`,
@@ -532,9 +540,16 @@ export function installTraining(ctx) {
       return;
     }
     dayAlignmentNeeded = false;
-    dayStrip.scrollTo({
-      left:
+    const left = Math.max(
+      0,
+      Math.min(
         button.offsetLeft - dayStrip.clientWidth / 2 + button.offsetWidth / 2,
+        dayStrip.scrollWidth - dayStrip.clientWidth,
+      ),
+    );
+    glide = { left, until: Date.now() + 1500 };
+    dayStrip.scrollTo({
+      left,
       behavior:
         smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
           ? "smooth"
@@ -592,7 +607,15 @@ export function installTraining(ctx) {
           ": " +
           records.length +
           " " +
-          ctx.translate("тренировок", "workouts"),
+          ctx.translate(
+            countedWord(
+              records.length,
+              "тренировка",
+              "тренировки",
+              "тренировок",
+            ),
+            records.length === 1 ? "workout" : "workouts",
+          ),
       );
       button.dataset.activity = records.length
         ? records.every((w) => w.done)
@@ -641,8 +664,9 @@ export function installTraining(ctx) {
     );
   }
   listen(dayStrip, "pointerdown", (event) => {
+    glide = null;
     // Android owns touch scrolling and inertia; mouse dragging is explicit.
-    if (event.pointerType === "touch") return;
+    if (!["mouse", "pen"].includes(event.pointerType)) return;
     if (event.button !== 0 || !dayStrip.clientWidth) return;
     window.clearTimeout(dayScrollTimer);
     dayDrag = {
@@ -706,18 +730,28 @@ export function installTraining(ctx) {
       .querySelector(`[data-training-day="${trainingDay}"]`)
       ?.focus({ preventScroll: true });
   });
+  function settleTrainingDay() {
+    if (disposed || dayDrag || planScope !== "day" || !dayStrip.clientWidth)
+      return;
+    if (
+      glide &&
+      Date.now() < glide.until &&
+      Math.abs(dayStrip.scrollLeft - glide.left) > 1
+    ) {
+      dayScrollTimer = window.setTimeout(settleTrainingDay, 160);
+      return;
+    }
+    glide = null;
+    const closest = nearestTrainingDay();
+    if (closest && closest.dataset.trainingDay !== trainingDay)
+      selectTrainingDay(closest.dataset.trainingDay, false);
+  }
   listen(
     dayStrip,
     "scroll",
     () => {
       window.clearTimeout(dayScrollTimer);
-      dayScrollTimer = window.setTimeout(() => {
-        if (disposed || dayDrag || planScope !== "day" || !dayStrip.clientWidth)
-          return;
-        const closest = nearestTrainingDay();
-        if (closest && closest.dataset.trainingDay !== trainingDay)
-          selectTrainingDay(closest.dataset.trainingDay, false);
-      }, 160);
+      dayScrollTimer = window.setTimeout(settleTrainingDay, 160);
     },
     { passive: true },
   );
@@ -725,6 +759,7 @@ export function installTraining(ctx) {
     dayStrip,
     "wheel",
     (event) => {
+      glide = null;
       if (
         event.ctrlKey ||
         event.metaKey ||
@@ -811,8 +846,17 @@ export function installTraining(ctx) {
     true,
   );
   host.append(head, plan, goalPanel, activity);
-  const session = installWorkoutSession(ctx, (workout) => {
+  const session = installWorkoutSession(ctx, (workout, _done, typed) => {
     updateCompletion(workout);
+    if (typed) {
+      // Rows drawn again here would take away the field or the tick that is
+      // being pressed at this very moment.
+      normalizeTraining(snapshot());
+      renderGoals();
+      paintQuickResults();
+      ctx.persistState();
+      return;
+    }
     refresh();
     paintQuickResults();
     if (!$("#training-results-dialog").hidden) renderResults(workout);
@@ -833,7 +877,11 @@ export function installTraining(ctx) {
   librarySearch.setAttribute("aria-label", "Найти упражнение");
   const libraryList = make("div", "exercise-library-list");
   libraryForm.append(
-    action("+ Своё упражнение", () => openExercise(), "button button-primary"),
+    action(
+      "+ Своё упражнение",
+      () => openExercise(null, openLibrary),
+      "button button-primary",
+    ),
     librarySearch,
     libraryList,
   );
@@ -858,9 +906,18 @@ export function installTraining(ctx) {
     field("Описание · по желанию", "exercise-new-description", "text", false),
   );
   saveRow(exerciseForm, "Сохранить упражнение");
+  // However an exercise is left, the window it was opened from comes back.
+  const exerciseOverlay = exerciseForm.parentElement;
+  new MutationObserver(() => {
+    if (!exerciseOverlay.hidden || !exerciseReturn || ctx.hasDialog()) return;
+    const returnTo = exerciseReturn;
+    exerciseReturn = null;
+    returnTo(null);
+  }).observe(exerciseOverlay, { attributeFilter: ["hidden"] });
   let editingExercise = null;
-  function openLibrary() {
-    librarySearch.value = "";
+  /** Null means an exercise was left unsaved: the search stays as it was. */
+  function openLibrary(exercise) {
+    if (exercise !== null) librarySearch.value = "";
     renderLibrary();
     ctx.openDialog("exercise-library-dialog");
   }
@@ -891,10 +948,10 @@ export function installTraining(ctx) {
     ctx.openDialog("exercise-edit-dialog");
   }
   function renderLibrary() {
-    const query = librarySearch.value.toLocaleLowerCase();
+    const query = searchable(librarySearch.value.trim());
     libraryList.replaceChildren();
     const items = snapshot().exercises.filter((e) =>
-      e.name.toLocaleLowerCase().includes(query),
+      searchable(e.name).includes(query),
     );
     if (!items.length)
       libraryList.append(
@@ -911,7 +968,7 @@ export function installTraining(ctx) {
       row.append(
         copy,
         iconAction("pencil", "Изменить упражнение", () =>
-          openExercise(exercise),
+          openExercise(exercise, openLibrary),
         ),
         iconAction("trash-2", "Удалить упражнение", () =>
           ctx.removeWithUndo(snapshot().exercises, exercise, () => {
@@ -933,7 +990,7 @@ export function installTraining(ctx) {
           action(
             "+ " + name,
             () => {
-              openExercise();
+              openExercise(null, openLibrary);
               $("#exercise-new-name").value = name;
               $("#exercise-new-unit").value = unit;
             },
@@ -1901,7 +1958,9 @@ export function installTraining(ctx) {
       name:
         $("#training-goal-name").value.trim() ||
         (kind === "count"
-          ? target + " тренировок"
+          ? target +
+            " " +
+            countedWord(target, "тренировка", "тренировки", "тренировок")
           : exercise.name + " · " + target + " " + exercise.unit),
       kind,
       calculation:
@@ -2038,7 +2097,20 @@ export function installTraining(ctx) {
         make(
           "strong",
           "",
-          (totalsGoal(goal) ? "+" : "") + point.value + " " + goal.unit,
+          (totalsGoal(goal) ? "+" : "") +
+            point.value +
+            " " +
+            (goal.kind === "count"
+              ? ctx.translate(
+                  countedWord(
+                    point.value,
+                    "тренировка",
+                    "тренировки",
+                    "тренировок",
+                  ),
+                  point.value === 1 ? "workout" : "workouts",
+                )
+              : goal.unit),
         ),
       );
       if (totalsGoal(goal) && goal.unit === "раз" && point.sets > 1)
@@ -2079,11 +2151,13 @@ export function installTraining(ctx) {
     goalRing.textContent = states.length ? percent + "%" : "—";
     goalRing.style.setProperty("--progress", percent + "%");
     goalSummaryNote.textContent = states.length
-      ? ctx.translate("Среднее по целям: ", "Average across goals: ") +
-        states.length +
-        " · " +
-        ctx.translate("Достигнуто: ", "Achieved: ") +
-        states.filter((state) => state.percent === 100).length
+      ? (
+          ctx.translate("Среднее по целям: ", "Average across goals: ") +
+          states.length +
+          " · " +
+          ctx.translate("Достигнуто: ", "Achieved: ") +
+          states.filter((state) => state.percent === 100).length
+        ).replaceAll(": ", ":\u00a0")
       : ctx.translate("Добавьте свою первую цель", "Add your first goal");
     goalList.hidden = !goalsExpanded;
     for (const [index, goal] of data.trainingGoals.entries())
@@ -2223,6 +2297,7 @@ export function installTraining(ctx) {
         entries.length
       : ctx.translate("Занятие без упражнений", "Session without exercises");
     node.dataset.complete = String(workout.done);
+    node.dataset.empty = String(!entries.length);
   }
   const openWorkouts = new Set();
   function mountCompactResults(host, workout, fullHeading = false) {
@@ -2450,7 +2525,12 @@ export function installTraining(ctx) {
       const plan = [];
       if (Number.isFinite(entry.plannedValue))
         plan.push("План: " + entry.plannedValue + " " + entry.unit);
-      if (entry.sets > 1) plan.push(entry.sets + " подходов");
+      if (entry.sets > 1)
+        plan.push(
+          entry.sets +
+            " " +
+            countedWord(entry.sets, "подход", "подхода", "подходов"),
+        );
       if (plan.length) name.append(make("small", "aux-note", plan.join(" · ")));
       const label = make("label", "training-inline-measure");
       const input = make("input", "training-inline-value");
@@ -2598,6 +2678,7 @@ export function installTraining(ctx) {
         : ctx.lifeDay(w, "workouts").startsWith(selected),
     );
     const adherence = workoutAdherence(items, snapshot());
+    planCount.hidden = !adherence.eligible && !adherence.excused;
     planCount.textContent =
       adherence.done +
       " / " +
@@ -2622,7 +2703,13 @@ export function installTraining(ctx) {
         make(
           "p",
           "training-empty",
-          "Здесь появятся запланированные и выполненные тренировки.",
+          !snapshot().workouts.length
+            ? "Здесь появятся запланированные и выполненные тренировки."
+            : items.length
+              ? "Таких тренировок нет. Выберите «Все»."
+              : planScope === "month"
+                ? "В этом месяце тренировок нет."
+                : "На этот день тренировок нет.",
         ),
       );
     for (const workout of list.slice(0, visibleRows)) {
@@ -2648,7 +2735,7 @@ export function installTraining(ctx) {
       session.appendEffort(copy, workout);
       const entries = make("div", "training-workout-results");
       if (workout.steps !== null && workout.steps !== undefined)
-        entries.append(make("span", "", workout.steps + " шагов"));
+        entries.append(make("span", "", stepCount(workout.steps)));
       if (workout.healthSource)
         entries.append(make("span", "training-import-label", "Health Connect"));
       const linked = snapshot().trainingGoals.filter((g) =>
@@ -2692,12 +2779,12 @@ export function installTraining(ctx) {
               label: "Связать с планом",
               run: () => openLink(workout),
             });
-          actions.push({ label: "Удалить", run: () => deleteWorkout(workout) });
           if (!workout.healthSource)
             actions.push({
               label: "Удалить несколько занятий…",
               run: () => openBatchDelete(workout),
             });
+          actions.push({ label: "Удалить", run: () => deleteWorkout(workout) });
           showActions(actions);
         }),
       );
@@ -2838,21 +2925,12 @@ export function installTraining(ctx) {
       input.dataset.updateWorkout = workout.trainingKey;
       label.append(
         input,
-        user(
-          make(
-            "span",
-            "",
-            ctx.shortDate(workout.date) +
-              " · " +
-              workout.time +
-              " · " +
-              workout.name +
-              " · " +
-              (workout.entries || []).length +
-              " → " +
-              planUpdateSourceValue.entries.length +
-              " упр.",
-          ),
+        workoutLine(
+          workout,
+          (workout.entries || []).length +
+            " → " +
+            planUpdateSourceValue.entries.length +
+            " упр.",
         ),
       );
       listen(input, "change", () => {
@@ -2958,7 +3036,7 @@ export function installTraining(ctx) {
         ctx.notify("Отменено обновлений: " + restored);
       });
     } catch (error) {
-      planUpdateError.textContent = error.message || String(error);
+      planUpdateError.textContent = errorText(error);
       planUpdateError.hidden = false;
     }
   });
@@ -3047,18 +3125,7 @@ export function installTraining(ctx) {
       input.dataset.batchWorkout = workout.trainingKey;
       label.append(
         input,
-        user(
-          make(
-            "span",
-            "",
-            ctx.shortDate(workout.date) +
-              " · " +
-              workout.time +
-              " · " +
-              workout.name +
-              (workout.done ? " · выполнено" : ""),
-          ),
-        ),
+        workoutLine(workout, workout.done ? "выполнено" : ""),
       );
       listen(input, "change", () => {
         if (input.checked) batchSelected.add(workout.trainingKey);
@@ -3285,14 +3352,35 @@ export function installTraining(ctx) {
     },
     "text-button",
   );
-  stepsForm.append(resetSteps);
+  let filledSteps = "";
+  const deleteSteps = action(
+    "Удалить запись",
+    () => {
+      const logs = snapshot().stepLogs,
+        row = logs.find((r) => r.date === $("#steps-edit-date").value);
+      ctx.closeDialog();
+      if (row) ctx.removeWithUndo(logs, row, refresh);
+    },
+    "text-button",
+  );
+  stepsForm.append(resetSteps, deleteSteps);
   saveRow(stepsForm, "Сохранить");
-  function openSteps() {
-    const date = stepDate.value || today(),
-      row = snapshot().stepLogs.find((r) => r.date === date);
-    $("#steps-edit-date").value = date;
-    $("#steps-edit-count").value = String(row?.count || 0);
+  // The number and the buttons belong to the day in the field, also after the
+  // date is changed here; a number typed by hand stays.
+  function fillSteps(keepTyped = false) {
+    const count = $("#steps-edit-count"),
+      row = snapshot().stepLogs.find(
+        (r) => r.date === $("#steps-edit-date").value,
+      );
+    if (!keepTyped || count.value === filledSteps)
+      count.value = filledSteps = String(row?.count || 0);
     resetSteps.hidden = !row?.manualOverride || !prefs().enabled;
+    deleteSteps.hidden = !row?.manualOverride;
+  }
+  listen($("#steps-edit-date"), "change", () => fillSteps(true));
+  function openSteps() {
+    $("#steps-edit-date").value = stepDate.value || today();
+    fillSteps();
     ctx.openDialog("steps-edit-dialog");
   }
   listen(stepsForm, "submit", (event) => {
@@ -3327,7 +3415,9 @@ export function installTraining(ctx) {
       make(
         "small",
         "aux-note",
-        count === null ? "Добавить или подключить" : "шагов · изменить",
+        count === null
+          ? "Добавить или подключить"
+          : countedWord(count, "шаг", "шага", "шагов") + " · изменить",
       ),
     );
     stepHistory.render(rows, date, forceAlign);
@@ -3385,7 +3475,7 @@ export function installTraining(ctx) {
       try {
         await ctx.services.platform("healthSettings", {});
       } catch (error) {
-        healthMessage.textContent = String(error);
+        healthMessage.textContent = errorText(error);
       }
     },
     "text-button",
@@ -3475,7 +3565,7 @@ export function installTraining(ctx) {
     }
     if (healthStatus?.status === "install") {
       await ctx.services.platform("healthInstall", {}).catch((e) => {
-        healthMessage.textContent = String(e);
+        healthMessage.textContent = errorText(e);
       });
       return;
     }
@@ -3491,7 +3581,7 @@ export function installTraining(ctx) {
       );
       ctx.persistState();
     } catch (error) {
-      healthStatus = { status: "available", message: String(error) };
+      healthStatus = { status: "available", message: errorText(error) };
     } finally {
       busy = false;
       if (!disposed) renderHealth();
@@ -3569,7 +3659,7 @@ export function installTraining(ctx) {
     } catch (error) {
       healthStatus = {
         status: "available",
-        message: "Не удалось обновить данные. " + String(error),
+        message: "Не удалось обновить данные. " + errorText(error),
       };
     } finally {
       busy = false;
@@ -3607,6 +3697,8 @@ export function installTraining(ctx) {
       render();
       requestDayRefresh();
     },
+    /** Opens the plan on a day chosen in another section. */
+    showDay: (day) => selectTrainingDay(day),
     resetToday() {
       trainingDay = today();
       dayDate.value = trainingDay;

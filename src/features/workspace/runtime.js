@@ -9,7 +9,8 @@ import {
   validProjectWorkflow,
 } from "./project-workflow.js";
 import { englishLabels, translateAdditionalLabel } from "./english-labels.js";
-import { rememberInterfaceLanguage } from "./ui-language.js";
+import { errorText, rememberInterfaceLanguage } from "./ui-language.js";
+import { rememberAppearance } from "./start-appearance.js";
 import { installUpgrades } from "./upgrades.js";
 import { installUsability } from "./usability.js";
 import {
@@ -18,8 +19,9 @@ import {
   PROJECT_MATERIAL_CATEGORY,
 } from "./database.js";
 import { collectionSettings } from "./collection-settings.js";
+import { COVER_TOO_BIG, COVER_UNREADABLE, readCover } from "./cover-image.js";
 import { ceramicColors, ceramicMarkup } from "./ceramic-brand.js";
-import { dateFormat, numberFormat } from "./formatters.js";
+import { dateFormat, numberFormat, countedWord } from "./formatters.js";
 
 import { installTraining } from "./training.js";
 import { validateTrainingData } from "./training-model.js";
@@ -29,6 +31,7 @@ import {
   taskDay,
   personalProject,
   legacyPersonalProject,
+  withoutProject,
   personalProjectDescription,
 } from "./changes.js";
 import {
@@ -51,6 +54,10 @@ import {
   validateLifeTracking,
 } from "./life-tracking-model.js";
 import { installRefinements } from "./refinements.js";
+import { installTutorial } from "./tutorial.js";
+import { installOverdue } from "./overdue.js";
+import { installUnsavedChanges } from "./unsaved-changes.js";
+import { parseAmount, parseNumber } from "./amount.js";
 import { installLifeTracking } from "./life-tracking.js";
 import {
   createScreenHistory,
@@ -171,6 +178,7 @@ export function mountWorkspace(root, initialDocument, services) {
     "Самочувствие за месяц": "Monthly wellbeing",
     "Карта сна": "Sleep map",
     "Записать сон": "Log sleep",
+    "Записать еду": "Log food",
     "+ Записать сон": "+ Log sleep",
     "За сегодняшнее утро": "This morning",
     "День пробуждения": "Wake-up date",
@@ -178,7 +186,7 @@ export function mountWorkspace(root, initialDocument, services) {
     "Качество и заметка · по желанию": "Quality and note · optional",
     "Запись за этот день уже есть — её можно изменить.":
       "An entry exists for this date and can be edited.",
-    "Сон за этот день ещё не записан. Укажи примерную длительность.":
+    "Сон за этот день ещё не записан. Укажите примерную длительность.":
       "No sleep recorded for this date. Enter an approximate duration.",
     "Сон сохранён.": "Sleep saved.",
     "Добавить еду вручную": "Add food manually",
@@ -213,6 +221,7 @@ export function mountWorkspace(root, initialDocument, services) {
     Начало: "Start",
     Конец: "End",
     "Цвет события": "Event color",
+    Цвет: "Color",
     Приоритет: "Priority",
     "Не задан": "Not set",
     Высокий: "High",
@@ -319,12 +328,13 @@ export function mountWorkspace(root, initialDocument, services) {
     "Добавить обложку": "Add cover",
     "Заменить обложку": "Replace cover",
     "Выбрать обложку": "Choose cover",
-    "Необязательно · JPEG или PNG до 10 МБ":
-      "Optional · JPEG or PNG up to 10 MB",
+    "Необязательно · любая картинка до 40 МБ":
+      "Optional · any picture up to 40 MB",
     "Добавить в победы": "Add to wins",
     "Убрать из побед": "Remove from wins",
-    "Выберите JPEG или PNG до 10 МБ.": "Choose a JPEG or PNG up to 10 MB.",
-    "Не удалось открыть изображение.": "Could not open the image.",
+    [COVER_TOO_BIG]: "The picture is larger than 40 MB. Choose a smaller file.",
+    [COVER_UNREADABLE]:
+      "This picture could not be opened. JPEG, PNG, WebP, AVIF, GIF and BMP will do.",
     "Изменить самочувствие": "Edit wellbeing",
     "Отметить самочувствие": "Log wellbeing",
   });
@@ -367,7 +377,7 @@ export function mountWorkspace(root, initialDocument, services) {
     "Цель достигнута": "Goal reached",
     "Результат без изменений": "Result unchanged",
     "Пересекающиеся события": "Overlapping events",
-    "Перетащите за ручку": "Drag using the handle",
+    "Перетащите задачу": "Drag the task",
     Закрыть: "Close",
     раз: "reps",
     кг: "kg",
@@ -400,19 +410,31 @@ export function mountWorkspace(root, initialDocument, services) {
     "Удалить проект": "Delete project",
     "Удалить проект?": "Delete project?",
     "Проект удалён": "Project deleted",
-    "Задачи и события сохранятся в «Личное». Удаление можно отменить.":
-      "Tasks and events will move to Personal. You can undo deletion.",
+    "Задачи и события перейдут в «Задачи без проекта». Удаление можно отменить.":
+      "Tasks and events will move to “Tasks without a project”. You can undo deletion.",
   });
+  // 7.5 → «7,5» in Russian and "7.5" in English.
+  function decimal(value, digits) {
+    const text = digits === undefined ? String(value) : value.toFixed(digits);
+    return effectiveLanguage() === "en" ? text : text.replace(".", ",");
+  }
+  // 1330 → «1 330»: long numbers read the same way everywhere.
+  function grouped(value) {
+    return numberFormat(displayLocale(), { maximumFractionDigits: 1 }).format(
+      value,
+    );
+  }
   function displayLocale() {
     return effectiveLanguage();
   }
   function dateFormatter(options) {
     return dateFormat(displayLocale(), options);
   }
-  const ruPlural = new Intl.PluralRules("ru");
-  function countedWord(count, one, few, many) {
-    return { one, few, many, other: many }[ruPlural.select(count)];
-  }
+  /** The built-in list is translated; the user's own names never are. */
+  const projectLabel = (project) =>
+    project.name === personalProject && effectiveLanguage() === "en"
+      ? translateLabel(project.name) || project.name
+      : project.name;
   function translateLabel(value) {
     if (translations[value]) return translations[value];
     const checkinCount = value.match(/^(\d+) (?:отметка|отметки|отметок)$/);
@@ -440,13 +462,17 @@ export function mountWorkspace(root, initialDocument, services) {
         /^(\d+(?:\.\d+)?) ч в среднем за (\d+) ночей$/,
         "$1 h average over $2 nights",
       ],
-      [/^(\d+) ккал за (\d+) записанных дней$/, "$1 kcal over $2 logged days"],
+      [
+        /^([\d\s.,]+) ккал за (\d+) записанн(?:ый|ых) д(?:ень|ня|ней)$/,
+        "$1 kcal over $2 logged days",
+      ],
       [/^На (\d+) ккал выше цели$/, "$1 kcal above goal"],
       [/^На (\d+) ккал ниже цели$/, "$1 kcal below goal"],
-      [/^Осталось (\d+) ккал до цели$/, "$1 kcal left to goal"],
-      [/^Цель превышена на (\d+) ккал$/, "Goal exceeded by $1 kcal"],
-      [/^(\d+) ккал · осталось (\d+)$/, "$1 kcal · $2 left"],
-      [/^(\d+) ккал · \+(\d+) сверх цели$/, "$1 kcal · +$2 over goal"],
+      [/^Осталось ([\d\s.,]+) ккал до цели$/, "$1 kcal left to goal"],
+      [/^Цель превышена на ([\d\s.,]+) ккал$/, "Goal exceeded by $1 kcal"],
+      [/^([\d\s.,]+) ккал$/, "$1 kcal"],
+      [/^Сегодня · осталось ([\d\s.,]+)$/, "Today · $1 left"],
+      [/^Сегодня · \+([\d\s.,]+) сверх цели$/, "Today · +$1 over goal"],
       [/^выполнено из (\d+) запланированных$/, "completed of $1 planned"],
       [/^Нед\. (\d+)$/, "Wk $1"],
       [/^ккал за день$/, "kcal today"],
@@ -546,14 +572,17 @@ export function mountWorkspace(root, initialDocument, services) {
   }
   function dateKey(date) {
     return [
-      date.getFullYear(),
+      String(date.getFullYear()).padStart(4, "0"),
       String(date.getMonth() + 1).padStart(2, "0"),
       String(date.getDate()).padStart(2, "0"),
     ].join("-");
   }
   function parseDate(key) {
-    const [year, month, day] = key.split("-").map(Number);
-    return new Date(year, month - 1, day);
+    const [year, month, day] = key.split("-").map(Number),
+      // The constructor would read a year below 100 as 19xx.
+      date = new Date(2000, month - 1, day);
+    date.setFullYear(year, month - 1, day);
+    return date;
   }
   function shiftDate(key, days) {
     const date = parseDate(key);
@@ -601,6 +630,8 @@ export function mountWorkspace(root, initialDocument, services) {
     editingWorkoutId = null,
     openTaskMenu = null,
     undoState = null,
+    overdue = null,
+    unsaved = null,
     lastStateKey = "",
     activePage = "home",
     selectedProjectId = 3,
@@ -669,6 +700,7 @@ export function mountWorkspace(root, initialDocument, services) {
     pendingBackup = null,
     backupReadRevision = 0,
     backupUndo = null,
+    backupAfter = "",
     editingMealTemplate = null;
   let waterTarget = 2000,
     checkinFromLife = false,
@@ -685,7 +717,8 @@ export function mountWorkspace(root, initialDocument, services) {
     backLayers = [];
   let workspaceReady = false,
     restoringScreen = false,
-    userInteracted = false;
+    userInteracted = false,
+    pageScroll = 0;
   listen(
     root,
     "pointerdown",
@@ -702,8 +735,23 @@ export function mountWorkspace(root, initialDocument, services) {
     detail: activePage === "life" && lifeDetailOpen,
     tab: activePage === "life" && lifeDetailOpen ? lifeTab : "",
   });
+  // All screens share the scroll of the window: a new screen opens at its
+  // beginning, and going back returns to the place that was left.
+  listen(
+    window,
+    "scroll",
+    () => {
+      pageScroll = window.scrollY;
+    },
+    { passive: true },
+  );
+  function scrollPage(top) {
+    pageScroll = top;
+    document.scrollingElement?.scrollTo?.(0, top);
+  }
   function recordScreen() {
-    if (workspaceReady && !restoringScreen) screenHistory.visit(screenState());
+    if (!workspaceReady || restoringScreen) return;
+    if (screenHistory.visit(screenState(), pageScroll)) scrollPage(0);
   }
   function registerBackLayer(isOpen, close) {
     const layer = { isOpen, close };
@@ -733,7 +781,7 @@ export function mountWorkspace(root, initialDocument, services) {
       return true;
     }
     if (activeDialog) {
-      closeDialog();
+      dismissDialog();
       return true;
     }
     if (openTaskMenu) {
@@ -755,6 +803,7 @@ export function mountWorkspace(root, initialDocument, services) {
       restoringScreen = false;
       screenHistory.replace(screenState());
     }
+    scrollPage(previous.scroll || 0);
     return true;
   }
   const archiveCovers = new Map();
@@ -922,13 +971,9 @@ export function mountWorkspace(root, initialDocument, services) {
       highestId + 1,
     );
     // Keep one visible, protected destination for previously hidden personal tasks.
-    let personal = projects.find(
-      (item) =>
-        item.system === "unassigned" ||
-        item.name === personalProject ||
-        item.name === legacyPersonalProject ||
-        item.name === "Личное",
-    );
+    let personal =
+      projects.find((item) => item.system === "unassigned") ||
+      projects.find((item) => withoutProject(item.name));
     if (!personal) {
       personal = {
         id: nextId++,
@@ -948,6 +993,17 @@ export function mountWorkspace(root, initialDocument, services) {
       "Задачи без проекта. Дату выполнения можно назначить позже."
     )
       personal.description = personalProjectDescription;
+    // A real project under a service name would lose its tasks to that section.
+    for (const project of projects)
+      if (project !== personal && withoutProject(project.name)) {
+        const previous = project.name;
+        let name = "Личные дела";
+        for (let n = 2; projects.some((item) => item.name === name); n++)
+          name = "Личные дела " + n;
+        project.name = name;
+        for (const item of [...tasks, ...events, ...taskTemplates])
+          if (item.context === previous) item.context = name;
+      }
     extraState.uiPreferences.taskDatesVersion = 1;
     for (const item of [...tasks, ...events, ...taskTemplates])
       if (
@@ -990,9 +1046,10 @@ export function mountWorkspace(root, initialDocument, services) {
       : todayKey;
     $("#mood-month").value = selectedLifeDay.slice(0, 7);
     $("#life-day-date").value = selectedLifeDay;
-    selectedArchiveCategory = archiveCategories.includes(
-      state.selectedArchiveCategory,
-    )
+    selectedArchiveCategory = [
+      PROJECT_MATERIAL_CATEGORY,
+      ...archiveCategories,
+    ].includes(state.selectedArchiveCategory)
       ? state.selectedArchiveCategory
       : archiveCategories[0] || "";
     foodTarget = Number.isFinite(state.foodTarget)
@@ -1019,6 +1076,7 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#custom-color").value = customColor;
     $("#font-select").value = fontMode;
     $("#language-select").value = languageMode;
+    if (workspaceReady) renderDate();
     // After thoughts are restored, so their links follow the converted record.
     convertWidgetTimedTasks();
     if ($(".brand svg")) drawCeramicEmblem();
@@ -1046,6 +1104,8 @@ export function mountWorkspace(root, initialDocument, services) {
     resetting = false;
   });
   let persistQueued = false;
+  // Days of the ticks made in a widget: Orvim may be opened days later.
+  const tickedOn = new Map();
   function schedulePersist() {
     if (persistQueued || disposed) return;
     persistQueued = true;
@@ -1075,6 +1135,7 @@ export function mountWorkspace(root, initialDocument, services) {
     convertWidgetTimedTasks();
     // Completion-based repeats create one next occurrence, not a year of backlog.
     let generated = false;
+    const today = dateKey(new Date());
     for (const collection of [tasks, events]) {
       for (const item of [...collection]) {
         if (
@@ -1084,10 +1145,11 @@ export function mountWorkspace(root, initialDocument, services) {
           item.workoutId
         )
           continue;
-        const date = shiftDate(
-          dateKey(new Date()),
-          item.repeat.frequency === "daily" ? 1 : 7,
-        );
+        const due = shiftDate(
+            tickedOn.get(item.id) || today,
+            item.repeat.frequency === "daily" ? 1 : 7,
+          ),
+          date = due < today ? today : due;
         if (date > item.repeat.until) continue;
         item.repeatKey ||= crypto.randomUUID();
         item.repeatIndex ||= 0;
@@ -1272,6 +1334,12 @@ export function mountWorkspace(root, initialDocument, services) {
     upgrades?.renderHomeThoughts();
     usability?.pageChanged(activePage);
     applyLanguage();
+    if (activePage === "home") {
+      // The schedule was measured under the tabs of the page before or under
+      // words of another language. Now everything above it is in place.
+      hourHeightCache.key = "";
+      if (staleHourHeight()) renderCalendar();
+    }
     recordScreen();
   }
   all("[data-page]").forEach((button) =>
@@ -1279,6 +1347,7 @@ export function mountWorkspace(root, initialDocument, services) {
       if (["home", "life"].includes(button.dataset.page)) refreshToday();
       if (button.dataset.page === "life") lifeDetailOpen = false;
       showPage(button.dataset.page);
+      overdue?.offer();
     }),
   );
   const shortDate = (key) =>
@@ -1286,6 +1355,12 @@ export function mountWorkspace(root, initialDocument, services) {
       day: "numeric",
       month: "short",
     }).format(parseDate(key));
+  // «9 янв.» may mean two different years once a year of records is kept.
+  const datedLabel = (key) =>
+    shortDate(key) +
+    (key.slice(0, 4) === todayKey.slice(0, 4)
+      ? ""
+      : (effectiveLanguage() === "en" ? ", " : " ") + key.slice(0, 4));
   const builtInTemplates = [
     {
       name: "Подготовка к поездке",
@@ -1357,6 +1432,25 @@ export function mountWorkspace(root, initialDocument, services) {
       languageMode,
       fontMode,
     };
+  }
+  /** Everything written down, without the open page, chosen days and settings. */
+  function recordsText() {
+    const data = snapshotData();
+    return JSON.stringify(
+      [
+        Object.entries(data).filter(([, value]) => Array.isArray(value)),
+        [
+          "financeAccounts",
+          "financeBudgets",
+          "financeTemplates",
+          "workoutTemplates",
+          "databaseCollections",
+        ].map((key) => data.uiPreferences[key] || []),
+        [...archiveCovers].map(([id, source]) => [id, source.length]),
+      ],
+      // The exchange with the phone numbers the records; that is not a change.
+      (key, value) => (key === "_syncId" ? undefined : value),
+    );
   }
   function fieldControl(label, id, type = "text", tag = "input") {
     const field = make("label", "field", label),
@@ -1599,7 +1693,7 @@ export function mountWorkspace(root, initialDocument, services) {
     const head = make("div", "dialog-head"),
       heading = make("h2", "", "Шаблоны задач");
     heading.id = "templates-title";
-    const close = action("×", closeDialog, "close cursor-interaction");
+    const close = action("×", dismissDialog, "close cursor-interaction");
     close.setAttribute("aria-label", "Закрыть шаблоны");
     head.append(heading, close);
     const date = fieldControl("Добавить на дату", "template-date", "date"),
@@ -1654,7 +1748,7 @@ export function mountWorkspace(root, initialDocument, services) {
     mealDialog.setAttribute("aria-labelledby", "saved-meals-title");
     const mealHead = make("div", "dialog-head"),
       mealTitle = make("h2", "", "Мои блюда"),
-      mealClose = action("×", closeDialog, "close cursor-interaction");
+      mealClose = action("×", dismissDialog, "close cursor-interaction");
     mealTitle.id = "saved-meals-title";
     mealClose.setAttribute("aria-label", "Закрыть мои блюда");
     mealHead.append(mealTitle, mealClose);
@@ -1731,6 +1825,11 @@ export function mountWorkspace(root, initialDocument, services) {
     status.setAttribute("role", "status");
     const undo = action("Отменить восстановление", () => {
       if (!backupUndo) return;
+      if (recordsText() !== backupAfter) {
+        status.textContent =
+          "После этого были другие изменения. Отмена остановлена, чтобы их не потерять.";
+        return;
+      }
       applyBackup(backupUndo);
       backupUndo = null;
       undo.hidden = true;
@@ -1783,10 +1882,7 @@ export function mountWorkspace(root, initialDocument, services) {
   function openTemplates(opener) {
     const context = $("#template-context");
     context.replaceChildren();
-    for (const value of [
-      "Личное",
-      ...projects.map((project) => project.name),
-    ]) {
+    for (const value of projects.map((project) => project.name)) {
       const option = make("option", "", value);
       option.value = value;
       context.append(option);
@@ -1794,8 +1890,8 @@ export function mountWorkspace(root, initialDocument, services) {
     context.value =
       activePage === "projects"
         ? projects.find((project) => project.id === selectedProjectId)?.name ||
-          "Личное"
-        : "Личное";
+          personalProject
+        : personalProject;
     $("#template-date").value = selectedDate;
     const host = $("#template-list");
     host.replaceChildren();
@@ -1826,7 +1922,12 @@ export function mountWorkspace(root, initialDocument, services) {
         renderTasks();
         renderProjects();
         closeDialog();
-        showCaptureFeedback("из шаблона · " + template.items.length + " задач");
+        showCaptureFeedback(
+          "из шаблона · " +
+            template.items.length +
+            " " +
+            countedWord(template.items.length, "задача", "задачи", "задач"),
+        );
         persistState();
       });
       row.append(copy, use);
@@ -1923,13 +2024,13 @@ export function mountWorkspace(root, initialDocument, services) {
         make(
           "small",
           "",
-          meal.calories +
+          decimal(meal.calories) +
             " ккал · Б " +
-            meal.protein +
+            decimal(meal.protein) +
             " · Ж " +
-            meal.fat +
+            decimal(meal.fat) +
             " · У " +
-            meal.carbs,
+            decimal(meal.carbs),
         ),
       );
       const add = iconAction("plus", "Добавить порцию: " + meal.name, () => {
@@ -2051,7 +2152,7 @@ export function mountWorkspace(root, initialDocument, services) {
         groups[sleep.hours >= threshold ? 0 : 1].push({
           date,
           value,
-          context: sleep.hours + " ч сна",
+          context: decimal(sleep.hours) + " ч сна",
         });
       } else if (question === "training") {
         const trained = workouts.some(
@@ -2070,7 +2171,7 @@ export function mountWorkspace(root, initialDocument, services) {
         groups[hours >= threshold ? 0 : 1].push({
           date,
           value,
-          context: hours.toFixed(1) + " ч в расписании",
+          context: decimal(hours, 1) + " ч в расписании",
         });
       }
     });
@@ -2096,9 +2197,9 @@ export function mountWorkspace(root, initialDocument, services) {
       effectiveLanguage() === "en"
         ? comparable
           ? "Recorded daily averages: " +
-            average(groups[0], "value").toFixed(1) +
+            decimal(average(groups[0], "value"), 1) +
             " / 5 and " +
-            average(groups[1], "value").toFixed(1) +
+            decimal(average(groups[1], "value"), 1) +
             " / 5 across " +
             count +
             " days. This is an association, not proof of a cause."
@@ -2110,11 +2211,11 @@ export function mountWorkspace(root, initialDocument, services) {
             ": «" +
             labels[0] +
             "» — " +
-            average(groups[0], "value").toFixed(1) +
+            decimal(average(groups[0], "value"), 1) +
             "/5, «" +
             labels[1] +
             "» — " +
-            average(groups[1], "value").toFixed(1) +
+            decimal(average(groups[1], "value"), 1) +
             "/5. Сравнение по " +
             count +
             " дням; связь не доказывает причину."
@@ -2149,7 +2250,7 @@ export function mountWorkspace(root, initialDocument, services) {
         make(
           "strong",
           "insight-value",
-          avg === null ? "—" : avg.toFixed(1) + " / 5",
+          avg === null ? "—" : decimal(avg, 1) + " / 5",
         ),
         track,
         make("small", "aux-note", days.length + " дней"),
@@ -2171,7 +2272,7 @@ export function mountWorkspace(root, initialDocument, services) {
             );
             button.append(
               make("span", "", shortDate(day.date) + " · " + day.context),
-              make("span", "", day.value.toFixed(1) + " / 5"),
+              make("span", "", decimal(day.value, 1) + " / 5"),
             );
             detail.append(button);
           });
@@ -2220,9 +2321,11 @@ export function mountWorkspace(root, initialDocument, services) {
       day++;
     return day * 1440 + minutes(item[field]);
   }
-  function startCalendarDrag(event, kind, item, node) {
+  // With a mouse the whole row or block is the handle. Capture then waits for
+  // real movement, so a plain click still reaches the button under the pointer.
+  function startCalendarDrag(event, kind, item, node, whole = false) {
     if (calendarDrag || projectDrag || event.button !== 0) return;
-    event.preventDefault();
+    if (!whole) event.preventDefault();
     calendarDrag = {
       kind,
       item,
@@ -2231,12 +2334,25 @@ export function mountWorkspace(root, initialDocument, services) {
       x: event.clientX,
       y: event.clientY,
       startMinute: minuteAtPointer(event),
+      // A workout taken from the list lands under the pointer, like a task.
+      fromList: !node.closest("#events"),
       started: false,
       valid: false,
     };
+    if (whole) return;
     try {
       node.setPointerCapture(event.pointerId);
     } catch (error) {}
+  }
+  function startWholeDrag(event, kind, item, node) {
+    if (
+      !["mouse", "pen"].includes(event.pointerType) ||
+      event.target.closest(
+        "button:not(.event-open),input,select,textarea,a,summary,.training-inline-results",
+      )
+    )
+      return;
+    startCalendarDrag(event, kind, item, node, true);
   }
   function scheduleDragMove(event, drag, move) {
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -2270,15 +2386,21 @@ export function mountWorkspace(root, initialDocument, services) {
     event.preventDefault();
     if (!drag.started) {
       drag.started = true;
+      try {
+        drag.node.setPointerCapture(event.pointerId);
+      } catch (error) {}
       drag.ghost = make("div", "calendar-drag-ghost", drag.item.title);
       drag.ghost.setAttribute("aria-hidden", "true");
       root.append(drag.ghost);
+      // The first pixels of the way have already selected some text of the row.
+      window.getSelection()?.removeAllRanges();
       drag.preview = make("div", "calendar-drop-preview");
       drag.preview.setAttribute("aria-hidden", "true");
       $("#events").append(drag.preview);
       drag.node.dataset.calendarDragging = "true";
       root.style.userSelect = "none";
     }
+    drag.lastEvent = event;
     const bounds = root.getBoundingClientRect(),
       viewport = $("#timeline-window").getBoundingClientRect();
     drag.ghost.style.transform = `translate3d(${event.clientX - bounds.left + 12}px, ${event.clientY - bounds.top + 12}px, 0)`;
@@ -2297,31 +2419,38 @@ export function mountWorkspace(root, initialDocument, services) {
       duration =
         drag.kind === "task"
           ? Math.max(5, Math.min(1439, drag.item.duration || 30))
-          : originalEnd - minutes(drag.item.start);
+          : originalEnd - minutes(drag.item.start),
+      // Only a workout has to end before midnight.
+      dayEnd = drag.item.workoutId ? 1439 : 1440;
     if (drag.kind === "resize") {
       drag.start = minutes(drag.item.start);
       drag.date = drag.item.date;
       drag.end = Math.max(
-        drag.start + Math.min(5, 1439 - drag.start),
+        drag.start + Math.min(5, dayEnd - drag.start),
         Math.min(
-          1439,
+          dayEnd,
           originalEnd +
             Math.round((minuteAtPointer(event) - drag.startMinute) / 5) * 5,
         ),
       );
     } else {
-      const absoluteStart = Math.max(
-        0,
-        Math.min(
-          calendarDayCount * 1440 - 1 - duration,
-          drag.kind === "task"
-            ? raw
-            : originalStart +
-                Math.round((minuteAtPointer(event) - drag.startMinute) / 5) * 5,
+      // The last possible start of a day, on a 5-minute mark.
+      const lastStart = Math.max(0, Math.floor((dayEnd - duration) / 5) * 5),
+        absoluteStart = Math.max(
+          0,
+          Math.min(
+            (calendarDayCount - 1) * 1440 + lastStart,
+            drag.kind === "task" || drag.fromList
+              ? raw
+              : originalStart +
+                  Math.round((minuteAtPointer(event) - drag.startMinute) / 5) *
+                    5,
+          ),
         ),
-      );
-      drag.date = shiftDate(calendarBaseDate, Math.floor(absoluteStart / 1440));
-      drag.start = Math.min(1439 - duration, absoluteStart % 1440);
+        // The day that holds the larger part of the entry.
+        day = Math.floor((absoluteStart + duration / 2) / 1440);
+      drag.date = shiftDate(calendarBaseDate, day);
+      drag.start = Math.max(0, Math.min(lastStart, absoluteStart - day * 1440));
       drag.end = drag.start + duration;
     }
     const scale =
@@ -2355,7 +2484,6 @@ export function mountWorkspace(root, initialDocument, services) {
       changed = drag.preview.textContent !== label;
     drag.preview.textContent = label;
     if (changed) $("#calendar-drag-status").textContent = label;
-    drag.lastEvent = event;
     if (
       range === "six" &&
       !drag.frame &&
@@ -2399,41 +2527,58 @@ export function mountWorkspace(root, initialDocument, services) {
     drag.preview?.remove();
     delete drag.node.dataset.calendarDragging;
     root.style.userSelect = "";
-    if (drag.started) suppressCalendarClickUntil = Date.now() + 350;
+    // After Escape the button is still held: its release is not a click either.
+    if (drag.started)
+      suppressCalendarClickUntil = event ? Date.now() + 350 : Infinity;
     if (cancel || !drag.started || !drag.valid) return;
     const start = clockLabel(drag.start / 60),
-      end = clockLabel(drag.end / 60);
+      end = clockLabel(drag.end / 60),
+      duration = drag.end - drag.start;
+    let revert;
     if (drag.kind === "task") {
       const index = tasks.indexOf(drag.item);
       if (index < 0) return;
-      events.push({
+      const placed = {
         ...drag.item,
         id: nextId++,
         date: drag.date,
         start,
         end,
-        duration: drag.end - drag.start,
+        duration,
         tone: drag.item.tone || projectTone(drag.item.context),
-      });
+      };
+      events.push(placed);
       tasks.splice(index, 1);
+      moveThoughtLinks("task", drag.item.id, "event", placed.id);
+      revert = () => {
+        const at = events.indexOf(placed);
+        if (at < 0) return;
+        events.splice(at, 1);
+        tasks.splice(Math.min(index, tasks.length), 0, drag.item);
+        moveThoughtLinks("event", placed.id, "task", drag.item.id);
+      };
     } else {
-      Object.assign(drag.item, {
-        date: drag.date,
-        start,
-        end,
-        duration: drag.end - drag.start,
-      });
-      if (drag.item.workoutId) {
-        const workout = workouts.find(
-          (item) => item.id === drag.item.workoutId,
-        );
-        if (workout)
-          Object.assign(workout, {
-            date: drag.date,
-            time: start,
-            duration: drag.end - drag.start,
-          });
-      }
+      const item = drag.item,
+        workout =
+          item.workoutId && workouts.find((row) => row.id === item.workoutId),
+        before = {
+          date: item.date,
+          start: item.start,
+          end: item.end,
+          duration: item.duration,
+        },
+        plan = workout && {
+          date: workout.date,
+          time: workout.time,
+          duration: workout.duration,
+        };
+      Object.assign(item, { date: drag.date, start, end, duration });
+      if (workout)
+        Object.assign(workout, { date: drag.date, time: start, duration });
+      revert = () => {
+        Object.assign(item, before);
+        if (workout) Object.assign(workout, plan);
+      };
     }
     if (range === "six") syncCalendarScroll();
     renderTasks();
@@ -2443,6 +2588,20 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#calendar-drag-status").textContent =
       "В расписании: " + drag.item.title + " · " + start + "–" + end;
     persistState();
+    usability?.notify(shortDate(drag.date) + " · " + start + "–" + end, () => {
+      revert();
+      renderTasks();
+      renderCalendar();
+      renderProjects();
+      if (drag.item.workoutId) training?.render();
+    });
+  }
+  /** A task that became an event keeps its thoughts, and the other way round. */
+  function moveThoughtLinks(kind, id, nextKind, nextLinked) {
+    for (const thought of extraState.thoughts)
+      for (const link of thought.links || [])
+        if (link.kind === kind && link.id === id)
+          Object.assign(link, { kind: nextKind, id: nextLinked });
   }
   listen(
     window,
@@ -2450,14 +2609,40 @@ export function mountWorkspace(root, initialDocument, services) {
     (event) => scheduleDragMove(event, calendarDrag, moveCalendarDrag),
     { passive: false },
   );
-  listen(window, "pointerup", (event) => finishCalendarDrag(event));
-  listen(window, "pointercancel", (event) => finishCalendarDrag(event, true));
-  listen(root, "keydown", (event) => {
-    if (event.key === "Escape" && calendarDrag) {
-      finishCalendarDrag(null, true);
-      event.preventDefault();
-    }
+  listen(window, "pointerup", (event) => {
+    if (suppressCalendarClickUntil === Infinity)
+      suppressCalendarClickUntil = Date.now() + 50;
+    finishCalendarDrag(event);
   });
+  listen(window, "pointercancel", (event) => finishCalendarDrag(event, true));
+  listen(window, "blur", () => finishCalendarDrag({}, true));
+  // Selected text would be carried by the browser itself, which ends our drag.
+  listen(root, "dragstart", (event) => {
+    if (calendarDrag || projectDrag) event.preventDefault();
+  });
+  // The grid or the page can be scrolled while an entry is held.
+  for (const target of [$("#timeline-window"), window])
+    listen(
+      target,
+      "scroll",
+      () => {
+        if (calendarDrag?.lastEvent) moveCalendarDrag(calendarDrag.lastEvent);
+      },
+      { passive: true },
+    );
+  // Nothing has the focus during a drag, so the key arrives only here.
+  listen(
+    window,
+    "keydown",
+    (event) => {
+      if (event.key !== "Escape" || !(calendarDrag || projectDrag)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finishCalendarDrag(null, true);
+      finishProjectDrag(null, true);
+    },
+    true,
+  );
   function makeBackup() {
     return {
       format: "life-os-backup",
@@ -2649,7 +2834,11 @@ export function mountWorkspace(root, initialDocument, services) {
             2: item.time,
             3: entry.name,
             14: "Да",
-            16: entry.sets ? entry.sets + " подходов" : "",
+            16: entry.sets
+              ? entry.sets +
+                " " +
+                countedWord(entry.sets, "подход", "подхода", "подходов")
+              : "",
             18: entry.value,
             19: entry.unit,
           });
@@ -2943,34 +3132,44 @@ export function mountWorkspace(root, initialDocument, services) {
         "p",
         "",
         [
-          [data.tasks.length, "задача", "задачи", "задач"],
-          [data.events.length, "событие", "события", "событий"],
+          [data.tasks.length, "задача", "задачи", "задач", "task"],
+          [data.events.length, "событие", "события", "событий", "event"],
           [
             data.checkins.length,
-            "отметка",
-            "отметки",
-            "отметок",
-            " самочувствия",
+            "отметка самочувствия",
+            "отметки самочувствия",
+            "отметок самочувствия",
+            "wellbeing check-in",
           ],
-          [data.foodLogs.length, "запись", "записи", "записей", " питания"],
+          [
+            data.foodLogs.length,
+            "запись питания",
+            "записи питания",
+            "записей питания",
+            "food entry",
+          ],
         ]
-          .map(([n, one, few, many, tail = ""]) => {
-            const d = n % 10,
-              h = n % 100;
-            const word =
-              d === 1 && h !== 11
-                ? one
-                : d >= 2 && d <= 4 && (h < 12 || h > 14)
-                  ? few
-                  : many;
-            return n + " " + word + tail;
-          })
+          .map(
+            ([n, one, few, many, en]) =>
+              grouped(n) +
+              " " +
+              (effectiveLanguage() !== "en"
+                ? countedWord(n, one, few, many)
+                : n === 1
+                  ? en
+                  : en.replace(/y$/, "ie") + "s"),
+          )
           .join(" · "),
       ),
       make("p", "aux-note", "Восстановление заменит текущие данные."),
     );
-    preview.append(
-      action("Восстановить", async (event) => {
+    // "Undo restore" of an earlier file next to this question reads as "Cancel".
+    const undo = $("#backup-undo"),
+      actions = make("div", "backup-preview-actions");
+    undo.hidden = true;
+    const restore = action(
+      "Восстановить",
+      async (event) => {
         if (!pendingBackup) return;
         const chosen = pendingBackup,
           restoreButton = event.currentTarget;
@@ -2982,20 +3181,41 @@ export function mountWorkspace(root, initialDocument, services) {
           if (pendingBackup !== chosen) return;
           backupUndo = JSON.parse(JSON.stringify(makeBackup()));
           applyBackup(pendingBackup);
+          backupAfter = recordsText();
           pendingBackup = null;
           preview.hidden = true;
-          $("#backup-undo").hidden = false;
+          undo.hidden = false;
           status.textContent = "Данные восстановлены.";
         } catch (error) {
-          status.textContent = String(error);
+          status.textContent = errorText(error);
         } finally {
           restoreButton.disabled = false;
         }
-      }),
+      },
+      "button button-primary cursor-interaction",
     );
+    const cancel = action(
+      "Отмена",
+      () => {
+        pendingBackup = null;
+        preview.hidden = true;
+        status.textContent = "";
+        undo.hidden = !backupUndo;
+        $("#restore-protected-backup")?.focus({ preventScroll: true });
+      },
+      "text-button cursor-interaction",
+    );
+    actions.append(restore, cancel);
+    preview.append(actions);
     preview.hidden = false;
     status.textContent = "Резервная копия готова к восстановлению.";
+    revealBackupAnswer();
+  }
+  // The file picker covered the window. Coming back, the person has to see what
+  // happened: on a phone the answer would otherwise be below the screen.
+  function revealBackupAnswer() {
     fitDialog();
+    $("#backup-status").parentElement.scrollIntoView?.({ block: "nearest" });
   }
   function readBackupFile(file) {
     if (!file) return;
@@ -3003,8 +3223,10 @@ export function mountWorkspace(root, initialDocument, services) {
     const status = $("#backup-status");
     pendingBackup = null;
     $("#backup-preview").hidden = true;
+    $("#backup-undo").hidden = !backupUndo;
     if (file.size > 160 * 1024 * 1024) {
       status.textContent = "Выберите файл копии до 160 МБ.";
+      revealBackupAnswer();
       return;
     }
     const reader = new FileReader();
@@ -3025,13 +3247,18 @@ export function mountWorkspace(root, initialDocument, services) {
           throw Error("Выберите JSON до 100 МБ.");
         showBackupPreview(parsed);
       } catch (error) {
-        status.textContent = error.message;
+        status.textContent =
+          error instanceof SyntaxError
+            ? "Это не резервная копия Orvim поддерживаемого формата."
+            : error.message;
         pendingBackup = null;
+        revealBackupAnswer();
       }
     };
     reader.onerror = () => {
       if (revision !== backupReadRevision) return;
       status.textContent = "Не удалось прочитать файл.";
+      revealBackupAnswer();
     };
     reader.readAsText(file);
   }
@@ -3039,6 +3266,8 @@ export function mountWorkspace(root, initialDocument, services) {
     delete extraState.uiPreferences.databaseDrafts;
     delete extraState.uiPreferences.databaseCollections;
     restoreState(backup.data);
+    // Events the copy does not have were not deleted by the person.
+    calendarKnown = null;
     database?.rehydrate();
     upgrades?.rehydrate();
     usability?.rehydrate();
@@ -3095,6 +3324,17 @@ export function mountWorkspace(root, initialDocument, services) {
     const first = parseDate(month + "-01"),
       offset = (first.getDay() + 6) % 7,
       days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+    for (let index = 0; index < 7; index++) {
+      const head = make(
+        "span",
+        "life-weekday",
+        dateFormatter({ weekday: "short" }).format(
+          new Date(2024, 0, 1 + index),
+        ),
+      );
+      head.setAttribute("aria-hidden", "true");
+      host.append(head);
+    }
     for (let index = 0; index < offset; index++) {
       const blank = make("button", "life-day-cell");
       blank.disabled = true;
@@ -3139,17 +3379,20 @@ export function mountWorkspace(root, initialDocument, services) {
           lifeRecordDay(item, extraState, "workouts") < shiftDate(weekStart, 7),
       );
     $("#life-sleep-summary").textContent = sleep
-      ? sleep.hours + " ч"
+      ? decimal(sleep.hours) + " ч"
       : "Записать сон";
     {
-      const eaten = food.reduce((sum, item) => sum + item.calories, 0);
-      $("#life-food-summary").textContent = !food.length
-        ? "—"
-        : !foodTarget
-          ? eaten + " ккал"
+      const eaten = food.reduce((sum, item) => sum + item.calories, 0),
+        summary = $("#life-food-summary");
+      summary.textContent = food.length
+        ? grouped(eaten) + " ккал"
+        : "Записать еду";
+      summary.nextElementSibling.textContent =
+        !food.length || !foodTarget
+          ? "Сегодня"
           : eaten > foodTarget
-            ? eaten + " ккал · +" + (eaten - foodTarget) + " сверх цели"
-            : eaten + " ккал · осталось " + (foodTarget - eaten);
+            ? "Сегодня · +" + grouped(eaten - foodTarget) + " сверх цели"
+            : "Сегодня · осталось " + grouped(foodTarget - eaten);
     }
     upgrades?.renderFinanceSummary();
     const adherence = workoutAdherence(weekItems, {
@@ -3231,15 +3474,15 @@ export function mountWorkspace(root, initialDocument, services) {
     const mood = average(entries, "mood"),
       energy = average(entries, "energy"),
       stress = average(entries, "stress");
-    $("#mood-average").textContent = mood === null ? "—" : mood.toFixed(1);
+    $("#mood-average").textContent = mood === null ? "—" : decimal(mood, 1);
     $("#mood-ring").style.setProperty(
       "--ring-percent",
       mood === null ? "0%" : Math.round(((mood - 1) / 4) * 100) + "%",
     );
     $("#energy-average").textContent =
-      "Энергия · " + (energy === null ? "—" : energy.toFixed(1));
+      "Энергия · " + (energy === null ? "—" : decimal(energy, 1));
     $("#stress-average").textContent =
-      "Стресс · " + (stress === null ? "—" : stress.toFixed(1));
+      "Стресс · " + (stress === null ? "—" : decimal(stress, 1));
     $("#mood-count").textContent = entries.length
       ? entries.length +
         " " +
@@ -3260,7 +3503,7 @@ export function mountWorkspace(root, initialDocument, services) {
             ": " +
             (value === null
               ? "нет отметок"
-              : "настроение " + value.toFixed(1) + " из 5"),
+              : "настроение " + decimal(value, 1) + " из 5"),
         };
       },
       (key) => {
@@ -3279,10 +3522,7 @@ export function mountWorkspace(root, initialDocument, services) {
   // week compares with the previous one. Also the visible way to mark illness.
   function renderMoodWeek() {
     const L = (ru, en) => (effectiveLanguage() === "en" ? en : ru),
-      num = (value) =>
-        effectiveLanguage() === "en"
-          ? value.toFixed(1)
-          : value.toFixed(1).replace(".", ",");
+      num = (value) => decimal(value, 1);
     let panel = $("#mood-week");
     if (!panel) {
       panel = make("section", "panel mood-week");
@@ -3342,7 +3582,11 @@ export function mountWorkspace(root, initialDocument, services) {
         sleep = sleepLogs.find(
           (item) => lifeRecordDay(item, extraState, "sleepLogs") === key,
         ),
-        ill = illnessOnDay(extraState.illnessLogs, key, key),
+        ill = illnessOnDay(
+          extraState.illnessLogs,
+          key,
+          personalDay(Date.now(), extraState),
+        ),
         column = action(
           "",
           () => {
@@ -3481,20 +3725,23 @@ export function mountWorkspace(root, initialDocument, services) {
         .filter((item) => lifeRecordDay(item, extraState, "waterLogs") === key)
         .reduce((sum, item) => sum + item.ml, 0);
     for (const [label, value] of lifeSettings(extraState).nutrition.water
-      ? [["Вода", water ? water + " мл" : "нет записи"]]
+      ? [["Вода", water ? grouped(water) + " мл" : "нет записи"]]
       : []) {
       const row = make("div", "life-data-line");
       row.append(make("span", "", label), make("span", "", value));
       host.append(row);
     }
     for (const [label, value] of [
-      ["Сон", sleep ? sleep.hours + " ч" : "нет записи"],
+      ["Сон", sleep ? decimal(sleep.hours) + " ч" : "нет записи"],
       [
         "Питание",
         foods.length
           ? lifeSettings(extraState).nutrition.calories
-            ? foods.reduce((sum, item) => sum + item.calories, 0) + " ккал"
-            : foods.length + " записей"
+            ? grouped(foods.reduce((sum, item) => sum + item.calories, 0)) +
+              " ккал"
+            : foods.length +
+              " " +
+              countedWord(foods.length, "запись", "записи", "записей")
           : "нет записи",
       ],
       [
@@ -3581,7 +3828,7 @@ export function mountWorkspace(root, initialDocument, services) {
       $("#sleep-date").value = day;
       fillSleepForm(day);
     } else if (tab === "food") $("#food-day").value = day;
-    else if (tab === "training") $("#training-month").value = day.slice(0, 7);
+    else if (tab === "training") training?.showDay(day);
     showPage("life");
     renderLife();
   }
@@ -3602,7 +3849,7 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#sleep-average").textContent =
       avg === null
         ? "Нет записей"
-        : avg.toFixed(1).replace(".", ",") +
+        : decimal(avg, 1) +
           " ч в среднем за " +
           entries.length +
           " " +
@@ -3621,7 +3868,7 @@ export function mountWorkspace(root, initialDocument, services) {
           label:
             shortDate(key) +
             ": " +
-            (item ? item.hours + " ч сна" : "нет записи") +
+            (item ? decimal(item.hours) + " ч сна" : "нет записи") +
             (illnessOnDay(
               extraState.illnessLogs,
               key,
@@ -3665,7 +3912,7 @@ export function mountWorkspace(root, initialDocument, services) {
           "life-log-item",
           shortDate(recordDay) +
             " · " +
-            item.hours +
+            decimal(item.hours) +
             (effectiveLanguage() === "en" ? " h" : " ч") +
             (item.quality
               ? (effectiveLanguage() === "en"
@@ -3697,6 +3944,13 @@ export function mountWorkspace(root, initialDocument, services) {
           "Удалить",
           () =>
             removeWithUndo(sleepLogs, item, () => {
+              // The form above still told about the removed record.
+              if ($("#sleep-date").value === recordDay) {
+                const form = $("#sleep-entry-disclosure"),
+                  open = form.open;
+                fillSleepForm(recordDay);
+                form.open = open;
+              }
               renderSleep();
               renderMoodDay();
             }),
@@ -3722,6 +3976,11 @@ export function mountWorkspace(root, initialDocument, services) {
       "Болезнь / восстановление · сон можно записать или пропустить этот день. Пропуск не считается невыполнением цели.";
   }
   listen($("#sleep-month"), "change", renderSleep);
+  const sleepFields = () =>
+    ["#sleep-hours", "#sleep-quality", "#sleep-note"]
+      .map((id) => $(id).value)
+      .join("|");
+  let sleepFilled = null;
   function fillSleepForm(date, editing = false) {
     const entry = sleepLogs.find(
       (item) => lifeRecordDay(item, extraState, "sleepLogs") === date,
@@ -3735,14 +3994,15 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#sleep-quality").value = String(entry?.quality || "");
     $("#sleep-quality").dispatchEvent(new Event("change"));
     $("#sleep-note").value = entry?.note || "";
+    sleepFilled = sleepFields();
     $("#sleep-extra").open = true;
     $("#sleep-entry-status").textContent = entry
       ? "Запись за этот день уже есть — её можно изменить."
       : sickDay
         ? "День болезни: можно не записывать сон."
-        : "Сон за этот день ещё не записан. Укажи примерную длительность.";
+        : "Сон за этот день ещё не записан. Укажите примерную длительность.";
     $("#sleep-entry-summary").textContent = entry
-      ? shortDate(date) + " · " + entry.hours + " ч · изменить"
+      ? shortDate(date) + " · " + decimal(entry.hours) + " ч · изменить"
       : sickDay
         ? "День болезни · записать по желанию"
         : "Записать сон";
@@ -3764,6 +4024,39 @@ export function mountWorkspace(root, initialDocument, services) {
       quality = Number($("#sleep-quality").value) || null,
       note = $("#sleep-note").value.trim();
     if (!date || !Number.isFinite(hours) || hours < 0 || hours > 24) return;
+    // Nights from the watch are shown by the person's own day. Two records of
+    // one date are refused by the database together with everything after them.
+    const own = sleepLogs.find(
+        (item) => lifeRecordDay(item, extraState, "sleepLogs") === date,
+      ),
+      // The other nights are touched only when one of them holds this date.
+      taken = sleepLogs.some((item) => item !== own && item.date === date),
+      nights = new Map(),
+      written = (row) => row.manualOverride || !row.healthSource;
+    for (const item of taken ? sleepLogs : []) {
+      item.date = lifeRecordDay(item, extraState, "sleepLogs");
+      const other = nights.get(item.date);
+      if (!other || (written(item) && !written(other)))
+        nights.set(item.date, item);
+      else if (!written(item) && !written(other)) {
+        // Two sleeps of one personal day: one source adds up, of two sources
+        // the longer night stays, as the import does it.
+        const a = other.healthSource,
+          b = item.healthSource;
+        if (a.origin === b.origin) {
+          other.hours = Math.min(
+            24,
+            Math.round((other.hours + item.hours) * 100) / 100,
+          );
+          other.healthSource = {
+            ...a,
+            sessions: [...(a.sessions || []), ...(b.sessions || [])],
+            end: Math.max(a.end || 0, b.end || 0),
+          };
+        } else if (item.hours > other.hours) nights.set(item.date, item);
+      }
+    }
+    if (taken) sleepLogs.splice(0, sleepLogs.length, ...nights.values());
     const existing = sleepLogs.find(
       (item) => lifeRecordDay(item, extraState, "sleepLogs") === date,
     );
@@ -3780,31 +4073,41 @@ export function mountWorkspace(root, initialDocument, services) {
     renderState(false);
     fillSleepForm(date);
     $("#sleep-entry-status").textContent = "Сон сохранён.";
+    usability?.notify("Сон сохранён.");
     $("#sleep-month").value = date.slice(0, 7);
     selectedLifeDay = date;
     renderSleep();
     renderMoodDay();
   });
+  let shownFoodDay = "";
+  const foodTyped = () =>
+    ["name", "calories", "protein", "fat", "carbs"].some((id) =>
+      $("#food-" + id).value.trim(),
+    );
   function renderFood() {
     renderHydration();
     renderSavedMeals();
     const day = $("#food-day").value || personalDay(Date.now(), extraState);
     $("#food-day").value = day;
-    if (!$("#food-date").value) $("#food-date").value = day;
+    // The form follows the open day, a date chosen in it stays until then.
+    if (!$("#food-date").value || (shownFoodDay !== day && !foodTyped()))
+      $("#food-date").value = day;
+    shownFoodDay = day;
     const items = foodLogs.filter(
         (item) => lifeRecordDay(item, extraState, "foodLogs") === day,
       ),
       sum = (key) =>
         items.reduce((total, item) => total + Number(item[key] || 0), 0),
       total = sum("calories");
-    $("#food-day-total").innerHTML = total + " <small>ккал за день</small>";
+    $("#food-day-total").innerHTML =
+      grouped(total) + " <small>ккал за день</small>";
     $("#food-day-macros").textContent = items.length
       ? "Б " +
-        sum("protein").toFixed(1) +
+        grouped(sum("protein")) +
         " г · Ж " +
-        sum("fat").toFixed(1) +
+        grouped(sum("fat")) +
         " г · У " +
-        sum("carbs").toFixed(1) +
+        grouped(sum("carbs")) +
         " г"
       : "БЖУ появятся после записи еды.";
     const host = $("#food-log");
@@ -3816,7 +4119,7 @@ export function mountWorkspace(root, initialDocument, services) {
       const copy = action(
         item.name +
           " · " +
-          item.calories +
+          decimal(item.calories) +
           (effectiveLanguage() === "en" ? " kcal" : " ккал") +
           (item.nutritionSource === "estimate"
             ? effectiveLanguage() === "en"
@@ -3834,11 +4137,11 @@ export function mountWorkspace(root, initialDocument, services) {
           "small",
           "",
           "Б " +
-            item.protein +
+            decimal(item.protein) +
             " · Ж " +
-            item.fat +
+            decimal(item.fat) +
             " · У " +
-            item.carbs +
+            decimal(item.carbs) +
             " г",
         ),
       );
@@ -3863,19 +4166,25 @@ export function mountWorkspace(root, initialDocument, services) {
       ],
       monthTotal = monthItems.reduce((sum, item) => sum + item.calories, 0);
     $("#food-month-average").textContent = days.length
-      ? Math.round(monthTotal / days.length) +
+      ? grouped(Math.round(monthTotal / days.length)) +
         " ккал за " +
         days.length +
-        " записанных дней"
+        " " +
+        countedWord(
+          days.length,
+          "записанный день",
+          "записанных дня",
+          "записанных дней",
+        )
       : "—";
     $("#food-target").value = foodTarget || "";
     $("#food-balance").textContent = !foodTarget
       ? "Цель не задана"
       : items.length
         ? total > foodTarget
-          ? "Цель превышена на " + (total - foodTarget) + " ккал"
-          : "Осталось " + (foodTarget - total) + " ккал до цели"
-        : "Осталось " + foodTarget + " ккал до цели";
+          ? "Цель превышена на " + grouped(total - foodTarget) + " ккал"
+          : "Осталось " + grouped(foodTarget - total) + " ккал до цели"
+        : "Осталось " + grouped(foodTarget) + " ккал до цели";
     experience?.renderFood();
     lifeTracking?.render();
   }
@@ -4168,8 +4477,8 @@ export function mountWorkspace(root, initialDocument, services) {
       total = items.reduce((sum, item) => sum + item.ml, 0),
       remaining = Math.max(0, waterTarget - total);
     $("#water-total").replaceChildren(
-      document.createTextNode(String(total) + " "),
-      make("small", "", "/ " + waterTarget + " мл"),
+      document.createTextNode(grouped(total) + " "),
+      make("small", "", "/ " + grouped(waterTarget) + " мл"),
     );
     $("#water-bottle").style.setProperty(
       "--water-fill",
@@ -4180,12 +4489,17 @@ export function mountWorkspace(root, initialDocument, services) {
       "Вода " + total + " из " + waterTarget + " мл. Добавить 250 мл",
     );
     $("#water-status").textContent = remaining
-      ? "До вашей цели ещё " + remaining + " мл"
+      ? "До вашей цели ещё " + grouped(remaining) + " мл"
       : "Ваша цель на день достигнута";
     $("#water-target").value = String(waterTarget);
     $("#water-undo").disabled = !items.length;
     $("#water-day-copy").textContent =
-      shortDate(date) + " · " + total + " / " + waterTarget + " мл";
+      shortDate(date) +
+      " · " +
+      grouped(total) +
+      " / " +
+      grouped(waterTarget) +
+      " мл";
   }
   function addWater(ml) {
     if (!Number.isFinite(ml) || ml < 1 || ml > 5000) return;
@@ -4212,6 +4526,7 @@ export function mountWorkspace(root, initialDocument, services) {
     addWater(Number($("#water-amount").value));
     $("#water-form").reset();
   });
+  $("#water-target").dataset.instantSave = "";
   listen($("#water-target"), "change", (event) => {
     if (!event.target.checkValidity()) {
       event.target.reportValidity();
@@ -4532,7 +4847,8 @@ export function mountWorkspace(root, initialDocument, services) {
     collapseProjectList();
     $("#project-list-toggle").focus();
   });
-  let projectSort = "manual",
+  let projectDoneLimit = 20,
+    projectSort = "manual",
     projectSortDirection = 1;
   function renderProjects() {
     if (activePage !== "projects") return;
@@ -4543,7 +4859,7 @@ export function mountWorkspace(root, initialDocument, services) {
     const pendingByProject = new Map();
     for (const collection of [tasks, events])
       for (const item of collection)
-        if (!item.done)
+        if (!item.done && !item.workoutId)
           pendingByProject.set(
             item.context,
             (pendingByProject.get(item.context) || 0) + 1,
@@ -4562,7 +4878,7 @@ export function mountWorkspace(root, initialDocument, services) {
       dot.setAttribute("aria-hidden", "true");
       button.append(
         dot,
-        make("span", "project-option-name", project.name),
+        make("span", "project-option-name", projectLabel(project)),
         make("span", "project-option-count", String(count)),
       );
       listen(button, "click", () => {
@@ -4574,13 +4890,24 @@ export function mountWorkspace(root, initialDocument, services) {
       list.append(button);
     });
     const project = projects.find((item) => item.id === selectedProjectId);
-    const workflow = workflowFor(project);
-    $("#project-selected-name").textContent =
-      project?.name || "Выберите проект";
+    const workflow = workflowFor(project),
+      // A search looks through finished work as well, however long the list.
+      searching = Boolean(experience?.projectQuery?.(project));
+    $("#project-selected-name").textContent = project
+      ? projectLabel(project)
+      : "Выберите проект";
     $("#project-list-toggle").disabled = false;
-    $("#project-name").textContent = project?.name || "Выберите проект";
+    $("#project-name").textContent = project
+      ? projectLabel(project)
+      : "Выберите проект";
+    // Words of the app itself, unlike a description of the person's own.
+    const description =
+      effectiveLanguage() === "en" &&
+      project?.description === personalProjectDescription
+        ? translateLabel(project.description) || project.description
+        : project?.description;
     $("#project-description").textContent =
-      project?.description ||
+      description ||
       (effectiveLanguage() === "en"
         ? "Add a short project goal."
         : "Добавьте короткую цель проекта.");
@@ -4604,6 +4931,7 @@ export function mountWorkspace(root, initialDocument, services) {
       "Готово " + done + " из " + items.length;
     $("#project-task-add").disabled = !project;
     $("#project-edit").disabled = !project || project.system === "unassigned";
+    $("#project-name").dataset.editable = String(!$("#project-edit").disabled);
     $("#project-remove").hidden = true;
     $("#project-remove").disabled = !project || project.system === "unassigned";
     $(".project-section-head h3").textContent =
@@ -4748,7 +5076,13 @@ export function mountWorkspace(root, initialDocument, services) {
                 typeof av === "string" ? av.localeCompare(bv) : av - bv;
               if (result) return result * projectSortDirection;
             }
-            return (a.item.order ?? Infinity) - (b.item.order ?? Infinity);
+            const ao = a.item.order ?? Infinity,
+              bo = b.item.order ?? Infinity;
+            if (ao !== bo) return ao - bo;
+            // Finished work without a manual order: the latest first.
+            return a.item.done && b.item.done
+              ? (b.item.date || "").localeCompare(a.item.date || "")
+              : 0;
           }),
         heading = make("h4", "project-column-head", label);
       column.dataset.stage = stage;
@@ -4774,15 +5108,19 @@ export function mountWorkspace(root, initialDocument, services) {
         (table && stage === "done") ||
         (!table && statusDefinition?.phase === "done")
       ) {
-        const collapsed =
-          !table && extraState.uiPreferences.collapseDone !== false;
+        const collapseKey = table ? "collapseDoneTable" : "collapseDone",
+          collapsed =
+            !searching &&
+            (table
+              ? extraState.uiPreferences.collapseDoneTable === true
+              : extraState.uiPreferences.collapseDone !== false);
         column.dataset.collapsed = String(collapsed);
         body.hidden = collapsed;
         heading.tabIndex = 0;
         heading.setAttribute("role", "button");
         heading.setAttribute("aria-expanded", String(!collapsed));
         const toggle = () => {
-          extraState.uiPreferences.collapseDone = !collapsed;
+          extraState.uiPreferences[collapseKey] = !collapsed;
           renderProjects();
           persistState();
         };
@@ -4802,7 +5140,11 @@ export function mountWorkspace(root, initialDocument, services) {
             stage === "done" ? "Пока нет завершённых дел" : "Нет дел",
           ),
         );
-      group.forEach(({ kind, item }) => {
+      const limit =
+        !searching && group.every(({ item }) => item.done)
+          ? projectDoneLimit
+          : Infinity;
+      group.slice(0, limit).forEach(({ kind, item }) => {
         const card = make("article", "project-board-card");
         card.dataset.done = String(Boolean(item.done));
         const titleRow = make("div", "project-card-title"),
@@ -4813,7 +5155,8 @@ export function mountWorkspace(root, initialDocument, services) {
           "aria-label",
           (item.done ? "Вернуть задачу: " : "Завершить задачу: ") + item.title,
         );
-        listen(check, "click", () => {
+        listen(check, "click", (click) => {
+          if (click.detail > 1) return;
           item.done = !item.done;
           if (!item.done) item.win = false;
           renderTasks();
@@ -4838,7 +5181,7 @@ export function mountWorkspace(root, initialDocument, services) {
           make(
             "small",
             "project-card-meta",
-            (item.date ? shortDate(item.date) : "Без даты") +
+            (item.date ? datedLabel(item.date) : "Без даты") +
               (item.start ? " · " + item.start : ""),
           ),
         );
@@ -4946,6 +5289,21 @@ export function mountWorkspace(root, initialDocument, services) {
         attachProjectDrag(card, kind, item);
         body.append(card);
       });
+      if (group.length > limit && !body.hidden) {
+        const rest = make(
+          "button",
+          "button project-show-more cursor-interaction",
+          effectiveLanguage() === "en"
+            ? "Show more · " + (group.length - limit)
+            : "Показать ещё · " + (group.length - limit),
+        );
+        rest.type = "button";
+        listen(rest, "click", () => {
+          projectDoneLimit += 40;
+          renderProjects();
+        });
+        body.append(rest);
+      }
       column.append(body);
       host.append(column);
     });
@@ -4992,10 +5350,19 @@ export function mountWorkspace(root, initialDocument, services) {
     const project = editingProject;
     const index = projects.indexOf(project);
     if (index < 0 || project.system === "unassigned") return;
-    const links = [...tasks, ...events].filter(
-      (item) => item.context === project.name,
-    );
-    for (const item of links) item.context = personalProject;
+    const links = [...tasks, ...events]
+      .filter((item) => item.context === project.name)
+      .map((item) => ({
+        item,
+        done: Boolean(item.done),
+        // The stages of this project do not exist outside of it.
+        stage: {
+          status: item.status,
+          workflowStatus: item.workflowStatus,
+          previousWorkflowStatus: item.previousWorkflowStatus,
+        },
+      }));
+    for (const { item } of links) item.context = personalProject;
     projects.splice(index, 1);
     editingProject = null;
     closeDialog();
@@ -5033,7 +5400,7 @@ export function mountWorkspace(root, initialDocument, services) {
     const handle = make("button", "project-drag-handle cursor-interaction");
     handle.type = "button";
     handle.setAttribute("aria-label", "Перенести задачу: " + item.title);
-    handle.setAttribute("data-tooltip", "Перетащите за ручку");
+    handle.setAttribute("data-tooltip", "Перетащите задачу");
     const icon = make("i");
     icon.dataset.lucide = "grip-vertical";
     icon.setAttribute("aria-hidden", "true");
@@ -5043,7 +5410,7 @@ export function mountWorkspace(root, initialDocument, services) {
       if (
         projectDrag ||
         event.button !== 0 ||
-        (event.pointerType === "touch" &&
+        (!["mouse", "pen"].includes(event.pointerType) &&
           !event.target.closest(".project-drag-handle")) ||
         (event.target.closest("button,input,select,textarea") &&
           !event.target.closest(".project-drag-handle,.project-item-name"))
@@ -5322,13 +5689,19 @@ export function mountWorkspace(root, initialDocument, services) {
     renderWins();
     persistState();
     const moved = $(
-      '[data-kind="' +
+      '.project-board-card[data-kind="' +
         drag.kind +
         '"][data-item-id="' +
         drag.item.id +
-        '"] .project-drag-handle',
+        '"]',
     );
-    moved?.focus({ preventScroll: true });
+    // The handle is only shown on touch screens; with a mouse the name keeps
+    // the keyboard position instead.
+    const handle = moved?.querySelector(".project-drag-handle");
+    (handle?.getClientRects().length
+      ? handle
+      : moved?.querySelector(".project-item-name") || handle
+    )?.focus({ preventScroll: true });
   }
   listen(
     window,
@@ -5341,12 +5714,6 @@ export function mountWorkspace(root, initialDocument, services) {
   listen(window, "blur", () => finishProjectDrag(null, true));
   listen(document, "visibilitychange", () => {
     if (document.hidden) finishProjectDrag(null, true);
-  });
-  listen(root, "keydown", (event) => {
-    if (event.key === "Escape" && projectDrag) {
-      finishProjectDrag(null, true);
-      event.preventDefault();
-    }
   });
   listen($("#project-add"), "click", (event) => {
     collapseProjectList();
@@ -5370,17 +5737,20 @@ export function mountWorkspace(root, initialDocument, services) {
     const name = $("#project-new-name").value.trim(),
       description = $("#project-new-description").value.trim(),
       tone = $("#project-new-tone").value;
+    const reserved = withoutProject(name);
     if (
-      !name ||
+      reserved ||
       projects.some(
         (project) =>
           project !== editingProject &&
           project.name.toLocaleLowerCase("ru") === name.toLocaleLowerCase("ru"),
       )
     ) {
-      $("#project-error").textContent = name
-        ? "Проект с таким названием уже есть."
-        : "Введите название проекта.";
+      $("#project-error").textContent = !name
+        ? "Введите название проекта."
+        : reserved
+          ? "Так приложение называет задачи без проекта. Выберите другое название, например «Личные дела»."
+          : "Проект с таким названием уже есть.";
       $("#project-error").hidden = false;
       return;
     }
@@ -5416,7 +5786,7 @@ export function mountWorkspace(root, initialDocument, services) {
           title: item.title,
           source:
             projects.find((project) => project.name === item.context)?.name ||
-            "Личное",
+            personalProject,
         })),
       ...workouts
         .filter((item) => item.done && item.win)
@@ -5653,63 +6023,37 @@ export function mountWorkspace(root, initialDocument, services) {
     refreshCoverPreview();
     database?.coverChanged();
   });
-  listen($("#archive-cover-file"), "change", (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    const error = $("#archive-cover-error");
+  async function takeCover(file) {
+    const error = $("#archive-cover-error"),
+      save = $('#archive-item-form button[type="submit"]'),
+      draftTarget = database?.coverTarget(),
+      token = ++archiveUploadToken;
+    let cover = null,
+      problem = "";
     error.hidden = true;
-    if (
-      !["image/jpeg", "image/png"].includes(file.type) ||
-      file.size > 10 * 1024 * 1024
-    ) {
-      error.textContent = "Выберите JPEG или PNG до 10 МБ.";
+    save.disabled = true;
+    try {
+      cover = await readCover(file);
+    } catch (failure) {
+      problem = failure.message;
+    }
+    // Another picture or another record was opened meanwhile.
+    if (token !== archiveUploadToken || disposed) return;
+    save.disabled = false;
+    if (!cover) {
+      error.textContent = problem;
       error.hidden = false;
-      event.target.value = "";
       return;
     }
-    const draftTarget = database?.coverTarget();
-    const token = ++archiveUploadToken,
-      save = $('#archive-item-form button[type="submit"]'),
-      reader = new FileReader();
-    save.disabled = true;
-    reader.onload = async () => {
-      if (token !== archiveUploadToken || disposed) return;
-      try {
-        const image = new Image();
-        image.src = String(reader.result);
-        await image.decode();
-        if (token !== archiveUploadToken || disposed) return;
-        const scale = Math.min(
-          1,
-          1024 / Math.max(image.naturalWidth, image.naturalHeight),
-        );
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-        canvas
-          .getContext("2d")
-          .drawImage(image, 0, 0, canvas.width, canvas.height);
-        archiveDraftCover = canvas.toDataURL(
-          file.type === "image/png" ? "image/png" : "image/jpeg",
-          0.88,
-        );
-        save.disabled = false;
-        refreshCoverPreview();
-        database?.coverChanged(archiveDraftCover, draftTarget);
-      } catch {
-        if (token !== archiveUploadToken || disposed) return;
-        save.disabled = false;
-        error.textContent = "Не удалось открыть изображение.";
-        error.hidden = false;
-      }
-    };
-    reader.onerror = () => {
-      if (token !== archiveUploadToken) return;
-      save.disabled = false;
-      error.textContent = "Не удалось открыть изображение.";
-      error.hidden = false;
-    };
-    reader.readAsDataURL(file);
+    archiveDraftCover = cover;
+    refreshCoverPreview();
+    database?.coverChanged(cover, draftTarget);
+  }
+  listen($("#archive-cover-file"), "change", (event) => {
+    const file = event.target.files?.[0];
+    // Cleared at once, so that the same file can be chosen again.
+    event.target.value = "";
+    if (file) void takeCover(file);
   });
   listen($("#archive-item-add"), "click", (event) =>
     openArchiveItem(null, event.currentTarget),
@@ -5761,27 +6105,53 @@ export function mountWorkspace(root, initialDocument, services) {
           "calc(var(--dialog-viewport-height, 100dvh) - 64px)",
         );
   }
-  function openDialog(id, opener) {
+  let leadsBack = null;
+  function openDialog(id, opener, keepPlace = false) {
     const overlay = $("#" + id);
     if (!overlay?.querySelector(".dialog") || disposed) return false;
-    if (activeDialog && activeDialog.id !== id) closeDialog();
+    if (activeDialog?.id !== id)
+      leadsBack =
+        activeDialog?.id === "settings-dialog" ||
+        (activeDialog && id === "project-delete-dialog")
+          ? { id, to: activeDialog.id, opener: dialogOpener }
+          : null;
+    if (activeDialog && activeDialog.id !== id) {
+      unsaved?.switched();
+      closeDialog();
+    }
     closeTaskMenu();
     activeDialog = overlay;
     dialogOpener = opener || document.activeElement;
+    const reopened = overlay.hidden && !keepPlace;
     activeDialog.hidden = false;
+    // The browser remembers how far a hidden window was scrolled.
+    if (reopened) overlay.querySelector(".dialog").scrollTop = 0;
     try {
+      withoutAutofill(overlay);
       // Establish viewport and content before focus can open a keyboard.
       usability?.dialogOpened(id);
       fitDialog();
       $(".app").inert = true;
       $(".mobile-nav").inert = true;
+      // On a computer the first line to write in is ready for typing: with the
+      // focus on "×" the first space of a name would close the window.
+      const line =
+        window.matchMedia("(pointer: fine)").matches &&
+        (id === "archive-item-dialog" || unsaved?.tracks(overlay)) &&
+        [
+          ...overlay.querySelectorAll(
+            'textarea,input:not([type]),input[type="text"],input[type="number"]',
+          ),
+        ].find((field) => field.offsetParent && !field.disabled);
       const first =
         id === "state-dialog"
           ? activeDialog.querySelector('input[name="mood"]:checked')
-          : activeDialog.querySelector(
+          : line ||
+            activeDialog.querySelector(
               'textarea,input:not([type="hidden"]):not([type="checkbox"]),select,button',
             );
       first?.focus({ preventScroll: true });
+      unsaved?.opened(overlay);
       return true;
     } catch (error) {
       // A failed initial layout must never leave the main screen inert.
@@ -5793,15 +6163,46 @@ export function mountWorkspace(root, initialDocument, services) {
       return false;
     }
   }
+  /**
+   * On a phone the keyboard hides half of a window, so a form that is already
+   * filled in waits for a tap; an empty one is ready for typing at once.
+   */
+  function focusEmpty(field) {
+    if (!field.value.trim() || !window.matchMedia("(pointer: coarse)").matches)
+      field.focus();
+  }
+  /** Names of tasks are not logins: password managers must not offer any. */
+  function withoutAutofill(scope) {
+    for (const field of scope.querySelectorAll(
+      'input:not([autocomplete]):not([type="password"]),textarea:not([autocomplete])',
+    ))
+      field.autocomplete = "off";
+  }
+  withoutAutofill(root);
+  /** The user leaves the window; typed text is dropped only after a question. */
+  function dismissDialog() {
+    if (activeDialog && !unsaved?.ask(leaveDialog)) leaveDialog();
+  }
+  /**
+   * A window opened from the settings leads back to them, and "Delete?" leads
+   * back to the form it was asked in.
+   */
+  function leaveDialog() {
+    const back = activeDialog?.id === leadsBack?.id ? leadsBack : null;
+    closeDialog();
+    if (back) openDialog(back.to, back.opener, true);
+  }
   function closeDialog() {
     if (!activeDialog) return;
     try {
       database?.closing(activeDialog.id);
     } finally {
+      unsaved?.closed();
       activeDialog.hidden = true;
       $(".app").inert = false;
       $(".mobile-nav").inert = false;
       activeDialog = null;
+      setTimeout(dayTurned, 0);
       root.style.minHeight = "";
       if (dialogOpener?.isConnected)
         dialogOpener.focus({ preventScroll: true });
@@ -5813,9 +6214,16 @@ export function mountWorkspace(root, initialDocument, services) {
   all("[data-open]").forEach((button) =>
     listen(button, "click", () => openDialog(button.dataset.open, button)),
   );
-  all("[data-close]").forEach((button) => listen(button, "click", closeDialog));
+  // × only leaves the window, "Cancel" is a decision to drop the changes.
+  all("[data-close]").forEach((button) =>
+    listen(
+      button,
+      "click",
+      button.classList.contains("close") ? dismissDialog : leaveDialog,
+    ),
+  );
   all(".overlay").forEach((overlay) =>
-    installBackdropClose(overlay, closeDialog, listen),
+    installBackdropClose(overlay, dismissDialog, listen),
   );
   listen(window, "keydown", (event) => {
     if (
@@ -5828,17 +6236,18 @@ export function mountWorkspace(root, initialDocument, services) {
     )
       return;
     if (event.key === "Escape") {
-      // Typed text is protected, but an empty field (where most dialogs put
-      // focus) must not trap the keyboard user inside the dialog.
+      // Typed text is protected: a form asks before it drops changes, a search
+      // box clears itself first. Other filled fields keep the key to themselves.
       if (
         isTextEntry(event.target) &&
         !(
           activeDialog &&
-          !String(
+          (!String(
             "value" in event.target
               ? event.target.value
               : event.target.textContent,
-          ).trim()
+          ).trim() ||
+            (unsaved?.tracks(activeDialog) && event.target.type !== "search"))
         )
       )
         return;
@@ -5928,6 +6337,7 @@ export function mountWorkspace(root, initialDocument, services) {
     const list = $("#task-list"),
       scrollPosition = list.scrollTop;
     list.replaceChildren();
+    overdue?.renderLine();
     $("#tasks-date").textContent =
       selectedDate === dateKey(new Date())
         ? "сегодня"
@@ -5947,7 +6357,8 @@ export function mountWorkspace(root, initialDocument, services) {
     if (!shown.length) {
       const empty = document.createElement("div");
       empty.className = "empty-tasks";
-      empty.textContent = "На эту дату задач нет.";
+      empty.textContent =
+        "На эту дату задач нет. Добавьте первую кнопкой «+» в расписании.";
       list.append(empty);
     }
     shown.forEach((task) => {
@@ -5984,7 +6395,10 @@ export function mountWorkspace(root, initialDocument, services) {
         "aria-label",
         (task.done ? "Вернуть задачу: " : "Завершить задачу: ") + task.title,
       );
-      listen(check, "click", () => {
+      listen(check, "click", (click) => {
+        // The next task is already under the pointer: a double click must not
+        // finish it as well.
+        if (click.detail > 1) return;
         // Keep the remaining work visible when the checked row moves down.
         const nextTask =
           shown.slice(shown.indexOf(task) + 1).find((item) => !item.done) ||
@@ -6020,7 +6434,9 @@ export function mountWorkspace(root, initialDocument, services) {
       title.tabIndex = 0;
       title.setAttribute("role", "button");
       title.setAttribute("aria-label", "Изменить задачу: " + task.title);
-      listen(title, "click", () => editTask(title));
+      listen(title, "click", () => {
+        if (Date.now() >= suppressCalendarClickUntil) editTask(title);
+      });
       listen(title, "keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
@@ -6030,10 +6446,13 @@ export function mountWorkspace(root, initialDocument, services) {
       name.append(title);
       if (task.description)
         name.append(make("small", "task-description", task.description));
-      const context = document.createElement("span");
-      context.className = "task-context";
-      context.textContent = task.context;
-      name.append(context);
+      // "No project" repeated on every row is noise; real projects are named.
+      if (task.context !== personalProject) {
+        const context = document.createElement("span");
+        context.className = "task-context";
+        context.textContent = task.context;
+        name.append(context);
+      }
       let quickResults = null;
       if (task.workoutId && training) {
         const workout = workouts.find((item) => item.id === task.workoutId);
@@ -6124,6 +6543,9 @@ export function mountWorkspace(root, initialDocument, services) {
       listen(handle, "pointerdown", (event) =>
         startCalendarDrag(event, kind, task, row),
       );
+      listen(row, "pointerdown", (event) =>
+        startWholeDrag(event, kind, task, row),
+      );
       row.append(check, handle, name, schedule, more);
       if (quickResults) row.append(quickResults);
       list.append(row);
@@ -6180,6 +6602,28 @@ export function mountWorkspace(root, initialDocument, services) {
     if (activePage === "completed") upgrades?.renderCompleted();
     showUndo("task", task, index);
   }
+  /** The task of the open window is a task again, not the event it became. */
+  function takeBackTask() {
+    if (tasks.includes(editingTask)) return;
+    const { id } = editingTask,
+      moved = events.findIndex((row) => row.id === id);
+    if (moved >= 0) events.splice(moved, 1);
+    tasks.push(editingTask);
+    moveThoughtLinks("event", id, "task", id);
+  }
+  /** A window left open shows what the widget has changed in its record. */
+  function reopenEdited(ids) {
+    const open =
+      activeDialog?.id === "task-dialog"
+        ? editingTask
+        : activeDialog?.id === "event-dialog"
+          ? editingEvent
+          : null;
+    if (!open || !ids.has(open.id) || unsaved?.dirty()) return;
+    const event = events.find((row) => row.id === open.id);
+    if (event) openEvent(event, null, dialogOpener);
+    else openTask(open, dialogOpener);
+  }
   function openTask(task, opener) {
     editingTask = task;
     experience?.openSeries("task", task);
@@ -6197,13 +6641,17 @@ export function mountWorkspace(root, initialDocument, services) {
     fillTaskPriority("task", task);
     $("#task-error").hidden = true;
     openDialog("task-dialog", opener);
-    $("#task-name").focus();
+    focusEmpty($("#task-name"));
   }
   listen($("#task-form"), "submit", (event) => {
     event.preventDefault();
+    // The widget may have given this task a time while its window was open.
+    const moved = tasks.includes(editingTask)
+      ? null
+      : events.find((row) => row.id === editingTask.id);
     const title = $("#task-name").value.trim(),
-      date = $("#task-date").value,
-      time = $("#task-time").value,
+      date = $("#task-date").value || moved?.date || "",
+      time = $("#task-time").value || moved?.start || "",
       context = $("#task-context").value;
     if (!title || (time && (!date || minutes(time) >= 1439))) {
       $("#task-error").textContent =
@@ -6222,6 +6670,7 @@ export function mountWorkspace(root, initialDocument, services) {
       fitDialog();
       return;
     }
+    takeBackTask();
     let repeatTarget = [tasks, editingTask];
     const related = experience?.seriesTargets("task", editingTask) || [
       editingTask,
@@ -6257,10 +6706,7 @@ export function mountWorkspace(root, initialDocument, services) {
         });
         const replacement = events[events.length - 1];
         if (item === editingTask) repeatTarget = [events, replacement];
-        for (const thought of extraState.thoughts)
-          for (const link of thought.links || [])
-            if (link.kind === "task" && link.id === item.id)
-              Object.assign(link, { kind: "event", id: replacement.id });
+        moveThoughtLinks("task", item.id, "event", replacement.id);
         tasks.splice(tasks.indexOf(item), 1);
       } else
         Object.assign(item, {
@@ -6280,16 +6726,46 @@ export function mountWorkspace(root, initialDocument, services) {
     manualWindow = false;
     renderTasks();
     renderCalendar();
+    if (time)
+      showSavedTime(
+        time,
+        clockLabel(Math.min(1439, minutes(time) + duration) / 60),
+      );
     renderProjects();
     if (activePage === "completed") upgrades?.renderCompleted();
     closeDialog();
     if (activePage === "home") ($("#home-add") || $("#task-add")).focus();
   });
   listen($("#task-delete"), "click", () => {
-    const task = editingTask;
+    takeBackTask();
+    const task = editingTask,
+      rows = experience?.seriesTargets("task", task) || [task];
     closeDialog();
-    deleteTask(task);
+    if (rows.length > 1) deleteSeries(tasks, rows);
+    else deleteTask(task);
   });
+  /** "Unfinished records of the series" answers for deleting too. */
+  function deleteSeries(collection, rows) {
+    const before = [...collection],
+      chosen = new Set(rows);
+    const show = (list) => {
+      collection.splice(0, collection.length, ...list);
+      renderTasks();
+      renderCalendar();
+      renderProjects();
+      if (activePage === "completed") upgrades?.renderCompleted();
+    };
+    show(before.filter((row) => !chosen.has(row)));
+    persistState();
+    usability?.notify("Удалено записей: " + rows.length, () => {
+      const kept = new Set(collection),
+        known = new Set(before);
+      show([
+        ...before.filter((row) => kept.has(row) || chosen.has(row)),
+        ...collection.filter((row) => !known.has(row)),
+      ]);
+    });
+  }
   for (const kind of ["task", "event"])
     listen($("#" + kind + "-undo button"), "click", () => {
       if (!undoState || undoState.kind !== kind) return;
@@ -6335,12 +6811,15 @@ export function mountWorkspace(root, initialDocument, services) {
           )
         );
       }
-      for (const item of undoState.links || [])
+      for (const { item, done, stage } of undoState.links || []) {
         if (
-          (tasks.includes(item) || events.includes(item)) &&
-          item.context === "Личное"
+          !(tasks.includes(item) || events.includes(item)) ||
+          !withoutProject(item.context)
         )
-          item.context = project.name;
+          continue;
+        item.context = project.name;
+        if (Boolean(item.done) === done) Object.assign(item, stage);
+      }
       selectedProjectId = project.id;
     }
     collection.splice(
@@ -6369,10 +6848,19 @@ export function mountWorkspace(root, initialDocument, services) {
   }
   function hoursLabel(total) {
     return (
-      numberFormat("ru", { maximumFractionDigits: 1 }).format(total / 60) + " ч"
+      numberFormat(displayLocale(), { maximumFractionDigits: 1 }).format(
+        total / 60,
+      ) + (effectiveLanguage() === "en" ? " h" : " ч")
     );
   }
+  const eventCount = (count) =>
+    count + " " + countedWord(count, "событие", "события", "событий");
   function updateViewport() {
+    // Rows drawn while the page was still hidden or had another size.
+    if (staleHourHeight()) {
+      renderCalendar();
+      return;
+    }
     if (range === "six" && !manualWindow) {
       const first = events
         .filter((item) => item.date === selectedDate)
@@ -6395,8 +6883,8 @@ export function mountWorkspace(root, initialDocument, services) {
         : range === "day"
           ? "00:00–24:00"
           : effectiveLanguage() === "en"
-            ? "Load"
-            : "Загрузка";
+            ? "Planned time"
+            : "Занятое время";
     $("#day-toggle").setAttribute("aria-pressed", String(range === "day"));
     $("#week-toggle").setAttribute("aria-pressed", String(range === "week"));
     $("#month-toggle").setAttribute("aria-pressed", String(range === "month"));
@@ -6411,14 +6899,33 @@ export function mountWorkspace(root, initialDocument, services) {
       range === "day" ? 0 : (24 + windowStart) * calendarHourHeight();
     if (!timelineView) renderPeriod();
   }
+  /** What was just saved stays in sight, wherever the day opens by itself. */
+  function showSavedTime(start, end) {
+    if (range !== "six" || activePage !== "home") return;
+    const from = minutes(start) / 60,
+      hours = calendarHours();
+    if (
+      from >= windowStart &&
+      Math.min(minutes(end) / 60, from + 1) <= windowStart + hours
+    )
+      return;
+    manualWindow = true;
+    windowStart = Math.max(0, Math.min(24 - hours, Math.floor(from) - 1));
+    updateViewport();
+  }
   function calendarWindowLabel() {
     const start = ((windowStart % 24) + 24) % 24,
-      end = (start + 6) % 24;
+      hours = calendarHours(),
+      end = (start + hours) % 24;
     return (
       clockLabel(start) +
       "–" +
       clockLabel(end) +
-      (start + 6 >= 24 ? " · " + shortDate(shiftDate(selectedDate, 1)) : "")
+      // "24 дек." moves to the next line as a whole.
+      (windowStart >= 0 && start + hours >= 24
+        ? "\u00a0· " +
+          shortDate(shiftDate(selectedDate, 1)).replaceAll(" ", "\u00a0")
+        : "")
     );
   }
   function renderProjectLoads(items) {
@@ -6429,7 +6936,7 @@ export function mountWorkspace(root, initialDocument, services) {
     panel.append(heading);
     const groups = new Map();
     items.forEach((item) => {
-      const name = item.context || "Личное";
+      const name = item.context || personalProject;
       groups.set(
         name,
         (groups.get(name) || 0) +
@@ -6542,11 +7049,11 @@ export function mountWorkspace(root, initialDocument, services) {
           }).format(parseDate(key)) +
             ": " +
             hoursLabel(duration) +
-            " запланировано",
+            (effectiveLanguage() === "en" ? " planned" : " запланировано"),
         );
         button.setAttribute(
           "data-tooltip",
-          hoursLabel(duration) + " · " + dayItems.length + " событий",
+          hoursLabel(duration) + " · " + eventCount(dayItems.length),
         );
         const weekday = document.createElement("span");
         weekday.className = "week-day-label";
@@ -6578,7 +7085,10 @@ export function mountWorkspace(root, initialDocument, services) {
     } else {
       const weekdays = document.createElement("div");
       weekdays.className = "month-weekdays";
-      ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].forEach((label) => {
+      (effectiveLanguage() === "en"
+        ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        : ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+      ).forEach((label) => {
         const cell = document.createElement("span");
         cell.textContent = label;
         weekdays.append(cell);
@@ -6592,7 +7102,9 @@ export function mountWorkspace(root, initialDocument, services) {
       while (parseDate(day) < endDate || parseDate(day).getDay() !== 1) {
         const date = parseDate(day),
           inside = day >= start && day < end,
-          dayItems = inside ? items.filter((item) => item.date === day) : [],
+          dayItems = (inside ? items : events).filter(
+            (item) => item.date === day,
+          ),
           duration = dayItems.reduce(
             (sum, item) =>
               sum + Math.max(0, minutes(item.end) - minutes(item.start)),
@@ -6623,11 +7135,11 @@ export function mountWorkspace(root, initialDocument, services) {
           }).format(date) +
             ": " +
             hoursLabel(duration) +
-            " запланировано",
+            (effectiveLanguage() === "en" ? " planned" : " запланировано"),
         );
         cell.setAttribute(
           "data-tooltip",
-          hoursLabel(duration) + " · " + dayItems.length + " событий",
+          hoursLabel(duration) + " · " + eventCount(dayItems.length),
         );
         const key = day;
         listen(cell, "click", () => {
@@ -6644,12 +7156,39 @@ export function mountWorkspace(root, initialDocument, services) {
     }
     renderProjectLoads(items);
   }
-  let hourHeightCache = { key: "", value: 72 };
+  // The hour height follows the window. Repaint at once, before any scroll
+  // event reads the new height against rows drawn with the old one.
+  listen(window, "resize", () => {
+    if (root.isConnected) renderCalendar();
+  });
+  let paintedHourHeight = 0,
+    paintedHours = 6;
+  function staleHourHeight() {
+    return (
+      paintedHourHeight > 0 &&
+      activePage === "home" &&
+      !calendarDrag?.started &&
+      (paintedHourHeight !== calendarHourHeight() ||
+        paintedHours !== calendarHours())
+    );
+  }
+  let hourHeightCache = { key: "", value: 72, hours: 6 };
+  /** How many hours the schedule shows at once: more on a tall screen. */
+  function calendarHours() {
+    calendarHourHeight();
+    return hourHeightCache.hours;
+  }
   function calendarHourHeight() {
-    if (!window.matchMedia("(min-width: 1000px) and (pointer: fine)").matches)
+    // "Day" is an overview: stretched hours would make it three screens tall.
+    if (
+      range === "day" ||
+      !window.matchMedia("(min-width: 1000px) and (pointer: fine)").matches
+    ) {
+      hourHeightCache = { key: "", value: 48, hours: 6 };
       return 48;
-    // On a desktop the schedule card is as tall as the window: stretch the
-    // six-hour view to fill it instead of leaving an empty band below.
+    }
+    // On a desktop the schedule card is as tall as the window: fill it with
+    // taller rows first and then with more hours, not with an empty band.
     const key = window.innerWidth + "x" + window.innerHeight;
     if (hourHeightCache.key === key) return hourHeightCache.value;
     const body = $("#calendar-body"),
@@ -6657,20 +7196,23 @@ export function mountWorkspace(root, initialDocument, services) {
         ? body.getBoundingClientRect().top + window.scrollY
         : 0;
     if (!top) return 72;
+    const room = window.innerHeight - top - 56,
+      hours = Math.max(6, Math.min(16, Math.ceil(room / 120)));
     hourHeightCache = {
       key,
-      value: Math.max(
-        72,
-        Math.min(120, Math.floor((window.innerHeight - top - 48) / 6)),
-      ),
+      value: Math.max(72, Math.min(120, Math.floor(room / hours))),
+      hours,
     };
     return hourHeightCache.value;
   }
+  const phoneCalendar = window.matchMedia("(max-width: 600px)");
   function renderCalendar() {
     if (activePage !== "home") return;
     if (calendarDrag?.started) return;
     const paintKey = JSON.stringify([
       calendarHourHeight(),
+      calendarHours(),
+      phoneCalendar.matches,
       selectedDate,
       range,
       dateKey(new Date()),
@@ -6693,9 +7235,20 @@ export function mountWorkspace(root, initialDocument, services) {
       return;
     }
     calendarPaintKey = paintKey;
+    // The blocks are drawn anew: the keyboard has to stay where it was.
+    const focused = document.activeElement,
+      held = focused?.closest?.("#events [data-event-id]"),
+      heldAt =
+        held &&
+        '#events [data-event-id="' +
+          held.dataset.eventId +
+          '"]' +
+          (held === focused ? "" : " ." + focused.classList[0]);
+    paintedHourHeight = calendarHourHeight();
+    paintedHours = calendarHours();
     root.style.setProperty(
       "--calendar-six-height",
-      calendarHourHeight() * 6 + "px",
+      calendarHourHeight() * calendarHours() + "px",
     );
     root.style.setProperty(
       "--calendar-day-height",
@@ -6770,8 +7323,15 @@ export function mountWorkspace(root, initialDocument, services) {
           laneEnds[lane] = boxes.get(event).bottom;
           return { event, lane };
         }),
-        laneCount = Math.min(3, laneEnds.length),
-        crowded = laneEnds.length > 3;
+        // A phone has room for two columns with readable names. The rest opens
+        // from a narrow button beside them, 44 px and a gap of 3 px.
+        maxLanes = phoneCalendar.matches ? 2 : 3,
+        crowded = laneEnds.length > maxLanes,
+        laneCount = crowded ? 3 : laneEnds.length,
+        laneWidth =
+          crowded && phoneCalendar.matches
+            ? "(100% - 47px) / 2"
+            : "100% / " + laneCount;
       placements
         .filter(({ lane }) => !crowded || lane < 2)
         .forEach(({ event, lane }) => {
@@ -6785,18 +7345,15 @@ export function mountWorkspace(root, initialDocument, services) {
           const { top, height } = boxes.get(event);
           block.style.top = top + "px";
           block.style.height = height + "px";
-          block.style.left =
-            "calc(" +
-            (lane / laneCount) * 100 +
-            "% + " +
-            (lane ? 3 : 0) +
-            "px)";
+          block.style.left = "calc(" + laneWidth + " * " + lane + ")";
           block.style.width =
             "calc(" +
-            100 / laneCount +
-            "% - " +
-            (laneCount > 1 ? 3 : 0) +
+            laneWidth +
+            " - " +
+            (lane < laneCount - 1 ? 3 : 0) +
             "px)";
+          if (laneCount > 1)
+            block.dataset.shared = crowded ? "crowded" : "pair";
           block.setAttribute(
             "aria-label",
             "Изменить событие: " +
@@ -6818,6 +7375,12 @@ export function mountWorkspace(root, initialDocument, services) {
             },
             "event-open cursor-interaction",
           );
+          const label = make("span", "event-label");
+          label.append(
+            make("span", "event-name", event.title),
+            make("span", "event-time", event.start + "–" + event.end),
+          );
+          title.replaceChildren(label);
           const completion = make(
             "button",
             "event-completion cursor-interaction",
@@ -6905,11 +7468,13 @@ export function mountWorkspace(root, initialDocument, services) {
           listen(resize, "keydown", (key) => {
             if (!["ArrowUp", "ArrowDown"].includes(key.key)) return;
             key.preventDefault();
+            const dayEnd = event.workoutId ? 1439 : 1440;
             event.end = clockLabel(
               Math.max(
-                minutes(event.start) + Math.min(5, 1439 - minutes(event.start)),
+                minutes(event.start) +
+                  Math.min(5, dayEnd - minutes(event.start)),
                 Math.min(
-                  1439,
+                  dayEnd,
                   minutes(event.end) + (key.key === "ArrowUp" ? -5 : 5),
                 ),
               ) / 60,
@@ -6917,7 +7482,14 @@ export function mountWorkspace(root, initialDocument, services) {
             renderCalendar();
             persistState();
           });
-          block.append(title, completion, grip, resize);
+          block.append(completion, title, grip, resize);
+          // Tab goes through the open day; reaching a neighbour would scroll
+          // the grid there and change the day.
+          if (event.date !== selectedDate)
+            for (const node of [block, ...block.children]) node.tabIndex = -1;
+          listen(block, "pointerdown", (pointer) =>
+            startWholeDrag(pointer, "event", event, block),
+          );
           listen(block, "click", (pointer) => {
             if (
               pointer.target.closest(".event-open,.event-grip,.event-resize") ||
@@ -6953,15 +7525,21 @@ export function mountWorkspace(root, initialDocument, services) {
             Math.max(...hidden.map((event) => boxes.get(event).bottom)) -
               Math.min(...hidden.map((event) => boxes.get(event).top)),
           ) + "px";
-        cluster.style.left = "calc(66.6667% + 3px)";
-        cluster.style.width = "calc(33.3333% - 3px)";
+        cluster.style.left = phoneCalendar.matches
+          ? "calc(100% - 44px)"
+          : "calc(" + laneWidth + " * 2)";
+        cluster.style.width = phoneCalendar.matches
+          ? "44px"
+          : "calc(" + laneWidth + ")";
         cluster.setAttribute(
           "aria-label",
-          "Открыть " + hidden.length + " пересекающихся событий",
+          effectiveLanguage() === "en"
+            ? "Open overlapping events: " + hidden.length
+            : "Открыть пересекающиеся события: " + hidden.length,
         );
         cluster.setAttribute(
           "data-tooltip",
-          hidden.length + " событий · открыть список",
+          eventCount(hidden.length) + " · открыть список",
         );
         listen(cluster, "click", () => openOverlaps(hidden, cluster));
         $("#events").append(cluster);
@@ -6988,6 +7566,7 @@ export function mountWorkspace(root, initialDocument, services) {
     }
     updateViewport();
     refreshIcons();
+    if (heldAt) $(heldAt)?.focus({ preventScroll: true });
   }
   listen($("#day-toggle"), "click", () => {
     range = range === "day" ? "six" : "day";
@@ -7001,7 +7580,14 @@ export function mountWorkspace(root, initialDocument, services) {
       button.type = "button";
       button.append(
         make("strong", "", item.title),
-        make("small", "", item.start + "–" + item.end + " · " + item.context),
+        make(
+          "small",
+          "",
+          item.start +
+            "–" +
+            item.end +
+            (withoutProject(item.context) ? "" : " · " + item.context),
+        ),
       );
       listen(button, "click", () => {
         closeDialog();
@@ -7043,9 +7629,12 @@ export function mountWorkspace(root, initialDocument, services) {
     renderCalendar();
   });
   const scrubber = $("#window-range");
+  // A fling to the start of a day often runs a few minutes past midnight. The
+  // window still shows that day, so its date and its tasks have to stay.
+  const midnightSlip = 1;
   function setCalendarPosition(position) {
     if (range !== "six" || calendarDrag) return;
-    const offset = Math.floor(position / 24),
+    const offset = Math.floor((position + midnightSlip) / 24),
       before = selectedDate;
     selectedDate = shiftDate(selectedDate, offset);
     manualWindow = true;
@@ -7081,8 +7670,8 @@ export function mountWorkspace(root, initialDocument, services) {
       ArrowRight: 0.1,
       ArrowUp: -0.1,
       ArrowLeft: -0.1,
-      PageDown: 6,
-      PageUp: -6,
+      PageDown: calendarHours(),
+      PageUp: -calendarHours(),
     }[event.key];
     if (delta === undefined && !["Home", "End"].includes(event.key)) return;
     event.preventDefault();
@@ -7090,8 +7679,8 @@ export function mountWorkspace(root, initialDocument, services) {
       event.key === "Home"
         ? 0
         : event.key === "End"
-          ? 23.9
-          : Number(scrubber.value) + delta,
+          ? 24 - calendarHours()
+          : windowStart + delta,
     );
   });
   listen(scrubber, "input", (event) => {
@@ -7131,6 +7720,10 @@ export function mountWorkspace(root, initialDocument, services) {
   let timelineScrollFrame = 0;
   function syncCalendarScroll() {
     if (range !== "six" || calendarDrag || scrubbingCalendar) return;
+    if (staleHourHeight()) {
+      renderCalendar();
+      return;
+    }
     const next = $("#timeline-window").scrollTop / calendarHourHeight() - 24;
     if (Math.abs(next - windowStart) < 0.02) return;
     setCalendarPosition(next);
@@ -7174,7 +7767,7 @@ export function mountWorkspace(root, initialDocument, services) {
   }
   for (const prefix of ["capture", "task"]) {
     const field = $("#event-form .tone-field").cloneNode(true);
-    field.querySelector(".tone-label").textContent = "Цвет события";
+    field.querySelector(".tone-label").textContent = "Цвет";
     field.querySelectorAll("[data-event-tone]").forEach((button) => {
       button.dataset.toneValue = button.dataset.eventTone;
       delete button.dataset.eventTone;
@@ -7313,6 +7906,11 @@ export function mountWorkspace(root, initialDocument, services) {
   all("[data-event-tone]").forEach((button) =>
     listen(button, "click", () => chooseTone(button.dataset.eventTone)),
   );
+  const clockTime = (value) =>
+    String(Math.floor(value / 60)).padStart(2, "0") +
+    ":" +
+    String(value % 60).padStart(2, "0");
+  let eventLength = 0;
   function openEvent(event, task, opener) {
     if (event?.workoutId && training) {
       const workout = workouts.find((item) => item.id === event.workoutId);
@@ -7350,7 +7948,8 @@ export function mountWorkspace(root, initialDocument, services) {
     }
     repeatNote.hidden = !event?.repeat;
     $("#event-date").value = event?.date || task?.date || selectedDate;
-    $("#event-context").value = event?.context || task?.context || "Личное";
+    $("#event-context").value =
+      event?.context || task?.context || personalProject;
     const now = new Date(),
       isToday = $("#event-date").value === dateKey(now),
       nextHalf = isToday
@@ -7359,16 +7958,13 @@ export function mountWorkspace(root, initialDocument, services) {
             Math.ceil((now.getHours() * 60 + now.getMinutes()) / 30) * 30,
           )
         : 9 * 60;
-    const formatTime = (value) =>
-      String(Math.floor(value / 60)).padStart(2, "0") +
-      ":" +
-      String(value % 60).padStart(2, "0");
-    $("#event-start").value = event ? event.start : formatTime(nextHalf);
+    $("#event-start").value = event ? event.start : clockTime(nextHalf);
     $("#event-end").value = event
       ? event.end === "24:00"
         ? "00:00"
         : event.end
-      : formatTime(Math.min(1439, nextHalf + (task?.duration || 30)));
+      : clockTime(Math.min(1439, nextHalf + (task?.duration || 30)));
+    eventLength = readEventLength();
     chooseTone(
       event?.tone || task?.tone || projectTone(event?.context || task?.context),
     );
@@ -7376,8 +7972,23 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#event-delete").hidden = !event;
     $("#event-error").hidden = true;
     openDialog("event-dialog", opener);
-    $("#event-name").focus();
+    focusEmpty($("#event-name"));
   }
+  // A new start keeps the length of the event, exactly as dragging it does.
+  const readEventLength = () =>
+    (minutes($("#event-end").value || "00:00") || 1440) -
+    minutes($("#event-start").value || "00:00");
+  listen($("#event-start"), "change", () => {
+    const start = $("#event-start").value;
+    if (start && eventLength > 0)
+      $("#event-end").value = clockTime(
+        Math.min(1440, minutes(start) + eventLength) % 1440,
+      );
+    else eventLength = readEventLength();
+  });
+  listen($("#event-end"), "change", () => {
+    eventLength = readEventLength();
+  });
   listen($("#event-open"), "click", (event) =>
     openEvent(null, null, event.currentTarget),
   );
@@ -7390,8 +8001,12 @@ export function mountWorkspace(root, initialDocument, services) {
       context = $("#event-context").value,
       description = $("#event-description").value.trim();
     if (!title || !date || !start || !end || minutes(end) <= minutes(start)) {
-      $("#event-error").textContent = "Проверьте название, дату и время.";
+      $("#event-error").textContent =
+        title && date && start && end
+          ? "Конец должен быть позже начала."
+          : "Проверьте название, дату и время.";
       $("#event-error").hidden = false;
+      fitDialog();
       return;
     }
     try {
@@ -7404,15 +8019,18 @@ export function mountWorkspace(root, initialDocument, services) {
           editingEvent,
         ];
         const dateDelta = Math.round(
-          (parseDate(date) - parseDate(editingEvent.date)) / 86400000,
-        );
+            (parseDate(date) - parseDate(editingEvent.date)) / 86400000,
+          ),
+          // Records moved on their own keep their time when only the name or
+          // the project of the series changes.
+          sameTime = start === editingEvent.start && end === editingEvent.end;
         for (const item of related)
           Object.assign(item, {
             title,
             date: shiftDate(item.date, dateDelta),
-            start,
-            end,
-            duration: minutes(end) - minutes(start),
+            ...(sameTime && item !== editingEvent
+              ? {}
+              : { start, end, duration: minutes(end) - minutes(start) }),
             context,
             description,
             tone: eventTone,
@@ -7421,8 +8039,8 @@ export function mountWorkspace(root, initialDocument, services) {
             ...stageChanges("event", item),
           });
         startSeries(events, editingEvent, repeatRule);
-      } else
-        createSeries(
+      } else {
+        const added = createSeries(
           events,
           {
             ...(schedulingTask || {}),
@@ -7438,6 +8056,14 @@ export function mountWorkspace(root, initialDocument, services) {
           },
           readRepeat("event", date),
         );
+        if (schedulingTask)
+          moveThoughtLinks(
+            "task",
+            schedulingTask.id,
+            "event",
+            events[events.length - added].id,
+          );
+      }
     } catch (error) {
       $("#event-error").textContent = error.message;
       $("#event-error").hidden = false;
@@ -7465,6 +8091,7 @@ export function mountWorkspace(root, initialDocument, services) {
     manualWindow = false;
     renderTasks();
     renderCalendar();
+    showSavedTime(start, end);
     renderProjects();
     closeDialog();
     if (activePage === "home") ($("#home-add") || $("#event-open")).focus();
@@ -7480,7 +8107,12 @@ export function mountWorkspace(root, initialDocument, services) {
       training.unschedule(item);
       return;
     }
+    const rows = experience?.seriesTargets("event", item) || [item];
     closeDialog();
+    if (rows.length > 1) {
+      deleteSeries(events, rows);
+      return;
+    }
     events.splice(index, 1);
     renderTasks();
     renderCalendar();
@@ -7591,12 +8223,36 @@ export function mountWorkspace(root, initialDocument, services) {
         priority: selectedTaskPriority("capture").base,
         workflowPriority: selectedTaskPriority("capture").id,
       };
+    let overnight = "";
     try {
       const rule = readRepeat("capture", date);
       if (time) {
         const start = minutes(time),
-          end = clockLabel(Math.min(1439, start + duration) / 60);
-        createSeries(events, { ...base, start: time, end }, rule);
+          finish = start + duration;
+        createSeries(
+          events,
+          {
+            ...base,
+            start: time,
+            end: finish < 1440 ? clockLabel(finish / 60) : "24:00",
+            duration: Math.min(duration, 1440 - start),
+          },
+          rule,
+        );
+        // The rest of the night belongs to the next day, like in calendars.
+        if (finish > 1440) {
+          createSeries(
+            events,
+            {
+              ...base,
+              start: "00:00",
+              end: clockLabel((finish - 1440) / 60),
+              duration: finish - 1440,
+            },
+            { ...rule, dates: rule.dates.map((day) => shiftDate(day, 1)) },
+          );
+          overnight = " – " + shortDate(shiftDate(date, 1));
+        }
       } else createSeries(tasks, base, rule);
       if ($("#capture-save-template").checked) saveTaskTemplate(base);
     } catch (error) {
@@ -7609,9 +8265,14 @@ export function mountWorkspace(root, initialDocument, services) {
     manualWindow = false;
     renderTasks();
     renderCalendar();
+    if (time)
+      showSavedTime(
+        time,
+        clockLabel(Math.min(1439, minutes(time) + duration) / 60),
+      );
     renderProjects();
     const place = time
-      ? "в расписании на " + shortDate(date)
+      ? "в расписании на " + shortDate(date) + overnight
       : destination === "project"
         ? "в проекте «" + project + "»"
         : date
@@ -7714,14 +8375,42 @@ export function mountWorkspace(root, initialDocument, services) {
     const ill = action(
       "Болею или восстанавливаюсь",
       () => {
-        closeDialog();
-        $("#home-illness")?.click();
+        const go = () => {
+          closeDialog();
+          $("#home-illness")?.click();
+        };
+        if (!unsaved?.ask(go)) go();
       },
       "text-button state-illness-link",
     );
     $(".checkin-note").after(ill);
   }
+  const checkinDelete = action(
+    "Удалить",
+    () => {
+      const entry = editingCheckinEntry;
+      closeDialog();
+      if (entry)
+        removeWithUndo(checkins, entry, () => {
+          lastCheckin = checkins.at(-1)?.at ?? null;
+          renderState();
+        });
+    },
+    "button button-danger",
+  );
+  $("#state-form .dialog-actions").prepend(checkinDelete);
   function showStateDialog(opener, entry = null) {
+    // A reminder may be tapped while another window holds unsaved text.
+    const instead = () => {
+      closeDialog();
+      showStateDialog(opener, entry);
+    };
+    if (
+      activeDialog &&
+      activeDialog.id !== "state-dialog" &&
+      unsaved?.ask(instead)
+    )
+      return;
     if (!entry && !checkinDue()) {
       openWellbeingStats();
       return;
@@ -7744,6 +8433,16 @@ export function mountWorkspace(root, initialDocument, services) {
     experience?.openCheckin(entry);
     $(".checkin-note").open = Boolean(entry?.note);
     $('#state-form button[type="submit"]').textContent = "Сохранить";
+    checkinDelete.hidden = !entry;
+    // Marks and scores set with a finger are not form fields.
+    const answers = () =>
+        JSON.stringify([
+          ...["mood", "energy", "stress"].map(scoreValue),
+          $("#checkin-note").value.trim(),
+          experience?.checkinTags(),
+        ]),
+      openedWith = answers();
+    $("#state-dialog").hasUnsaved = () => answers() !== openedWith;
     openDialog("state-dialog", opener);
   }
   function beginCheckin(opener) {
@@ -7842,50 +8541,80 @@ export function mountWorkspace(root, initialDocument, services) {
     if (document.hidden) return;
     if (todayKey !== dateKey(new Date())) {
       refreshToday();
+      overdue?.offer();
       return;
     }
     const lifeDate = personalDay(Date.now(), extraState);
-    if (
-      lifeDate !== lastLifeDate &&
-      !activeDialog &&
-      !document.activeElement?.matches("input,textarea,[contenteditable=true]")
-    ) {
-      lastLifeDate = lifeDate;
+    if (lifeDate !== lastLifeDate && !activeDialog && !isEditing()) {
       resetLifeDates();
       if (activePage === "life") renderLife();
+      overdue?.offer();
     }
     renderDate();
     renderState(false);
     renderCalendar();
   }, 60000);
+  // The clock turns together with the system one, not up to a minute after it.
+  (function turnClock() {
+    setTimeout(
+      () => {
+        if (!document.hidden && root.isConnected) {
+          renderDate();
+          dayTurned();
+        }
+        turnClock();
+      },
+      60050 - (Date.now() % 60000),
+    );
+  })();
   function resetLifeDates() {
-    const day = personalDay(Date.now(), extraState);
+    // What is typed and not saved yet stays with the day it was written for.
+    const day = personalDay(Date.now(), extraState),
+      sleepTyped = sleepFilled !== null && sleepFields() !== sleepFilled,
+      otherNight = !sleepTyped && $("#sleep-date").value !== day;
     selectedLifeDay = day;
+    lastLifeDate = day;
     for (const id of ["mood-month", "sleep-month", "training-month"])
       if ($("#" + id)) $("#" + id).value = day.slice(0, 7);
     for (const id of [
       "life-day-date",
-      "sleep-date",
+      ...(sleepTyped ? [] : ["sleep-date"]),
       "food-day",
-      "food-date",
+      ...(foodTyped() ? [] : ["food-date"]),
       "training-date",
     ])
       if ($("#" + id)) $("#" + id).value = day;
+    // Hours of another night must not stay in the form under the new date.
+    if (otherNight) fillSleepForm(day);
     training?.resetToday();
     upgrades?.resetToday();
   }
+  /** A cursor left in an empty field is not an entry being written. */
+  function isEditing() {
+    const node = document.activeElement;
+    if (!isTextEntry(node) || !root.contains(node)) return false;
+    // Dates, times and sliders are filled in beforehand.
+    const written = node
+      .closest("form")
+      ?.querySelectorAll(
+        'textarea,input:not([type]),input[type="text"],input[type="number"]',
+      );
+    return [node, ...(written || [])].some((field) =>
+      String(field.value ?? field.textContent).trim(),
+    );
+  }
+  /** The date changed while something kept the old day on the screen. */
+  function dayTurned() {
+    if (document.hidden || todayKey === dateKey(new Date())) return;
+    refreshToday();
+    overdue?.offer();
+  }
+  listen(root, "focusout", () => setTimeout(dayTurned, 0));
   function refreshToday() {
     if (!root.isConnected || disposed) return;
     // Returning from the keyboard, a file picker or another app must not
     // change the date of an entry the user is still editing.
-    if (
-      activeDialog ||
-      (root.contains(document.activeElement) &&
-        document.activeElement?.matches(
-          "input,textarea,[contenteditable=true]",
-        ))
-    )
-      return;
+    if (activeDialog || isEditing()) return;
     todayKey = dateKey(new Date());
     selectedDate = todayKey;
     manualWindow = false;
@@ -7905,9 +8634,13 @@ export function mountWorkspace(root, initialDocument, services) {
   listen(document, "visibilitychange", () => {
     if (!document.hidden && root.isConnected) {
       refreshToday();
+      overdue?.offer();
     }
   });
-  listen(window, "life-os:resume", refreshToday);
+  listen(window, "life-os:resume", () => {
+    refreshToday();
+    overdue?.offer();
+  });
   function applyAppearance(mode) {
     root.dataset.appearance = ["light", "dark"].includes(mode)
       ? mode
@@ -7921,7 +8654,9 @@ export function mountWorkspace(root, initialDocument, services) {
     root.dataset.renderedAppearance = rendered;
     root.style.colorScheme = rendered;
     document.documentElement.style.colorScheme = rendered;
+    rememberAppearance(root.dataset.appearance);
     services.setAndroidAppearance?.(root.dataset.appearance);
+    services.setWindowAppearance?.(rendered);
     if ($(".brand svg")) drawCeramicEmblem();
   }
   all("[data-appearance]").forEach((button) =>
@@ -8019,6 +8754,7 @@ export function mountWorkspace(root, initialDocument, services) {
       if (archiveItems.includes(item) && cover)
         archiveCovers.set(item.id, cover);
       else archiveCovers.delete(item.id);
+      database?.trimDrafts();
       renderArchive();
       workspaceContext.refreshMaterialOwners();
     });
@@ -8032,7 +8768,7 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#archive-category-error").hidden = true;
     database?.collectionOpened(editingCollection);
     openDialog("archive-category-dialog", opener);
-    $("#archive-category-name").focus();
+    focusEmpty($("#archive-category-name"));
   }
   function deleteCollection(opener) {
     const name = selectedArchiveCategory,
@@ -8051,6 +8787,7 @@ export function mountWorkspace(root, initialDocument, services) {
         archiveItems.splice(archiveItems.indexOf(item), 1);
         archiveCovers.delete(item.id);
       }
+      database?.trimDrafts();
       renderArchive();
       persistState();
       usability.notify(
@@ -8181,6 +8918,7 @@ export function mountWorkspace(root, initialDocument, services) {
     if (kind === "database" && archiveCovers.has(item.id))
       archiveCovers.set(clone.id, archiveCovers.get(item.id));
     persistState();
+    if (kind === "food") renderFood();
     editEntity(kind, clone, opener);
     usability.notify(
       effectiveLanguage() === "en" ? "Copy created" : "Копия создана",
@@ -8201,18 +8939,22 @@ export function mountWorkspace(root, initialDocument, services) {
         return false;
       return openDialog(id);
     },
+    focusEmpty,
     closeDialog,
+    dismissDialog,
     registerBackLayer,
     fitDialog,
     persistState,
     services,
     snapshotData,
+    recordsText,
     documentSnapshot: () => ({
       data: snapshotData(),
       covers: [...archiveCovers],
     }),
-    applyDocument: (snapshot) => {
+    applyDocument: (snapshot, restored = false) => {
       restoreState(snapshot.data);
+      if (restored) calendarKnown = null;
       archiveCovers.clear();
       snapshot.covers.forEach(([id, source]) => archiveCovers.set(id, source));
       database?.rehydrate();
@@ -8325,6 +9067,13 @@ export function mountWorkspace(root, initialDocument, services) {
       }
     },
     hasDialog: () => Boolean(activeDialog),
+    isTodayShown: () =>
+      activePage === "home" && selectedDate === dateKey(new Date()),
+    renderTasks: () => renderTasks(),
+    renderCalendar: () => renderCalendar(),
+    renderProjects: () => renderProjects(),
+    installBackdropClose: (overlay) =>
+      installBackdropClose(overlay, dismissDialog, listen),
     setTimeout,
     clearTimeout,
     foodLogs,
@@ -8423,6 +9172,8 @@ export function mountWorkspace(root, initialDocument, services) {
     },
     effectiveLanguage,
     displayLocale,
+    datedLabel,
+    decimal,
     translate: (ru, en) => (effectiveLanguage() === "en" ? en : ru),
     dateKey,
     get todayKey() {
@@ -8450,6 +9201,7 @@ export function mountWorkspace(root, initialDocument, services) {
     calendarPaintKey = null;
     renderCalendar();
   });
+  listen(phoneCalendar, "change", renderCalendar);
   const roundedControls = installRoundedControls(workspaceContext);
   listen(root, "keydown", (event) => {
     if (
@@ -8535,17 +9287,22 @@ export function mountWorkspace(root, initialDocument, services) {
   });
   listen(root, "paste", (event) => {
     if (!event.target.matches('input[type="number"]')) return;
-    const value = event.clipboardData?.getData("text") || "";
+    const text = event.clipboardData?.getData("text") || "";
     event.preventDefault();
-    if (
-      !(
-        Number(event.target.min) < 0
-          ? /^-?\d+(?:[.,]\d+)?$/
-          : /^\d+(?:[.,]\d+)?$/
-      ).test(value.trim())
-    )
+    if (!text.trim()) return;
+    const value =
+      event.target.dataset.money === undefined
+        ? parseNumber(text, Number(event.target.min) < 0)
+        : parseAmount(text, effectiveLanguage() === "en");
+    if (value === null) {
+      usability?.notify(
+        effectiveLanguage() === "en"
+          ? "Not pasted: this field needs a single number."
+          : "Не вставлено: в это поле нужно одно число.",
+      );
       return;
-    event.target.value = value.trim().replace(",", ".");
+    }
+    event.target.value = String(value);
     event.target.dispatchEvent(new Event("input", { bubbles: true }));
   });
   all('input[type="number"]').forEach((input) => {
@@ -8565,10 +9322,12 @@ export function mountWorkspace(root, initialDocument, services) {
       submitValid();
     });
     listen(form, "keydown", (event) => {
+      // In a box of several lines Enter starts a new one.
       if (
         event.key === "Enter" &&
-        event.target.tagName === "INPUT" &&
-        event.target.type !== "radio"
+        ((event.target.tagName === "INPUT" && event.target.type !== "radio") ||
+          (event.target.tagName === "TEXTAREA" &&
+            (event.ctrlKey || event.metaKey)))
       ) {
         event.preventDefault();
         submitValid();
@@ -8656,6 +9415,30 @@ export function mountWorkspace(root, initialDocument, services) {
   });
   screenHistory.reset(screenState());
   const buttonHints = installButtonHints(workspaceContext);
+  const tutorial = installTutorial(workspaceContext, {
+    // Only a workspace without a single own record counts as a first start.
+    isNewUser: () =>
+      projects.every((item) => item.system === "unassigned") &&
+      !(extraState.uiPreferences.financeAccounts || []).length &&
+      [
+        tasks,
+        events,
+        checkins,
+        sleepLogs,
+        foodLogs,
+        waterLogs,
+        workouts,
+        archiveItems,
+        recoveryLogs,
+        extraState.thoughts,
+        extraState.financeLogs,
+      ].every((items) => !items.length),
+    resetHistory: () => screenHistory.reset(screenState()),
+  });
+  unsaved = installUnsavedChanges(workspaceContext);
+  overdue = installOverdue(workspaceContext, {
+    isBlocked: () => tutorial.isOpen(),
+  });
   let backTouch = null;
   listen(
     root,
@@ -8732,9 +9515,10 @@ export function mountWorkspace(root, initialDocument, services) {
     attributes: true,
     attributeFilter: ["aria-label", "placeholder", "data-tooltip", "title"],
   });
-  for (const [id, kind] of [
-    ["backup-file", "backup"],
-    ["archive-cover-file", "image"],
+  for (const [id, kind, place] of [
+    ["backup-file", "backup", "#backup-status"],
+    ["archive-cover-file", "image", "#archive-cover-error"],
+    ["custom-font-file", "font", "#custom-font-status"],
   ]) {
     const input = $("#" + id);
     listen(input, "click", async (event) => {
@@ -8747,8 +9531,7 @@ export function mountWorkspace(root, initialDocument, services) {
         input.files = transfer.files;
         input.dispatchEvent(new Event("change", { bubbles: true }));
       } catch (error) {
-        const status =
-          kind === "backup" ? $("#backup-status") : $("#archive-cover-error");
+        const status = $(place);
         status.textContent = error.message;
         status.hidden = false;
       }
@@ -8777,7 +9560,8 @@ export function mountWorkspace(root, initialDocument, services) {
     snapshot: () => ({ data: snapshotData(), covers: [...archiveCovers] }),
     importWidgetCommands: (commands) => {
       const receipts = (extraState.uiPreferences.widgetReceipts ||= []);
-      const accepted = [];
+      const accepted = [],
+        edited = new Set();
       for (const command of commands.slice(0, 500)) {
         if (
           !command ||
@@ -8817,12 +9601,13 @@ export function mountWorkspace(root, initialDocument, services) {
         ) {
           id = nextId++;
           const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(command.time || "")
-            ? command.time
-            : "";
+              ? command.time
+              : "",
+            text = command.text.trim();
           tasks.push({
             id,
-            title: command.text.trim().slice(0, 180),
-            description: "",
+            title: text.slice(0, 180),
+            description: text.length > 180 ? text : "",
             date,
             createdDate: date,
             time,
@@ -8854,9 +9639,10 @@ export function mountWorkspace(root, initialDocument, services) {
             occurredAt: at,
             personalDate: true,
             calories: command.calories,
-            protein: command.protein ?? 0,
-            fat: command.fat ?? 0,
-            carbs: command.carbs ?? 0,
+            // Older widgets accepted more than the database does.
+            protein: Math.min(1000, command.protein ?? 0),
+            fat: Math.min(1000, command.fat ?? 0),
+            carbs: Math.min(1000, command.carbs ?? 0),
             nutritionSource: command.estimated ? "estimate" : "manual",
             ...(Number.isFinite(command.grams) &&
             command.grams >= 0.1 &&
@@ -8865,12 +9651,14 @@ export function mountWorkspace(root, initialDocument, services) {
               : {}),
           });
         } else if (command.action === "edit") {
+          // A task may stay without a time.
+          const timed = command.time !== "";
           if (
             !["task", "event"].includes(command.kind) ||
             typeof command.text !== "string" ||
             !command.text.trim() ||
             command.text.length > 180 ||
-            !/^([01]\d|2[0-3]):[0-5]\d$/.test(command.time || "") ||
+            (timed && !/^([01]\d|2[0-3]):[0-5]\d$/.test(command.time || "")) ||
             !/^\d{4}-\d{2}-\d{2}$/.test(command.date || "") ||
             !Number.isInteger(command.duration) ||
             command.duration < 1 ||
@@ -8885,20 +9673,28 @@ export function mountWorkspace(root, initialDocument, services) {
             ...(command.kind === "event" ? events : tasks),
             ...(command.kind === "event" ? tasks : events),
           ].find((row) => row.id === target);
-          if (!item) continue;
+          // Deleted meanwhile: there is nothing to change, now or later.
+          if (!item) {
+            receipts.push({ key: command.key, id: null });
+            accepted.push(command.key);
+            continue;
+          }
           const isEvent = events.includes(item);
           const startMinutes =
             Number(command.time.slice(0, 2)) * 60 +
             Number(command.time.slice(3));
-          if (isEvent && startMinutes + command.duration > 1440) continue;
-          item.title = command.text.trim();
+          if (isEvent && timed && startMinutes + command.duration > 1440)
+            continue;
+          // The widget shows only the beginning of a long name.
+          if (command.text.trim() !== item.title.slice(0, 180).trim())
+            item.title = command.text.trim();
           item.date = command.date;
-          item.duration = command.duration;
-          if (isEvent) {
+          if (timed) item.duration = command.duration;
+          if (isEvent && timed) {
             item.start = command.time;
             const minutes = startMinutes + command.duration;
             item.end = `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-          } else {
+          } else if (timed) {
             item.time = command.time;
             timedTaskToEvent(item);
           }
@@ -8906,11 +9702,14 @@ export function mountWorkspace(root, initialDocument, services) {
             const workout = workouts.find((row) => row.id === item.workoutId);
             if (workout) {
               workout.date = command.date;
-              workout.time = command.time;
-              workout.duration = command.duration;
+              if (timed) {
+                workout.time = command.time;
+                workout.duration = command.duration;
+              }
             }
           }
           id = item.id;
+          edited.add(id);
         } else if (command.action === "complete") {
           const target = command.targetOperation
             ? receipts.find((row) => row.key === command.targetOperation)?.id
@@ -8926,7 +9725,8 @@ export function mountWorkspace(root, initialDocument, services) {
             if (workout && training) training.toggleCompletion(workout);
             else {
               item.done = Boolean(command.done);
-              if (!item.done) item.win = false;
+              if (item.done) tickedOn.set(item.id, dateKey(new Date(at)));
+              else item.win = false;
             }
           }
           id = item?.id || null;
@@ -8943,9 +9743,15 @@ export function mountWorkspace(root, initialDocument, services) {
         renderLife();
         upgrades?.renderThoughts?.();
         persistState();
+        tickedOn.clear();
+        reopenEdited(edited);
       }
       return accepted;
     },
+    startTutorialIfNew: () => tutorial.startIfNew(),
+    // Called by the app only, so tests and previews are never interrupted.
+    enableOverdueOffer: () => overdue.enable(),
+    tutorialOpen: () => tutorial.isOpen(),
     refreshLayout: () => {
       if (disposed) return;
       if (activePage === "home") updateViewport();
@@ -8957,6 +9763,10 @@ export function mountWorkspace(root, initialDocument, services) {
         !disposed &&
         !calendarDrag &&
         !projectDrag &&
+        // "Undo" works on the records it was offered for.
+        !root.querySelector(
+          '.global-notice[data-undoable="true"]:not([hidden])',
+        ) &&
         (!activeDialog || activeDialog.id === "settings-dialog") &&
         !(
           focused &&
@@ -8994,6 +9804,8 @@ export function mountWorkspace(root, initialDocument, services) {
       upgrades?.flushThoughts();
       database?.flush();
       persistState();
+      // Whoever opens the document next must find this state in it.
+      services.flush?.()?.catch?.(() => {});
       disposed = true;
       finishCalendarDrag(null, true);
       finishProjectDrag(null, true);
@@ -9006,6 +9818,8 @@ export function mountWorkspace(root, initialDocument, services) {
       lifeTracking?.dispose();
       refinements.dispose();
       buttonHints.hide();
+      tutorial.dispose();
+      overdue.dispose();
       for (const remove of removers) remove();
       for (const id of timers) window.clearTimeout(id);
       for (const id of intervals) window.clearInterval(id);

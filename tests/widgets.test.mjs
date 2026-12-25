@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { widgetSnapshot } from "../src/features/workspace/widget-model.js";
 const now = new Date("2026-11-05T02:00:00").valueOf();
@@ -130,4 +131,54 @@ test("widgets carry all appearance settings and reject invalid colors", () => {
       .customColor,
     "#8c6ad8",
   );
+});
+test("every colour offered for an event is known to the Android widget", () => {
+  const offered = [
+    ...readFileSync("src/features/workspace/markup.html", "utf8").matchAll(
+      /data-event-tone="(\w+)"/g,
+    ),
+  ].map((match) => match[1]);
+  assert.ok(offered.length >= 5);
+  const theme = readFileSync(
+    "src-tauri/gen/android/app/src/main/java/local/lifeos/client/OrvimWidgetTheme.kt",
+    "utf8",
+  );
+  const known = theme.slice(
+    theme.indexOf("fun tone("),
+    theme.indexOf("fun resourceColor("),
+  );
+  // The widget draws whatever it does not know as "sun".
+  for (const tone of new Set(offered))
+    if (tone !== "sun") assert.ok(known.includes(`"${tone}" ->`), tone);
+});
+test("a long history fits the launcher and keeps the days around today", () => {
+  const day = (shift) => {
+      const date = new Date("2026-11-05T12:00:00");
+      date.setDate(date.getDate() + shift);
+      return date.toLocaleDateString("en-CA");
+    },
+    events = [];
+  for (let shift = -1500; shift <= 400; shift++)
+    for (let index = 0; index < 10; index++)
+      events.push({
+        id: events.length + 100,
+        title: "Повторяющаяся встреча с длинным названием",
+        date: day(shift),
+        start: "09:00",
+        end: "10:00",
+      });
+  const result = widgetSnapshot({ data: { ...data, events } }, now),
+    dates = result.days.map((row) => row.date);
+  assert.ok(new TextEncoder().encode(JSON.stringify(result)).length < 2e6);
+  assert.deepEqual(dates, [...dates].sort());
+  for (let shift = -7; shift <= 400; shift++)
+    assert.ok(dates.includes(day(shift)), "day " + shift);
+  assert.ok(dates.includes(day(-60)), "recent past fits");
+  assert.ok(!dates.includes(day(-1500)), "the oldest days are left out");
+  // An ordinary history is passed on whole.
+  const small = widgetSnapshot(
+    { data: { ...data, events: events.slice(0, 50) } },
+    now,
+  );
+  assert.ok(small.days.some((row) => row.date === day(-1500)));
 });

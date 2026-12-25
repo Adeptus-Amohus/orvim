@@ -57,7 +57,7 @@ object OrvimWidgetNutrition {
       require(name.isNotEmpty() && name.length<=180){"Не удалось проверить название блюда ИИ."}
       for(field in listOf("calories","protein","fat","carbs")){
         val value=row.optDouble(field,Double.NaN)
-        require(value.isFinite() && value>=0 && value<=if(field=="calories")10000 else 2000){"Не удалось проверить КБЖУ ИИ. Повторите или заполните вручную."}
+        require(value.isFinite() && value>=0 && value<=if(field=="calories")10000 else 1000){"Не удалось проверить КБЖУ ИИ. Повторите или заполните вручную."}
         result.put(field,value)
       }
       result

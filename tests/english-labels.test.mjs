@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import ts from "typescript";
 import {
+  comparisonWords,
   englishLabels,
   translateAdditionalLabel,
 } from "../src/features/workspace/english-labels.js";
@@ -35,12 +38,96 @@ for (const [source, expected] of [
   ["Изменить задачу: 858 ккал", "Edit task: 858 ккал"],
 ])
   assert.equal(t(source), expected, source);
+// Composed captions: numbers and names stay, only the words of the app change.
+for (const [source, expected] of [
+  ["1 подход", "1 set"],
+  ["1 месяц", "1 month"],
+  ["10 дней", "10 days"],
+  ["1 выполнено ›", "1 completed ›"],
+  ["Показано 200 из 650", "Showing 200 of 650"],
+  ["Найдено: 5 · Выбрано: 1", "Found: 5 · Selected: 1"],
+  ["Доступно: 12 · Выбрано: 3", "Available: 12 · Selected: 3"],
+  ["Образец: Сон · Упражнений: 4", "Source session: Сон · Exercises: 4"],
+  ["Убрать из контекста: Сон + задачи", "Remove from context: Сон + tasks"],
+  ["Сохранено в проекте «Сон: режим»", "Saved to project “Сон: режим”"],
+  ["Сохранено из шаблона · 1 задача", "Added from template · 1 task"],
+  ["Dec 25 — ещё болею", "Dec 25 — still ill"],
+  ["0 / 3 · болезнь: 1", "0 / 3 · ill: 1"],
+  [
+    "Дней с данными: 23 / 31 · болезнь: 1. Пропуски в эти дни не оцениваются.",
+    "Days with data: 23 / 31 · ill: 1. Missed goals on those days are not counted.",
+  ],
+  ["240 ккал · Б 24 · Ж 7 · У 19", "240 kcal · P 24 · F 7 · C 19"],
+  ["Сон: 52%. Открыть цель", "Сон: 52%. Open goal"],
+  ["К цели: +5 раз", "To goal: +5 reps"],
+  ["Удалить категорию: Сон", "Delete category: Сон"],
+  ["Различается: Окончание", "Differs: End time"],
+  ["Новая запись · Настройки данных · Сон", "New entry · Data settings · Сон"],
+  ["Версия 0.4.60 · установлена", "Version 0.4.60 · installed"],
+  [
+    "Установлена версия 0.4.60. Подлинность манифеста подтверждена.",
+    "Installed version 0.4.60. The manifest signature is verified.",
+  ],
+  [
+    "Новых записей: 3. Обновлено: 2. Ручные записи сохранены: 1. Шаги не обновились. Проверьте доступ и повторите позже. Тренировка длиннее суток пропущена",
+    "New records: 3. Updated: 2. Manual entries kept: 1. Steps were not updated. Check access and try again later. A workout longer than a day was skipped",
+  ],
+  [
+    "Сохранено событий: 2. Не отправлено: 1. Не удалось отправить событие.",
+    "Events saved: 2. Not sent: 1. Could not send the event.",
+  ],
+])
+  assert.equal(t(source), expected, source);
+// What a person writes is never a caption, even with a unit or a familiar word.
+for (const text of [
+  "Пробежать 5 км",
+  "Купить 2 кг муки и 3 л молока",
+  "К цели: шаг за шагом",
+  "Изменение веса: минус 2 кг за месяц",
+  "Итоги: доходы выросли, расходы упали",
+  "Собрать вещи",
+  "Проверить документы",
+  "Витамины",
+  "Вес",
+  ...Object.keys(comparisonWords),
+])
+  assert.equal(t(text), null, text);
 for (const [source, translated] of Object.entries(englishLabels)) {
+  assert.ok(translated.trim(), `Empty translation: ${source}`);
   assert.ok(
     !/[А-Яа-яЁё]/.test(translated),
     `Russian translation value: ${source}`,
   );
 }
+// A repeated key silently replaces the first translation: read the sources.
+const places = new Map();
+for (const name of ["english-extra-labels.js", "english-labels.js"]) {
+  const file = new URL("../src/features/workspace/" + name, import.meta.url);
+  const source = ts.createSourceFile(
+    name,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const visit = (node) => {
+    if (ts.isFunctionDeclaration(node)) return;
+    if (
+      ts.isPropertyAssignment(node) &&
+      ts.isStringLiteralLike(node.initializer)
+    ) {
+      const phrase = node.name.text;
+      assert.ok(
+        !places.has(phrase),
+        `Repeated phrase: ${phrase} (${places.get(phrase)}, ${name})`,
+      );
+      assert.ok(node.initializer.text.trim(), `Empty translation: ${phrase}`);
+      places.set(phrase, name);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+}
+assert.ok(places.size >= Object.keys(englishLabels).length);
 console.log(
   "English labels, status messages, units and preserved user titles passed",
 );

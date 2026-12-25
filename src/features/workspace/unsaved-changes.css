@@ -1,0 +1,33 @@
+#life-os-workspace .unsaved-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 170;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: light-dark(#171b2059, #000a);
+}
+#life-os-workspace .unsaved-layer[hidden] {
+  display: none;
+}
+#life-os-workspace .unsaved-card {
+  box-sizing: border-box;
+  width: min(380px, 100%);
+  padding: 20px;
+  border: 1px solid var(--lo-line);
+  border-radius: 18px;
+  background: var(--lo-surface);
+  color: var(--lo-ink);
+  box-shadow: 0 18px 50px #0005;
+}
+#life-os-workspace .unsaved-card h2 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+#life-os-workspace .unsaved-card p {
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+#life-os-workspace .unsaved-card .button {
+  min-height: 44px;
+}

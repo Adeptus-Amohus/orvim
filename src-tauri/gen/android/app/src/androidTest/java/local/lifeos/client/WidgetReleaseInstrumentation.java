@@ -72,6 +72,9 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
   private View described(View root,String description){
     if(root.getVisibility()!=View.VISIBLE)return null;
     if(description.equals(String.valueOf(root.getContentDescription())))return root;
+    // The buttons say what they are together with their value, the fields say it in the hint.
+    if(root instanceof Button&&((Button)root).getText().toString().startsWith(description+" "))return root;
+    if(root instanceof EditText&&description.equals(String.valueOf(((EditText)root).getHint())))return root;
     if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){View found=described(((ViewGroup)root).getChildAt(i),description);if(found!=null)return found;}return null;
   }
   private View tagged(View root,String tag){if(tag.equals(root.getTag()))return root;if(root instanceof ViewGroup)for(int i=0;i<((ViewGroup)root).getChildCount();i++){View found=tagged(((ViewGroup)root).getChildAt(i),tag);if(found!=null)return found;}return null;}
@@ -147,7 +150,7 @@ public class WidgetReleaseInstrumentation extends Instrumentation {
     }
   }
   private void foodPicker(View widget)throws Exception{
-    ActivityMonitor monitor=addMonitor("local.lifeos.client.OrvimWidgetCaptureActivity",null,false);
+    ActivityMonitor monitor=addMonitor("local.lifeos.client.OrvimWidgetFoodActivity",null,false);
     runOnMainSync(()->inside(widget,"widget_add_food").performClick());
     Activity editor=waitForMonitorWithTimeout(monitor,6000);removeMonitor(monitor);
     if(editor==null)throw new AssertionError("Food picker did not open");Thread.sleep(1200);

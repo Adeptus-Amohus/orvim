@@ -214,6 +214,45 @@
   margin-top: 7px;
   min-width: 0;
 }
+/* Rating always below the status: beside it, short labels broke the row.
+   The buttons share its line, so that more covers fit on the screen. */
+#life-os-workspace #archive-items[data-layout="catalog"] .db-card-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+#life-os-workspace
+  #archive-items[data-layout="catalog"]
+  .db-card-controls
+  > :is(.control-trigger, .db-status) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+#life-os-workspace #archive-items[data-layout="catalog"] .db-card-rating {
+  justify-self: start;
+}
+#life-os-workspace #archive-items[data-layout="catalog"] .db-card-actions {
+  grid-column: 2;
+}
+/* Without ratings the buttons stand next to the status. */
+#life-os-workspace
+  #archive-items[data-layout="catalog"]
+  .db-card-controls:not(:has(.db-card-rating))
+  > :is(.control-trigger, .db-status) {
+  grid-column: 1;
+}
+@media (pointer: coarse) {
+  #life-os-workspace
+    #archive-items[data-layout="catalog"]
+    :is(.db-card-rating, .db-card-actions .db-icon) {
+    min-height: 40px;
+  }
+  #life-os-workspace
+    #archive-items[data-layout="catalog"]
+    .db-card-actions
+    .db-icon {
+    width: 38px;
+  }
+}
 #life-os-workspace .db-status {
   min-width: 0;
   max-width: 100%;
@@ -738,4 +777,11 @@
     padding-left: 0;
     text-align: left;
   }
+}
+#life-os-workspace .database-start {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 8px 0;
 }

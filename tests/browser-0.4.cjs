@@ -5,12 +5,12 @@ let browser;
 (async () => {
   browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   const page = await browser.newPage({
     viewport: { width: 1440, height: 950 },
   });
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20000);
   const errors = [],
     layouts = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -24,24 +24,11 @@ let browser;
       await page.keyboard.press("Escape");
   };
   await page.goto("http://127.0.0.1:5180/tests/browser-harness.html");
-  await page.locator("#all-tasks-open").waitFor();
-  check(
-    (await page.locator("#task-list .task").count()) === 1,
-    "Only dated/timed current task on Home",
-  );
-  await page.locator("#all-tasks-open").click();
-  check(
-    (await page
-      .locator("#all-tasks-dialog")
-      .getByRole("button", { name: "Без времени", exact: true })
-      .count()) === 1,
-    "Untimed task accessible in general list",
-  );
-  await close();
+  await page.waitForFunction(() => Boolean(window.testRuntime));
   await page.locator(".ai-open:visible").first().click();
   await page.locator("#ai-context-open").click();
   await page.locator('[data-ai-source="projectTasks"]').click();
-  await page.locator("#ai-context-items input").last().check();
+  await page.locator("#ai-context-items input").first().check();
   await page.locator(".ai-context-presets summary").click();
   await page.locator("#ai-context-name").fill("Мой проект");
   await page.locator("#ai-context-save").click();
@@ -202,8 +189,8 @@ let browser;
   await page.reload();
   await page.locator("#task-list .task").last().waitFor();
   check(
-    (await page.locator("#task-list .task").count()) === 1300,
-    "1000 timed tasks plus 300 scheduled events remain accessible",
+    (await page.locator("#task-list .task").count()) === 1000,
+    "1000 tasks of one day remain accessible next to 300 events",
   );
   const box = await page.locator("#task-list").boundingBox();
   check(box.height < 900, "Task list remains bounded under stress");

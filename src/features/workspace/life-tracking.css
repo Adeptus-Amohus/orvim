@@ -125,6 +125,7 @@
   width: 100%;
   text-align: left;
   font: inherit;
+  font-size: 14px;
   color: var(--lo-ink);
   background: var(--lo-soft);
   border: 1px solid var(--lo-line);
@@ -176,6 +177,7 @@
 #life-os-workspace .food-calorie-details > summary {
   cursor: pointer;
   color: var(--lo-muted);
+  font-size: 14px;
   padding-block: 10px;
 }
 #life-os-workspace .illness-period-details .field {
@@ -219,7 +221,7 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  color: var(--lo-accent);
+  color: var(--lo-accent-text);
   font-size: 14px;
 }
 #life-os-workspace .food-entry-disclosure[open] {

@@ -277,6 +277,10 @@ export const englishLabels = {
   "Копий пока нет.": "No backups yet.",
   "Напоминания включены.": "Reminders are enabled.",
   "Уведомления выключены.": "Notifications are off.",
+  "Уведомления выключены в Windows: Параметры → Система → Уведомления.":
+    "Notifications are off in Windows: Settings → System → Notifications.",
+  "Уведомления Orvim выключены в Windows: Параметры → Система → Уведомления.":
+    "Orvim notifications are off in Windows: Settings → System → Notifications.",
   "Разрешение обновлено.": "Permission updated.",
   "Разрешите уведомления Orvim в настройках Android.":
     "Allow Orvim notifications in Android settings.",
@@ -330,6 +334,25 @@ export const englishLabels = {
   "Неверный пароль, другое устройство или повреждённая копия. Данные не изменены.":
     "Wrong password, a different device, or a damaged backup. No data has changed.",
   "тренировок выполнено": "workouts completed",
+};
+// Words of the device comparison. Alone they may be a person's own title, so
+// they are translated only inside the phrases of that window.
+export const comparisonWords = {
+  Конфликт: "Conflict",
+  Изменение: "Change",
+  Удаление: "Deletion",
+  "Настройки данных": "Data settings",
+  "Мой учёт": "My tracking",
+  Шаблоны: "Templates",
+  "Витамины и минералы": "Vitamins and minerals",
+  Окончание: "End time",
+  "Проект / область": "Project / area",
+  "Упражнения и результаты": "Exercises and results",
+  Выздоровление: "Recovery date",
+  Вещество: "Nutrient",
+  Ссылка: "Link",
+  "Не задано": "No value",
+  "Запись отсутствует": "No record",
 };
 export function translateAdditionalLabel(value, translate) {
   if (value.endsWith(":")) {
@@ -391,8 +414,208 @@ export function translateAdditionalLabel(value, translate) {
     /^(\d{1,2}) (янв|февр|мар|март|апр|мая|июн|июл|авг|сент|окт|нояб|дек)\.(.*)$/,
   );
   if (date)
-    return months[date[2]] + " " + date[1] + (translate(date[3]) || date[3]);
+    return (
+      months[date[2]] +
+      " " +
+      date[1] +
+      (translate(date[3]) || date[3].replace(/^ (?=\d{4}(?:\D|$))/, ", "))
+    );
+  const compared = (text) => comparisonWords[text] || translate(text) || text;
+  // Records chosen for the assistant: names stay as the person wrote them.
+  const chosenRecords = (text) =>
+    text
+      .split(" · ")
+      .map((part) =>
+        part
+          .replace(/ \+ задачи$/, " + tasks")
+          .replace(/^(.+): все$/, (whole, kind) =>
+            translate(kind) ? translate(kind) + ": all" : whole,
+          ),
+      )
+      .join(" · ");
   const rules = [
+    // One of something reads as one: "1 set", not "1 sets".
+    [
+      /^1 (подход|раз|шаг|месяц|день)$/,
+      (_, word) =>
+        "1 " +
+        { подход: "set", раз: "rep", шаг: "step", месяц: "month", день: "day" }[
+          word
+        ],
+    ],
+    [/^(\d+) (?:день|дня|дней)$/, "$1 days"],
+    [/^(\d+) выполнено$/, "$1 completed"],
+    // The arrow belongs to the row, not to the words before it.
+    [/^(.+) ›$/, (_, text) => (translate(text) || text) + " ›"],
+    [/^Показано (\d+) из (\d+)$/, "Showing $1 of $2"],
+    [/^Записи (\d+)–(\d+) из (\d+)$/, "Records $1–$2 of $3"],
+    [/^Доступно: (\d+) · Выбрано: (\d+)$/, "Available: $1 · Selected: $2"],
+    [/^Найдено: (\d+) · Выбрано: (\d+)$/, "Found: $1 · Selected: $2"],
+    [
+      /^Образец: (.+) · Упражнений: (\d+)$/,
+      "Source session: $1 · Exercises: $2",
+    ],
+    [
+      /^Убрать из контекста: (.+)$/,
+      (_, name) => "Remove from context: " + chosenRecords(name),
+    ],
+    [/^.+(?:: все| \+ задачи)(?: · .+)?$/, chosenRecords],
+    [
+      /^Сохранено из шаблона · (\d+) задач[аи]?$/,
+      (_, count) =>
+        "Added from template · " + count + (count === "1" ? " task" : " tasks"),
+    ],
+    [/^Сохранено в расписании на (.+)$/, "Saved to the schedule for $1"],
+    [/^Сохранено в проекте «(.+)»$/, "Saved to project “$1”"],
+    [/^Сохранено в задачах на (.+)$/, "Saved to tasks for $1"],
+    [/^В расписании: (.+ · \d.*–\d.*)$/, "On the schedule: $1"],
+    [/^(.+\d) — ещё болею$/, "$1 — still ill"],
+    [/^(\d+ \/ \d+) · (?:по болезни|болезнь): (\d+)$/, "$1 · ill: $2"],
+    // Must stand before the shorter rule for days with data.
+    [
+      /^Дней с данными: (.+) · болезнь: (\d+)\. Пропуски в эти дни не оцениваются\.$/,
+      "Days with data: $1 · ill: $2. Missed goals on those days are not counted.",
+    ],
+    [
+      /^(.+) · Период болезни: без оценки выполнения цели\.$/,
+      (_, source) =>
+        (translate(source) || source) +
+        " · Illness period: goal completion is not assessed.",
+    ],
+    [
+      /^Самочувствие: настроение (\d) из 5, энергия (\d) из 5, стресс (\d) из 5$/,
+      "Wellbeing: mood $1 of 5, energy $2 of 5, stress $3 of 5",
+    ],
+    [/^([\d.,]+) ч в расписании$/, "$1 h scheduled"],
+    [/^Сон ([≥<]) ([\d.,]+) ч$/, "Sleep $1 $2 h"],
+    [/^Запланировано ([≥<]) ([\d.,]+) ч$/, "Scheduled $1 $2 h"],
+    [
+      /^Предварительное сравнение по (\d+) дням\. Связь не доказывает причину\.$/,
+      "Early comparison across $1 days. This is an association, not proof of a cause.",
+    ],
+    [
+      /^([\d\s.,]+) г · ([\d\s.,]+) ккал · Б (\S+) · Ж (\S+) · У (\S+)$/,
+      "$1 g · $2 kcal · P $3 · F $4 · C $5",
+    ],
+    [
+      /^([\d\s.,]+) ккал · Б (\S+) · Ж (\S+) · У (\S+)$/,
+      "$1 kcal · P $2 · F $3 · C $4",
+    ],
+    [
+      /^БЖУ дают примерно ([\d\s.,]+) ккал\. Значение заметно отличается — проверьте данные; округление и состав тоже влияют\.$/,
+      "Macros add up to about $1 kcal, which is noticeably different. Check the data; rounding and ingredients also matter.",
+    ],
+    [/^(.+): (\d+)%\. Открыть цель$/, "$1: $2%. Open goal"],
+    [
+      /^К цели: (\+[\d.,]+ .+)$/,
+      (_, rest) => "To goal: " + (translate(rest) || rest),
+    ],
+    [
+      /^Изменение веса: (\d{4}-\d\d-\d\d — .+)$/,
+      (_, points) => "Weight over time: " + points.replaceAll(" кг", " kg"),
+    ],
+    [
+      /^([^:]+): доходы ([^а-яё]+), расходы ([^а-яё]+)$/i,
+      "$1: income $2, expenses $3",
+    ],
+    [
+      /^Старые записи вне остатков: (\d+)\. Их можно открыть и привязать к счёту, если хватает средств\.$/,
+      "Older entries not in the balances: $1. You can open them and link them to an account if it has enough money.",
+    ],
+    [
+      /^Текущие записи будут заменены копией от (.+)\. Перед заменой сохранится новая копия\.$/,
+      "Your current records will be replaced with the backup from $1. A new backup is saved first.",
+    ],
+    [/^Подсказка: не длиннее (\d+) символов\.$/, "Hint: up to $1 characters."],
+    [
+      /^Выбран ПК: (.+)\. Сравните идентификатор на ПК и введите его код\.$/,
+      "PC selected: $1. Compare the ID on the PC and enter its code.",
+    ],
+    [
+      /^Код считан\. ПК: (.+)\. Нажмите «Подключить»\.$/,
+      "Code scanned. PC: $1. Press Connect.",
+    ],
+    // Must stand before the shorter rule for the installed version.
+    [
+      /^Установлена версия (.+)\. Подлинность манифеста подтверждена\.$/,
+      "Installed version $1. The manifest signature is verified.",
+    ],
+    [/^Версия (\d+\.\d+\.\d+)$/, "Version $1"],
+    [/^Версия (\d\S*) · установлена$/, "Version $1 · installed"],
+    [/^Загрузка (\d\S*) · (\d+)%$/, "Downloading $1 · $2%"],
+    [
+      /^Новых записей: (\d+)\. Обновлено: (\d+)(?:\. Ручные записи сохранены: (\d+))?(?:\. (.+))?$/,
+      (_, added, updated, kept, warnings) =>
+        `New records: ${added}. Updated: ${updated}` +
+        (kept ? `. Manual entries kept: ${kept}` : "") +
+        (warnings || "")
+          .split(/(?:^|\. )(?=Шаги |Сон |Тренировк)/)
+          .filter(Boolean)
+          .map((text) => ". " + (translate(text) || text))
+          .join(""),
+    ],
+    [
+      /^Сохранено событий: (\d+)\. ?(?:Не отправлено: (\d+)\. (.+))?$/,
+      (_, saved, failed, errors) =>
+        `Events saved: ${saved}.` +
+        (failed
+          ? ` Not sent: ${failed}. ` +
+            errors
+              .split("; ")
+              .map((text) => translate(text) || text)
+              .join("; ")
+          : ""),
+    ],
+    [
+      /^Добавлено: (\d+), обновлено: (\d+), сохранены ваши изменения: (\d+)\.$/,
+      "Added: $1, updated: $2, your changes kept: $3.",
+    ],
+    [
+      /^Записей: (\d+)\. События без времени сохраняются как задачи\.$/,
+      "Records: $1. Events without a time are saved as tasks.",
+    ],
+    [
+      /^Не удалено: (.+)\. Получите актуальную версию календаря\.$/,
+      "Not deleted: $1. Fetch the current version of the calendar.",
+    ],
+    [
+      /^(.+[.!?]) Записи не изменены\.$/,
+      (_, reason) =>
+        (translate(reason) || reason) + " Your records were not changed.",
+    ],
+    [/^Нет коллекции ([\w@.-]+)$/, "Collection not found: $1"],
+    [
+      /^Не удалось проверить копию «(.+)»: (.+)$/,
+      (_, name, reason) =>
+        `Could not check the backup “${name}”: ${translate(reason) || reason}`,
+    ],
+    [
+      /^Не удалось сохранить копию перед обновлением базы, поэтому записи не изменены\. Освободите место или проверьте папку копий и нажмите «Повторить»\. (.+)$/,
+      (_, reason) =>
+        `Could not save a copy before updating the database, so your records were not changed. Free up space or check the backup folder and press “Retry”. ${translate(reason) || reason}`,
+    ],
+    [
+      /^На счёте «(.+)» не хватает (\S+ \S*) для операции от (\S+) на (\S+ \S*)\. Добавьте доход или исправьте эту операцию\.$/,
+      "“$1” is $2 short for the $3 transaction of $4. Add income or correct that transaction.",
+    ],
+    [/^(\d+) → (\d+) упр\.$/, "$1 → $2 ex."],
+    [
+      /^Выберите файл( переноса)? до (\d+) МБ\.$/,
+      (_, transfer, size) =>
+        `Choose a ${transfer ? "transfer " : ""}file up to ${size} MB.`,
+    ],
+    // Device comparison: the title at the end belongs to the person, unless it
+    // is a setting of the app itself.
+    [
+      /^(Конфликт|Изменение|Удаление|Новая запись) · (Настройки данных) · (Дневная цель калорий|Дневная цель воды|Валюта финансов|Мой учёт)$/,
+      (_, ...words) => words.slice(0, 3).map(compared).join(" · "),
+    ],
+    [
+      /^(Конфликт|Изменение|Удаление|Новая запись) · ([^·]+) · (.+)$/s,
+      (_, change, section, title) =>
+        [compared(change), compared(section), title].join(" · "),
+    ],
+    [/^Различается: (.+)$/, (_, field) => "Differs: " + compared(field)],
     [
       /^Доступно: ([а-я, ]+)\.$/,
       (_, types) =>
@@ -416,6 +639,43 @@ export function translateAdditionalLabel(value, translate) {
       "Days logged: $1. Compared with last month: $2 points out of 5. Based on logged days.",
     ],
     [/^Копий: (\d+) · последняя (.+)$/, "Backups: $1 · latest $2"],
+    [
+      /^Проект или область «(.+)» не существует\. Сначала создайте проект\.$/,
+      "Project “$1” does not exist. Create it first.",
+    ],
+    [/^Набор «(.+)» сохранён\.$/, "Set “$1” saved."],
+    [/^Ещё выбрано: (\d+)$/, "Also selected: $1"],
+    [/^И ещё (\d+) записей этого раздела\.$/, "And $1 more from this section."],
+    [/^Готово · (\d+)$/, "Done · $1"],
+    [/^Подбираю обложку · (.*)$/, "Looking for a cover · $1"],
+    [/^Будет отправлен запрос: (.+)$/, "This request will be sent: $1"],
+    [
+      /^Обложка не добавлена: (.+)$/,
+      (_, reason) => "Cover not added: " + (translate(reason) || reason),
+    ],
+    [
+      /^Микрофон недоступен: (.+)\. Распознанный текст сохранён\.$/,
+      "Microphone unavailable: $1. The recognized text is kept.",
+    ],
+    [
+      /^Недостаточно средств на счёте «(.+)» на (\S+)\. Изменение не сохранено\.$/,
+      "Not enough money in “$1” on $2. The change was not saved.",
+    ],
+    [
+      /^Набор не записан: (.+)$/,
+      (_, reason) => "The set was not saved: " + (translate(reason) || reason),
+    ],
+    [
+      /^Диктовка прервана\. Распознанный текст сохранён\. (.+)$/,
+      (_, reason) =>
+        "Dictation stopped. The recognized text is kept. " +
+        (translate(reason) || reason),
+    ],
+    [
+      /^Не удалось обновить данные\. (.+)$/,
+      (_, reason) =>
+        "Could not refresh the data. " + (translate(reason) || reason),
+    ],
     [/^Проверено: (.+)$/, "Checked: $1"],
     [/^Идентификатор ПК: (.+)$/, "PC ID: $1"],
     [/^Б (.+) · Ж (.+) · У (.+) г$/, "P $1 · F $2 · C $3 g"],
@@ -423,17 +683,37 @@ export function translateAdditionalLabel(value, translate) {
       /^Б ([\d.,]+)\s*\/\s*Ж ([\d.,]+)\s*\/\s*У ([\d.,]+) г$/,
       "P $1 / F $2 / C $3 g",
     ],
-    [/^(.+): ([\d, .]+) шагов$/, "$1: $2 steps"],
+    [/^(.+): ([\d, .\u00a0]+) шаг(?:а|ов)?$/, "$1: $2 steps"],
     [/^Дней с данными: (.+)$/, "Days with data: $1"],
-    [/^(\d+) тренировок$/, "$1 workouts"],
+    [/^1 тренировка$/, "1 workout"],
+    [/^(\d+) тренировок$|^(\d+) тренировк[аи]$/, "$1$2 workouts"],
     [
       /^Начало дня в (.+) · питание, сон, шаги и тренировки$/,
       "Day starts at $1 · nutrition, sleep, steps and workouts",
     ],
     [/^Вес · (.+) кг · график и записи$/, "Weight · $1 kg · chart and entries"],
+    [/^([+−]?[\d,.]+) кг за выбранный период$/, "$1 kg over this period"],
+    [
+      /^Самый низкий (.+) кг · самый высокий (.+) кг$/,
+      "Lowest $1 kg · highest $2 kg",
+    ],
     [/^Установлена версия (.+)$/, "Installed version $1"],
     [/^(\d+) из (\d+) задач$/, "$1 of $2 tasks"],
-    [/^(\d+) записей$/, "$1 entries"],
+    [/^1 запись$/, "1 entry"],
+    [/^(\d+) запис(?:ь|и|ей)$/, "$1 entries"],
+    [/^1 задача$/, "1 task"],
+    [/^(\d+) задач[аи]?$/, "$1 tasks"],
+    [/^1 событие$/, "1 event"],
+    [/^(\d+) событи(?:е|я|й)$/, "$1 events"],
+    [/^([\d.,]+) ч сна$/, "$1 h of sleep"],
+    [
+      /^Все записи и изображения · с паролем · последняя на этом устройстве: (.+)$/,
+      "All records and images · password protected · last on this device: $1",
+    ],
+    [
+      /^Все записи и изображения · с паролем · на этом устройстве ещё не создавалась$/,
+      "All records and images · password protected · none on this device yet",
+    ],
     [/^(\d+) месяца?$/, "$1 months"],
     [/^(\d+) ч$/, "$1 h"],
     [/^До вашей цели ещё (.+) мл$/, "$1 ml remaining to your goal"],
@@ -453,6 +733,12 @@ export function translateAdditionalLabel(value, translate) {
     ["Действия с записью: ", "Entry actions: "],
     ["Действия с задачей: ", "Task actions: "],
     ["Завершить задачу: ", "Complete task: "],
+    ["Вернуть задачу: ", "Reopen task: "],
+    ["Открыть все упражнения: ", "Open all exercises: "],
+    ["Отметить тренировку: ", "Mark workout: "],
+    ["Переместить упражнение: ", "Move exercise: "],
+    ["Выполнить упражнение: ", "Complete exercise: "],
+    ["Вернуть упражнение: ", "Reopen exercise: "],
     ["Изменить задачу: ", "Edit task: "],
     ["Назначить дату и время: ", "Schedule date and time: "],
     ["Перенести задачу: ", "Move task: "],
@@ -469,6 +755,20 @@ export function translateAdditionalLabel(value, translate) {
     ["Открыть: ", "Open: "],
     ["Оценить: ", "Rate: "],
     ["Убрать файл: ", "Remove file: "],
+    ["Действия с мыслью: ", "Thought actions: "],
+    ["Действия с операцией: ", "Transaction actions: "],
+    ["Удалить категорию: ", "Delete category: "],
+    ["Удалить шаблон: ", "Delete template: "],
+    ["Добавить порцию: ", "Add portion: "],
+    ["Изменить блюдо: ", "Edit meal: "],
+    ["Удалить блюдо: ", "Delete meal: "],
+    ["Удалить тренировку: ", "Delete workout: "],
+    ["Вернуть в план: ", "Return to plan: "],
+    ["Отметить выполненной: ", "Mark as completed: "],
+    ["Удалить цель: ", "Delete goal: "],
+    ["Новый результат: ", "New result: "],
+    ["Открыть запись: ", "Open entry: "],
+    ["Файл сохранён: ", "File saved: "],
   ])
     if (value.startsWith(ru)) return en + value.slice(ru.length);
   // Dynamic control captions combine a label with a value or formatted date.
@@ -502,7 +802,8 @@ export function translateAdditionalLabel(value, translate) {
       .replace(/(\d(?:[\d\s.,]*\d)?)\s*МБ(?=\s|$|[.,/·])/gu, "$1 MB")
       .replace(/(\d+(?:[.,]\d+)?)\s*мл(?=\s|$|[.,/])/gu, "$1 ml")
       .replace(/(\d+)\s*мин(?=\s|$|[.,/])/gu, "$1 min");
-    if (units !== value) return units;
+    // Other Russian words around the number mean a person's own sentence.
+    if (units !== value && !/[а-яё]/i.test(units)) return units;
   }
   return null;
 }
@@ -525,6 +826,7 @@ Object.assign(englishLabels, {
   "+ Приседания": "+ Squats",
   "Не удалось удалить шрифт. Попробуйте ещё раз.":
     "Could not remove the font. Please try again.",
+  "Файл слишком большой.": "The file is too large.",
   "Выберите TTF, OTF, WOFF или WOFF2 размером до 5 МБ.":
     "Choose a TTF, OTF, WOFF or WOFF2 file up to 5 MB.",
   "Можно добавить до 10 шрифтов. Удалите ненужный.":

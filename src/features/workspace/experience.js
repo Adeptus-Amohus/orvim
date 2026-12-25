@@ -1,11 +1,12 @@
 import { installBackdropClose } from "./backdrop-close.js";
 import { installProjectWorkflow } from "./project-workflow.js";
-import { dateFormat, numberFormat } from "./formatters.js";
+import { dateFormat, moneyText } from "./formatters.js";
 import { ledgerError, migrateFinance } from "./finance-ledger.js";
 import { revealInDialog } from "./interactions.js";
 import { inFinancePeriod } from "./finance-period.js";
 import { installFinanceJournal } from "./finance-journal.js";
 import { stampLifeRecord, lifeSettings } from "./life-tracking-model.js";
+import { searchable } from "./search-highlight.js";
 import {
   foodNumbers,
   foodPortion,
@@ -77,7 +78,7 @@ export function installExperience(ctx) {
     "Убрать лимит": ["Remove limit"],
     "Каждый день после выполнения": ["Daily after completion"],
     "Каждую неделю после выполнения": ["Weekly after completion"],
-    "Применить изменения": ["Apply changes to"],
+    "Что изменить": ["Apply changes to"],
     "Эта запись": ["This occurrence"],
     "Невыполненные записи серии": ["Unfinished occurrences"],
     "Введите 0, чтобы убрать лимит.": ["Enter 0 to remove the limit."],
@@ -117,11 +118,7 @@ export function installExperience(ctx) {
   const today = () => ctx.dateKey(new Date());
   const prefs = () => state.uiPreferences;
   const money = (value, currency = state.financeCurrency) =>
-    numberFormat(ctx.displayLocale(), {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(value);
+    moneyText(value, currency, ctx.displayLocale());
   const user = (node) => {
     node.dataset.userContent = "";
     return node;
@@ -153,13 +150,13 @@ export function installExperience(ctx) {
     const head = make("div", "dialog-head"),
       heading = make("h2", "", title);
     heading.id = id + "-title";
-    const close = action("×", ctx.closeDialog, "close");
+    const close = action("×", ctx.dismissDialog, "close");
     close.setAttribute("aria-label", "Закрыть");
     head.append(heading, close);
     form.append(head);
     overlay.append(form);
     ctx.root.append(overlay);
-    installBackdropClose(overlay, ctx.closeDialog, listen);
+    installBackdropClose(overlay, ctx.dismissDialog, listen);
     return form;
   }
   function saveButton(form, label = "Сохранить") {
@@ -280,15 +277,15 @@ export function installExperience(ctx) {
       basis.value,
     );
     portionPreview.textContent =
-      Number(grams.value) +
+      ctx.decimal(Number(grams.value)) +
       " г · " +
-      result.calories +
+      ctx.decimal(result.calories) +
       " ккал · Б " +
-      result.protein +
+      ctx.decimal(result.protein) +
       " · Ж " +
-      result.fat +
+      ctx.decimal(result.fat) +
       " · У " +
-      result.carbs;
+      ctx.decimal(result.carbs);
     user(portionPreview);
   }
   listen(foodForm, "input", previewFood);
@@ -328,7 +325,13 @@ export function installExperience(ctx) {
         check.checked = true;
         row.append(
           check,
-          user(make("span", "", item.name + " · " + item.calories + " ккал")),
+          user(
+            make(
+              "span",
+              "",
+              item.name + " · " + ctx.decimal(item.calories) + " ккал",
+            ),
+          ),
         );
         yesterdayList.append(row);
       }
@@ -395,23 +398,21 @@ export function installExperience(ctx) {
         (row) => ctx.lifeDay(row, "foodLogs") === $("#food-day").value,
       )[index];
       if (!item) continue;
-      const source = make(
-        "small",
-        "aux-note food-source-label",
-        [
-          item.grams && item.grams + " г",
-          t(
-            {
-              label: "С этикетки",
-              estimate: "Примерная оценка",
-              manual: "Моя запись",
-            }[item.nutritionSource] || "Моя запись",
-          ),
+      // A hand-written entry needs no label: that is what every entry is.
+      const origin = {
+          label: "С этикетки",
+          estimate: "Примерная оценка",
+        }[item.nutritionSource],
+        details = [
+          item.grams && ctx.decimal(item.grams) + " г",
+          origin && t(origin),
         ]
           .filter(Boolean)
-          .join(" · "),
-      );
-      node.querySelector(".food-log-body")?.append(source);
+          .join(" · ");
+      if (details)
+        node
+          .querySelector(".food-log-body")
+          ?.append(make("small", "aux-note food-source-label", details));
     }
   }
 
@@ -478,7 +479,7 @@ export function installExperience(ctx) {
   for (const kind of ["task", "event"]) {
     const scope = field(
       $("#" + kind + "-form"),
-      "Применить изменения",
+      "Что изменить",
       kind + "-series-scope",
       "select",
     );
@@ -531,7 +532,10 @@ export function installExperience(ctx) {
       add(
         "—",
         "Сон",
-        sleep.hours + " ч" + (sleep.note ? " · " + sleep.note : ""),
+        ctx.decimal(sleep.hours) +
+          " " +
+          ctx.translate("ч", "h") +
+          (sleep.note ? " · " + sleep.note : ""),
         () => ctx.openSleepLog(sleep),
         true,
       );
@@ -542,7 +546,7 @@ export function installExperience(ctx) {
         clock(item.occurredAt || item.loggedAt),
         item.name,
         lifeSettings(data).nutrition.calories
-          ? item.calories + " ккал"
+          ? ctx.decimal(item.calories) + " " + ctx.translate("ккал", "kcal")
           : "Питание",
         () => ctx.editEntity("food", item),
       );
@@ -574,7 +578,9 @@ export function installExperience(ctx) {
         item.time,
         item.name,
         item.duration +
-          " мин · " +
+          " " +
+          ctx.translate("мин", "min") +
+          " · " +
           (item.done
             ? ctx.translate("Выполнено", "Completed")
             : ctx.translate("Запланировано", "Planned")),
@@ -639,7 +645,7 @@ export function installExperience(ctx) {
     "",
     () => {
       projectSearch.value = "";
-      renderProject();
+      searchProject();
       projectSearch.focus();
     },
     "project-search-clear",
@@ -669,13 +675,26 @@ export function installExperience(ctx) {
     viewButtons.append(button);
   }
   projectTools.append(searchField, viewButtons);
-  $("#project-task-list").before(projectTools);
+  const searchEmpty = make("p", "aux-note", "Ничего не найдено");
+  searchEmpty.id = "project-search-empty";
+  searchEmpty.setAttribute("role", "status");
+  searchEmpty.hidden = true;
+  // The panel is a wrapping row: this line takes the whole width.
+  searchEmpty.style.flex = "0 0 100%";
+  $("#project-task-list").before(projectTools, searchEmpty);
   const nextTask = make("div", "project-next-task"),
     relatedThoughts = make("div", "project-related-thoughts");
   const summary = make("div", "project-compact-summary");
   summary.append($(".project-progress"), nextTask, relatedThoughts);
   $("#project-hero").append(summary);
-  listen(projectSearch, "input", () => renderProject());
+  let searching = false;
+  // Finished tasks are drawn in full only during a search, so the board is
+  // drawn again when it begins and ends; in between the cards just hide.
+  function searchProject() {
+    if (Boolean(projectSearch.value.trim()) === searching) renderProject();
+    else ctx.renderProjects();
+  }
+  listen(projectSearch, "input", searchProject);
   listen(projectSearch, "keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -684,7 +703,7 @@ export function installExperience(ctx) {
       event.preventDefault();
       event.stopPropagation();
       projectSearch.value = "";
-      renderProject();
+      searchProject();
     }
   });
   let lastProject = null;
@@ -702,8 +721,10 @@ export function installExperience(ctx) {
         "aria-pressed",
         String(button.dataset.projectView === host.dataset.view),
       );
-    const query = projectSearch.value.trim().toLocaleLowerCase();
+    const query = searchable(projectSearch.value.trim());
+    searching = Boolean(query);
     clearSearch.hidden = !projectSearch.value;
+    let found = false;
     for (const card of host.querySelectorAll(".project-board-card")) {
       const kind = card.dataset.kind,
         id = Number(card.dataset.itemId),
@@ -712,11 +733,13 @@ export function installExperience(ctx) {
         );
       card.hidden = Boolean(
         query &&
-        !(item ? item.title + " " + (item.description || "") : card.textContent)
-          .toLocaleLowerCase()
-          .includes(query),
+        !searchable(
+          item ? item.title + " " + (item.description || "") : card.textContent,
+        ).includes(query),
       );
+      found ||= !card.hidden;
     }
+    searchEmpty.hidden = !query || found;
     nextTask.replaceChildren();
     relatedThoughts.replaceChildren();
     if (!project) return;
@@ -772,8 +795,9 @@ export function installExperience(ctx) {
 
   // Accounts, reusable transactions and optional category budgets.
   const accountForm = dialog("finance-accounts-dialog", "Счета"),
-    accountList = make("div", "experience-choice-list");
-  accountForm.append(accountList);
+    accountList = make("div", "experience-choice-list finance-account-list"),
+    accountFormTitle = make("h3", "finance-account-form-title", "Новый счёт");
+  accountForm.append(accountList, accountFormTitle);
   const accountName = field(accountForm, "Название", "account-name"),
     accountCurrency = field(accountForm, "Валюта", "account-currency", "text"),
     accountFrom = field(
@@ -811,8 +835,23 @@ export function installExperience(ctx) {
     ),
   );
   saveButton(accountForm, "Добавить счёт");
-  let editingAccount = null;
+  let editingAccount = null,
+    accountForPayment = false;
   const accountSubmit = accountForm.querySelector('button[type="submit"]');
+  function openAccounts(opener, forPayment = false) {
+    accountForPayment = forPayment;
+    renderAccountManager();
+    fillAccount();
+    ctx.openDialog("finance-accounts-dialog", opener || accountButton);
+  }
+  // Leaving the account window returns to the transaction it was opened from,
+  // with the sum that was already typed there.
+  const accountOverlay = $("#finance-accounts-dialog");
+  new MutationObserver(() => {
+    if (!accountOverlay.hidden || !accountForPayment || ctx.hasDialog()) return;
+    accountForPayment = false;
+    ctx.openDialog("finance-dialog", $("#finance-add"));
+  }).observe(accountOverlay, { attributeFilter: ["hidden"] });
   function fillAccount(item = null) {
     editingAccount = item?.key || null;
     accountName.value = item?.name || "";
@@ -825,24 +864,17 @@ export function installExperience(ctx) {
       ),
     );
     accountSubmit.textContent = item ? t("Сохранить") : t("Добавить счёт");
+    accountFormTitle.textContent = item ? "Изменить счёт" : "Новый счёт";
   }
   const accountButton = action(
     "Управлять счетами",
-    () => {
-      renderAccountManager();
-      fillAccount();
-      ctx.openDialog("finance-accounts-dialog", accountButton);
-    },
+    () => openAccounts(accountButton),
     "text-button",
   );
   const accountTools = make("div", "finance-account-tools");
   const addAccount = action(
     "+ Добавить счёт",
-    (event) => {
-      renderAccountManager();
-      fillAccount();
-      ctx.openDialog("finance-accounts-dialog", event.currentTarget);
-    },
+    (event) => openAccounts(event.currentTarget),
     "button",
   );
   addAccount.id = "finance-account-add";
@@ -965,6 +997,7 @@ export function installExperience(ctx) {
             );
             return;
           }
+          const index = accounts().indexOf(account);
           prefs().financeAccounts = accounts().filter(
             (item) => item.key !== account.key,
           );
@@ -973,7 +1006,10 @@ export function installExperience(ctx) {
           renderFinance();
           ctx.persistState();
           ctx.notify(ctx.translate("Счёт удалён", "Account removed"), () => {
-            prefs().financeAccounts = [...accounts(), account];
+            const restored = [...accounts()];
+            restored.splice(index, 0, account);
+            prefs().financeAccounts = restored;
+            renderAccountManager();
             renderFinance();
           });
         },
@@ -1031,6 +1067,15 @@ export function installExperience(ctx) {
     ctx.renderFinances();
     ctx.persistState();
     ctx.closeDialog();
+    if (!accountForPayment) return;
+    // The first account was created from an unfinished transaction: go back
+    // to it with the new account already chosen.
+    accountForPayment = false;
+    ctx.openDialog("finance-dialog", $("#finance-add"));
+    refreshAccountOptions();
+    financeAccount.value = record.key;
+    showFinanceError("");
+    refreshAccountOptions();
   });
   function refreshAccountOptions() {
     const source = accounts().find(
@@ -1089,8 +1134,21 @@ export function installExperience(ctx) {
     templateCheck.checked = false;
     financeAccount.value = "";
     refreshAccountOptions();
+    // An account in another currency would turn 20 $ into 20 ₸ without a word.
+    const currency = item?.currency || state.financeCurrency,
+      same = accounts().filter((row) => row.currency === currency),
+      usual =
+        same.find((row) => row.key === prefs().lastFinanceAccount) ||
+        (same.length === 1 && !item?.legacyFinance ? same[0] : null);
     financeAccount.value =
-      item?.accountKey || selectedAccount || prefs().lastFinanceAccount || "";
+      item?.accountKey || selectedAccount || usual?.key || "";
+    // With a single account there is nothing to choose from.
+    if (
+      !financeAccount.value &&
+      !item?.legacyFinance &&
+      accounts().length === 1
+    )
+      financeAccount.value = accounts()[0].key;
     financeTo.value = item?.toAccountKey || "";
     if (!item) {
       const recent = [...state.financeLogs]
@@ -1099,11 +1157,6 @@ export function installExperience(ctx) {
       if (recent) $("#finance-category").value = recent.category;
     }
     refreshAccountOptions();
-    if (!accounts().length)
-      showFinanceError(
-        "Сначала добавьте счёт в разделе «Счета», затем внесите доход.",
-        false,
-      );
     if (item?.legacyFinance)
       showFinanceError(
         "Старая запись сохранена в истории. Выберите счёт, чтобы включить её в учёт.",
@@ -1123,6 +1176,25 @@ export function installExperience(ctx) {
           "Выберите два разных счёта одной валюты.",
           "Choose two different accounts in the same currency.",
         ),
+      );
+      return null;
+    }
+    if (record.type !== "transfer" && !financeAccount.value) {
+      showFinanceError(
+        !accounts().length
+          ? ctx.translate(
+              "Сначала добавьте счёт: деньги списываются со счёта или приходят на него.",
+              "Add an account first: money leaves an account or arrives in one.",
+            )
+          : record.type === "income"
+            ? ctx.translate(
+                "Выберите счёт, на который придут деньги: нажмите на его карточку.",
+                "Choose the account the money goes to: tap its card.",
+              )
+            : ctx.translate(
+                "Выберите счёт, с которого списать деньги: нажмите на его карточку.",
+                "Choose the account to pay from: tap its card.",
+              ),
       );
       return null;
     }
@@ -1150,6 +1222,9 @@ export function installExperience(ctx) {
       return null;
     }
     prefs().lastFinanceAccount = financeAccount.value;
+    // The saved entry has to be seen: stop showing another account only.
+    if (![result.accountKey, result.toAccountKey].includes(selectedAccount))
+      selectedAccount = "";
     if (templateCheck.checked) {
       const { date, postedAt, ...template } = result;
       const templates = prefs().financeTemplates || [];
@@ -1192,6 +1267,7 @@ export function installExperience(ctx) {
     required: true,
     inputMode: "decimal",
   });
+  budgetLimit.dataset.money = "";
   saveButton(budgetForm);
   budgetLimit
     .closest("label")
@@ -1487,11 +1563,9 @@ export function installExperience(ctx) {
     accounts,
     selectedAccount: () => selectedAccount,
     selectAccount,
-    manageAccounts: (opener) => {
-      renderAccountManager();
-      fillAccount();
-      ctx.openDialog("finance-accounts-dialog", opener || accountButton);
-    },
+    manageAccounts: openAccounts,
+    showError: showFinanceError,
+    templates: templateDetails,
   });
   renderFinance();
   return {
@@ -1503,8 +1577,12 @@ export function installExperience(ctx) {
     checkinTags,
     renderDay,
     renderProject,
+    /** What is typed in the search of the project on the screen. */
+    projectQuery: (project) =>
+      project && project.id === lastProject ? projectSearch.value.trim() : "",
     openFinance,
     readFinanceRecord,
+    readFinanceAmount: () => financeJournal.readAmount(),
     renderFinance,
     canRemoveFinance,
     canUndoFinance(current, before) {

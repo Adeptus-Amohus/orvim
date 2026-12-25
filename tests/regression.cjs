@@ -264,7 +264,7 @@ function runtime(state, initialNow) {
   check($("#water-total").textContent.startsWith("500"), "Water undo works");
   set("#water-target", "1000", "change");
   check(
-    $("#water-total").textContent.includes("1000"),
+    $("#water-total").textContent.replace(/\s/g, "").includes("1000"),
     "Water target editable in dialog",
   );
   click("#water-dialog [data-close]");

@@ -9,6 +9,9 @@
     "dialog:allow-open",
     "dialog:allow-save",
     "fs:allow-read-file",
+    "fs:allow-open",
+    "fs:allow-fstat",
+    "fs:allow-write",
     "fs:allow-write-text-file",
     "fs:allow-write-file"
   ]

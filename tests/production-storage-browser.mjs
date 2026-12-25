@@ -10,6 +10,7 @@ const browser = await chromium.launch({
 });
 try {
   const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
     locale: "ru-RU",
     timezoneId: "Asia/Qyzylorda",
   });
@@ -39,6 +40,23 @@ try {
         db.close();
       }
     });
+  await page.locator(".tutorial-card").waitFor();
+  // Rows are first drawn while the page is hidden; the schedule must still open
+  // on the hours named in its caption.
+  const schedule = await page.evaluate(() => {
+    const view = document.querySelector("#timeline-window"),
+      row = view.querySelector(".hour").offsetHeight;
+    return {
+      shown: view.scrollTop / row - 24,
+      expected: Number(document.querySelector("#window-range").value),
+    };
+  });
+  assert.ok(
+    Math.abs(schedule.shown - schedule.expected) < 0.1,
+    "schedule opens at " + JSON.stringify(schedule),
+  );
+  // A first start offers the tutorial; skipping it opens the app.
+  await page.locator(".tutorial-card .button:not(.button-primary)").click();
   await nav("thoughts");
   await page
     .locator("#thought-feed-capture")

@@ -1,3 +1,5 @@
+import { withoutProject } from "./changes.js";
+import { searchable } from "./search-highlight.js";
 export function installAllTasks(ctx, ui) {
   const { make, action } = ctx,
     form = ui.dialog("all-tasks-dialog", "Все задачи"),
@@ -36,7 +38,7 @@ export function installAllTasks(ctx, ui) {
   form.onsubmit = (e) => e.preventDefault();
   function render() {
     list.replaceChildren();
-    const query = search.value.trim().toLowerCase(),
+    const query = searchable(search.value.trim()),
       items = [
         ...ctx.tasks.map((item) => ({ kind: "task", item })),
         ...ctx.events.map((item) => ({ kind: "event", item })),
@@ -49,10 +51,13 @@ export function installAllTasks(ctx, ui) {
               (scope.value === "undated" && !item.date) ||
               (scope.value === "done" && item.done) ||
               (scope.value === "active" && !item.done)) &&
-            [item.title, item.context, item.description]
-              .join(" ")
-              .toLowerCase()
-              .includes(query),
+            searchable(
+              [
+                item.title,
+                withoutProject(item.context) ? "" : item.context,
+                item.description,
+              ].join(" "),
+            ).includes(query),
         )
         .sort(
           (a, b) =>

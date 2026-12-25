@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   const errors = [];
   let checks = 0;
@@ -45,7 +45,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
       await page.locator("#body-weight-dialog button[type=submit]").click();
       assert.equal(
         await page.locator(".life-tracking-value").innerText(),
-        "75.25 кг",
+        "75,25 кг",
       );
       checks++;
       await page.locator("#body-weight-date").fill(

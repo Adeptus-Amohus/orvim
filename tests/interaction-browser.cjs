@@ -123,7 +123,39 @@ const life = async (page, tab) => {
     !(await startup.locator("#life-os-workspace").isVisible()),
     "Partially initialized workspace is inaccessible",
   );
+  const startColour = () =>
+    startup
+      .locator(".startup")
+      .evaluate((node) => getComputedStyle(node).backgroundColor);
+  const restart = async () => {
+    await startup.reload();
+    await startup.waitForFunction(() => window.__releaseDocument);
+  };
+  check(
+    (await startColour()) === "rgb(245, 245, 242)",
+    "A light system starts with a light screen",
+  );
+  await startup.evaluate(() =>
+    localStorage.setItem("orvim-interface-appearance", "dark"),
+  );
+  await restart();
+  check(
+    (await startColour()) === "rgb(16, 19, 23)",
+    "A dark workspace starts with a dark screen",
+  );
+  await startup.evaluate(() =>
+    localStorage.removeItem("orvim-interface-appearance"),
+  );
+  await restart();
   await startup.evaluate(() => window.__releaseDocument());
+  check(
+    await startup
+      .locator(".tutorial-card")
+      .waitFor()
+      .then(() => true),
+    "A first start of the real app offers the tutorial",
+  );
+  await startup.locator(".tutorial-card .button:not(.button-primary)").click();
   await startup.locator("#state-open").click();
   check(
     await startup.locator("#state-dialog").isVisible(),
@@ -210,10 +242,15 @@ const life = async (page, tab) => {
   }
   await page.keyboard.press("Escape");
   check(
-    await page.locator("#capture-dialog").isVisible(),
+    (await page.locator("#capture-dialog").isVisible()) &&
+      (await page.locator("#unsaved-changes").isVisible()) &&
+      (await page.locator("#capture-text").inputValue()) ===
+        "Запись после первого запуска",
     "Escape during text entry preserves the form",
   );
+  await page.getByRole("button", { name: "Вернуться к правке" }).click();
   await page.locator("#capture-dialog [data-close]").first().click();
+  await page.getByRole("button", { name: "Не сохранять" }).click();
   await page.locator('[data-page="projects"]:visible').first().click();
   await life(page, "sleep");
   await escape(page);
@@ -389,6 +426,7 @@ const life = async (page, tab) => {
   );
   const m = mobile.page;
   await life(m, "finances");
+  await m.locator(".finance-accounts-toggle").click();
   await m.locator(".finance-manage-accounts").click();
   check(
     await m.locator("#account-name").isVisible(),

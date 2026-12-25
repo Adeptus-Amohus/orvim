@@ -145,19 +145,24 @@ const dom = new JSDOM(source, {
         $(".project-search-field i,.project-search-field svg"),
       "Project search has one rounded wrapper and search icon",
     );
-    const cards = all(".project-board-card");
+    // The board is drawn again when a search begins and ends.
+    const cards = () => all(".project-board-card"),
+      nothing = $("#project-search-empty");
+    check(nothing.hidden, "Without a search there is no empty note");
     input.value = "несуществующая строка 987654";
     input.dispatchEvent(new w.Event("input", { bubbles: true }));
     check(
-      cards.length && cards.every((card) => card.hidden),
+      cards().length && cards().every((card) => card.hidden),
       "Project search filters the current project",
     );
+    check(!nothing.hidden, "An empty search says that nothing was found");
     check(!$(".project-search-clear").hidden, "A typed query exposes Clear");
     $(".project-search-clear").click();
     check(
-      input.value === "" && cards.every((card) => !card.hidden),
+      input.value === "" && cards().every((card) => !card.hidden),
       "Clear restores the project cards",
     );
+    check(nothing.hidden, "Clear removes the empty note");
     input.value = "строка";
     input.dispatchEvent(new w.Event("input", { bubbles: true }));
     input.focus();

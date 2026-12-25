@@ -23,6 +23,10 @@
       import "../src/features/workspace/refinements.css";
       import "../src/features/workspace/approved-finance.css";
       import "../src/features/workspace/interface-polish.css";
+      import "../src/features/workspace/tutorial.css";
+      import "../src/features/workspace/overdue.css";
+      import "../src/features/workspace/unsaved-changes.css";
+      import "../src/features/workspace/layout-polish.css";
       import "@fontsource/nunito/cyrillic-400.css";
       import "@fontsource/nunito/cyrillic-500.css";
       import "@fontsource/nunito/cyrillic-600.css";
@@ -36,10 +40,41 @@
       import markup from "../src/features/workspace/markup.html?raw";
       import { mountWorkspace } from "../src/features/workspace/runtime.js";
       import { startLanSync } from "../src/features/workspace/lan.ts";
+      import { openFile } from "../src/features/workspace/native.ts";
       import { createIcons } from "lucide";
       import { workspaceIcons as icons } from "../src/features/workspace/icons.ts";
       const root = document.querySelector("#life-os-workspace");
       root.innerHTML = markup;
+      // An icon that nobody drew is a button without a picture. Whatever test
+      // comes across one fails with a page error that names the button.
+      let undrawn = new Set();
+      setInterval(() => {
+        const now = new Set(
+          [...root.querySelectorAll("[data-lucide]:not(svg)")].filter((icon) =>
+            icon.checkVisibility(),
+          ),
+        );
+        const left = [...now].filter((icon) => undrawn.has(icon));
+        undrawn = now;
+        if (left.length)
+          throw Error(
+            "Icons without a picture: " +
+              left
+                .slice(0, 5)
+                .map((icon) => {
+                  const button = icon.closest("button") || icon.parentElement;
+                  return (
+                    icon.dataset.lucide +
+                    " in " +
+                    (button.id ||
+                      button.getAttribute("aria-label") ||
+                      button.className ||
+                      button.tagName)
+                  );
+                })
+                .join("; "),
+          );
+      }, 400);
       const day = new Date().toLocaleDateString("en-CA"),
         collections = [
           "tasks",
@@ -220,7 +255,7 @@
           if (window.testError) throw Error("Тестовая ошибка записи");
         },
         refreshIcons: (element) => createIcons({ icons, root: element }),
-        openFile: async () => null,
+        openFile,
         saveFile: async () => true,
         saveAttachment: async () => true,
         openExternal: async () => {},

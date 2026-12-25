@@ -11,8 +11,12 @@ Object.defineProperty(globalThis, "navigator", {
   configurable: true,
   value: { language: "ru-RU" },
 });
-const { interfaceLanguage, rememberInterfaceLanguage, interfaceMessage } =
-  await import("../src/features/workspace/ui-language.js");
+const {
+  errorText,
+  interfaceLanguage,
+  rememberInterfaceLanguage,
+  interfaceMessage,
+} = await import("../src/features/workspace/ui-language.js");
 assert.equal(interfaceLanguage(), "ru");
 rememberInterfaceLanguage("en");
 assert.equal(interfaceLanguage(), "en");
@@ -22,6 +26,14 @@ assert.equal(
   interfaceMessage("Error: Повреждена копия."),
   "Error: The backup is damaged.",
 );
+assert.equal(
+  interfaceMessage("Набор не записан: Повреждена копия."),
+  "The set was not saved: The backup is damaged.",
+);
+// People see what went wrong, not the name of a JavaScript class.
+assert.equal(errorText(Error("Повреждена копия.")), "Повреждена копия.");
+assert.equal(errorText("Error: Повреждена копия."), "Повреждена копия.");
+assert.equal(errorText("ПК недоступен."), "ПК недоступен.");
 rememberInterfaceLanguage("ru");
 assert.equal(interfaceMessage("858 ккал"), "858 ккал");
 rememberInterfaceLanguage("system");

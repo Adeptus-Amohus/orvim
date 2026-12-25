@@ -30,7 +30,7 @@ function post(byKey, balances, row) {
       "Недостаточно средств на счёте «" +
       account.name +
       "» на " +
-      row.date +
+      row.date.split("-").reverse().join(".") +
       ". Изменение не сохранено."
     );
   const next =

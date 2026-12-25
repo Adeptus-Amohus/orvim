@@ -11,7 +11,7 @@ try {
   await p.goto("http://127.0.0.1:5180/tests/browser-harness.html");
   await p.locator('[data-page="projects"]:visible').first().click();
   // Real pointer selection beginning in a form and ending on its backdrop.
-  async function selectOutside(overlay, field) {
+  async function selectOutside(overlay, field, asks = true) {
     const original = await field.inputValue();
     const box = await field.boundingBox();
     await p.mouse.move(box.x + 35, box.y + 18);
@@ -25,6 +25,9 @@ try {
     );
     assert.ok(await overlay.isVisible(), "Selection must keep the dialog open");
     await overlay.click({ position: { x: 4, y: 4 } });
+    // The text was changed, so an ordinary backdrop click asks before closing.
+    // The material editor keeps a draft and needs no question.
+    if (asks) await p.getByRole("button", { name: "Не сохранять" }).click();
     assert.equal(
       await overlay.isVisible(),
       false,
@@ -53,6 +56,7 @@ try {
   await selectOutside(
     p.locator("#archive-item-dialog"),
     p.locator("#archive-item-name"),
+    false,
   );
   await p
     .locator("#project-section-tabs button")

@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 #[derive(Default)]
-pub struct ReminderCache(pub Mutex<String>);
+pub struct ReminderCache(pub Mutex<(String, Value)>);
 #[cfg(target_os = "android")]
 pub struct MobileLife(pub tauri::plugin::PluginHandle<tauri::Wry>);
 
@@ -19,6 +19,25 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         })
         .build()
 }
+/// The plugin explains expected failures in Russian: a missing permission, a
+/// damaged package. Technical English texts are replaced with a general one,
+/// also when they quote a Russian value in the middle.
+#[cfg(any(target_os = "android", test))]
+fn android_error(operation: &str, message: Option<String>) -> String {
+    let russian = |c: Option<char>| c.is_some_and(|c| matches!(c, 'А'..='я' | 'Ё' | 'ё'));
+    let fingerprint = operation.starts_with("fingerprint");
+    match message {
+        Some(text)
+            if fingerprint
+                || russian(text.chars().find(|c| c.is_alphabetic()))
+                || russian(text.chars().rfind(|c| c.is_alphabetic())) =>
+        {
+            text
+        }
+        None if fingerprint => "Отпечаток недоступен.".into(),
+        _ => "Не удалось выполнить действие Android.".into(),
+    }
+}
 pub fn call(app: &tauri::AppHandle, operation: &str, args: Value) -> Result<Value, String> {
     #[cfg(target_os = "android")]
     {
@@ -26,16 +45,10 @@ pub fn call(app: &tauri::AppHandle, operation: &str, args: Value) -> Result<Valu
             .0
             .run_mobile_plugin("action", json!({"operation":operation,"payload":args}))
             .map_err(|error| match error {
-                // Fingerprint errors are written for the user (cancelled,
-                // fingerprints changed); show them instead of a generic text.
-                tauri::plugin::mobile::PluginInvokeError::InvokeRejected(response)
-                    if operation.starts_with("fingerprint") =>
-                {
-                    response
-                        .message
-                        .unwrap_or_else(|| "Отпечаток недоступен.".into())
+                tauri::plugin::mobile::PluginInvokeError::InvokeRejected(response) => {
+                    android_error(operation, response.message)
                 }
-                _ => "Не удалось выполнить действие Android.".into(),
+                _ => android_error("", None),
             })
     }
     #[cfg(target_os = "windows")]
@@ -57,6 +70,10 @@ pub async fn platform_action(
     #[cfg(target_os = "windows")]
     if ["traySettings", "trayClose"].contains(&operation.as_str()) {
         return crate::tray::call(&app, &operation, args);
+    }
+    #[cfg(target_os = "windows")]
+    if operation == "windowAppearance" {
+        return crate::appearance::remember(&app, args);
     }
     #[cfg(target_os = "windows")]
     if ["speechStart", "speechPoll", "speechStop"].contains(&operation.as_str()) {
@@ -137,15 +154,14 @@ pub async fn sync_reminders(app: tauri::AppHandle, plan: Value) -> Result<Value,
         return Err("Некорректный план напоминаний.".into());
     }
     let encoded = plan.to_string();
-    if app
+    if let Some(answer) = app
         .state::<ReminderCache>()
         .0
         .lock()
-        .map_err(|_| "План занят.")?
-        .as_str()
-        == encoded
+        .map_err(|_| "План занят.")
+        .map(|last| (last.0 == encoded).then(|| last.1.clone()))?
     {
-        return Ok(json!({"message":"Напоминания обновлены."}));
+        return Ok(answer);
     }
     let cloned = app.clone();
     let result = tauri::async_runtime::spawn_blocking(move || call(&cloned, "reminders", plan))
@@ -154,7 +170,7 @@ pub async fn sync_reminders(app: tauri::AppHandle, plan: Value) -> Result<Value,
     *app.state::<ReminderCache>()
         .0
         .lock()
-        .map_err(|_| "План занят.")? = encoded;
+        .map_err(|_| "План занят.")? = (encoded, result.clone());
     Ok(result)
 }
 
@@ -314,6 +330,34 @@ mod tests {
         )
         .unwrap();
         assert_eq!(decrypted["value"], clear);
+    }
+    #[test]
+    fn android_explanations_reach_people_and_technical_texts_do_not() {
+        let shown = |operation: &str, text: &str| android_error(operation, Some(text.into()));
+        for text in [
+            "Разрешите доступ к календарю в настройках Android",
+            "Health Connect недоступен",
+            "APK повреждён",
+            "Выберите меньший период: больше 10 000 событий",
+        ] {
+            assert_eq!(shown("calendarRead", text), text);
+        }
+        for text in [
+            "",
+            "No value for name",
+            "Attempt to invoke virtual method on a null object reference",
+            "Value Кот at items of type java.lang.String cannot be converted to JSONArray",
+        ] {
+            assert_eq!(
+                shown("widgetUpdate", text),
+                "Не удалось выполнить действие Android."
+            );
+        }
+        assert_eq!(shown("fingerprintOpen", "Cancelled"), "Cancelled");
+        assert_eq!(
+            android_error("fingerprintOpen", None),
+            "Отпечаток недоступен."
+        );
     }
     #[test]
     fn notification_routes_accept_only_our_protocol() {

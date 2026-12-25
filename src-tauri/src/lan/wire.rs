@@ -66,8 +66,10 @@ pub fn address(raw: &str) -> Result<SocketAddr> {
     }
     Ok(address)
 }
+pub const UNREACHABLE: &str = "ПК недоступен. Подключите оба устройства к одной сети и разрешите Orvim в частной сети Windows.";
 pub fn connect(address: SocketAddr) -> Result<TcpStream> {
-    let stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).map_err(|_| "ПК недоступен. Подключите оба устройства к одной сети и разрешите Orvim в частной сети Windows.")?;
+    let stream =
+        TcpStream::connect_timeout(&address, Duration::from_secs(5)).map_err(|_| UNREACHABLE)?;
     timeouts(&stream)?;
     Ok(stream)
 }

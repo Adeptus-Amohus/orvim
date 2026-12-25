@@ -1,11 +1,15 @@
+import { errorText } from "./ui-language.js";
 import { installBackdropClose } from "./backdrop-close.js";
 // Shared interaction rules. Preferences live in the existing local document.
+import { foodPortion, foodNumbers, searchSnippet } from "./experience-model.js";
 import {
-  foodPortion,
-  foodNumbers,
-  searchFragment,
-} from "./experience-model.js";
-import { highlightText } from "./search-highlight.js";
+  legacyPersonalProject,
+  personalProject,
+  withoutProject,
+} from "./changes.js";
+import { PROJECT_MATERIAL_CATEGORY } from "./database.js";
+import { highlightText, searchable } from "./search-highlight.js";
+import { parseTaskInput } from "./quick-parse.js";
 import { revealInDialog, isTextEntry } from "./interactions.js";
 import {
   lifeSettings,
@@ -30,8 +34,9 @@ export function installUsability(ctx) {
     },
     true,
   );
+  // On the document: after a click on empty space no element has the focus.
   listen(
-    root,
+    root.ownerDocument,
     "keydown",
     (event) => {
       if (
@@ -87,7 +92,7 @@ export function installUsability(ctx) {
         () => {
           if (!pendingUndo || notice.hidden) showNotice(message);
         },
-        (error) => showNotice(String(error)),
+        (error) => showNotice(errorText(error)),
       );
       return;
     }
@@ -107,14 +112,17 @@ export function installUsability(ctx) {
       );
     notice.dataset.quiet = String(quiet);
     notice.hidden = false;
-    noticeTimer = ctx.setTimeout(
-      () => {
-        if (notice.contains(document.activeElement)) return;
-        pendingUndo = null;
-        notice.hidden = true;
-      },
-      callback ? 8000 : quiet ? 2200 : 5000,
-    );
+    // A button with the focus on it stays, but not forever: the exchange with
+    // the phone waits while "Undo" is on the screen.
+    const leave = () => {
+      if (notice.contains(document.activeElement)) {
+        noticeTimer = ctx.setTimeout(leave, 2000);
+        return;
+      }
+      pendingUndo = null;
+      notice.hidden = true;
+    };
+    noticeTimer = ctx.setTimeout(leave, callback ? 8000 : quiet ? 2200 : 5000);
   }
   function dialog(id, title) {
     const overlay = make("div", "overlay");
@@ -127,13 +135,13 @@ export function installUsability(ctx) {
     const head = make("div", "dialog-head"),
       heading = make("h2", "", title);
     heading.id = id + "-title";
-    const close = action("×", ctx.closeDialog, "close");
+    const close = action("×", ctx.dismissDialog, "close");
     close.setAttribute("aria-label", "Закрыть");
     head.append(heading, close);
     body.append(head);
     overlay.append(body);
     root.append(overlay);
-    installBackdropClose(overlay, ctx.closeDialog, listen);
+    installBackdropClose(overlay, ctx.dismissDialog, listen);
     return body;
   }
   function iconButton(glyph, label, callback) {
@@ -190,7 +198,7 @@ export function installUsability(ctx) {
       prefix === "capture"
         ? $('[data-dest="project"]').getAttribute("aria-pressed") === "true"
           ? $("#capture-project").value
-          : t("Личное", "Personal")
+          : personalProject
         : $("#" + prefix + "-context").value;
     const day = $("#" + prefix + "-date").value;
     const time = $(
@@ -202,8 +210,11 @@ export function installUsability(ctx) {
         : t("Задачи", "Tasks");
     formSummaries.get(prefix).textContent = [
       t("Сохранить в: ", "Save to: ") + where,
-      context || t("Выберите проект", "Choose a project"),
-      day ? ctx.shortDate(day) : "",
+      // Only the built-in lists have a translation; project names stay as typed.
+      [personalProject, legacyPersonalProject].includes(context)
+        ? t(context, "Tasks without a project")
+        : context || t("Выберите проект", "Choose a project"),
+      day ? ctx.datedLabel(day) : "",
       time,
     ]
       .filter(Boolean)
@@ -256,7 +267,7 @@ export function installUsability(ctx) {
       if (!timeManual) $("#capture-time").value = proposal.time || originalTime;
       proposalText.textContent =
         t("Распознано: ", "Recognized: ") +
-        [proposal.date && ctx.shortDate(proposal.date), proposal.time]
+        [proposal.date && ctx.datedLabel(proposal.date), proposal.time]
           .filter(Boolean)
           .join(" · ");
     } else {
@@ -364,7 +375,11 @@ export function installUsability(ctx) {
   listen(document, "keydown", (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
-      if (ctx.hasDialog()) ctx.closeDialog();
+      if (ctx.hasDialog()) {
+        // A filled window asks first and stays when the answer is "keep".
+        ctx.dismissDialog();
+        if (ctx.hasDialog()) return;
+      }
       openSearch(searchButton);
     }
   });
@@ -383,10 +398,29 @@ export function installUsability(ctx) {
     }
     if (event.key === "ArrowDown" || event.key === "Enter") {
       event.preventDefault();
+      // The list lags behind quick typing: Enter opens what is typed by now.
+      ctx.clearTimeout(searchTimer);
+      renderSearch();
       if (event.key === "Enter") results.querySelector("button")?.click();
       else results.querySelector("button")?.focus();
     }
   });
+  /** Where a record belongs, in words of the user: its project, topic or
+      collection with the author and genres. Empty for records without one. */
+  function searchPlace(kind, item) {
+    if (kind === "thought") return item.topic || "";
+    if (kind !== "database")
+      return withoutProject(item.context) ? "" : item.context;
+    return [
+      item.category === PROJECT_MATERIAL_CATEGORY
+        ? t("Материалы проектов", "Project materials")
+        : item.category,
+      item.creator,
+      ...(item.genres || []),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
   function renderSearch() {
     results.replaceChildren();
     const active = [searchKind, searchState, searchProject, searchDate].filter(
@@ -394,7 +428,7 @@ export function installUsability(ctx) {
     ).length;
     filterSummary.textContent =
       t("Фильтры", "Filters") + (active ? " · " + active : "");
-    const query = search.value.trim().toLocaleLowerCase(ctx.displayLocale());
+    const query = searchable(search.value.trim(), ctx.displayLocale());
     if (
       !query &&
       !searchKind.value &&
@@ -406,16 +440,19 @@ export function installUsability(ctx) {
         make(
           "p",
           "aux-note",
-          t(
-            "Введите название или часть текста. На ПК: Ctrl+K.",
-            "Enter a title or text. Desktop: Ctrl+K.",
-          ),
+          window.matchMedia("(pointer: fine)").matches
+            ? t(
+                "Введите название или часть текста. Открыть поиск: Ctrl+K.",
+                "Enter a title or text. Open search: Ctrl+K.",
+              )
+            : t("Введите название или часть текста.", "Enter a title or text."),
         ),
       );
       return;
     }
     let count = 0;
-    const data = ctx.snapshotData();
+    const data = ctx.snapshotData(),
+      matches = [];
     for (const [kind, collection, label] of [
       ["task", "tasks", t("Задача", "Task")],
       ["event", "events", t("Событие", "Event")],
@@ -439,23 +476,45 @@ export function installUsability(ctx) {
           continue;
         if (searchDate.value && item.date !== searchDate.value) continue;
         if (
-          ![
-            item.title,
-            item.name,
-            item.body,
-            item.description,
-            item.review,
-            item.context,
-            item.category,
-          ]
-            .filter(Boolean)
-            .join(" ")
-            .toLocaleLowerCase(ctx.displayLocale())
-            .includes(query)
+          !searchable(
+            [
+              item.title,
+              item.name,
+              item.body,
+              item.description,
+              item.review,
+              searchPlace(kind, item),
+            ]
+              .filter(Boolean)
+              .join(" "),
+            ctx.displayLocale(),
+          ).includes(query)
         )
           continue;
         count++;
-        if (count > 60) continue;
+        matches.push([kind, item, label]);
+      }
+    }
+    // A year of records: names before texts, unfinished before finished, and
+    // then whatever is closest to today.
+    const now = Date.now(),
+      rank = ([, item]) => [
+        searchable(item.title || item.name, ctx.displayLocale()).includes(query)
+          ? 0
+          : 1,
+        item.done ? 1 : 0,
+        item.date ? Math.abs(Date.parse(item.date + "T12:00:00") - now) : 0,
+      ];
+    const ranked = matches
+      .map((match) => ({ match, key: rank(match) }))
+      .sort((a, b) => {
+        const at = a.key.findIndex((value, index) => value !== b.key[index]);
+        return at < 0 ? 0 : a.key[at] - b.key[at];
+      });
+    {
+      for (const {
+        match: [kind, item, label],
+      } of ranked.slice(0, 60)) {
         const result = action(
           "",
           (event) => {
@@ -468,10 +527,11 @@ export function installUsability(ctx) {
             else {
               ctx.editEntity(kind, item, searchButton);
               const description = $("#" + kind + "-description");
-              const index =
-                description?.value
-                  .toLocaleLowerCase()
-                  .indexOf(search.value.trim().toLocaleLowerCase()) ?? -1;
+              const index = description
+                ? searchable(description.value).indexOf(
+                    searchable(search.value.trim()),
+                  )
+                : -1;
               if (index >= 0) {
                 description.closest("details").open = true;
                 description.focus();
@@ -484,29 +544,38 @@ export function installUsability(ctx) {
           },
           "search-result",
         );
-        const title = make("strong", "", item.title || item.name),
+        const words = search.value.trim(),
+          title = make("strong"),
           meta = make(
             "small",
             "",
             [
               label,
               item.done && t("Завершено", "Completed"),
-              item.date && ctx.shortDate(item.date),
+              item.date && ctx.datedLabel(item.date),
             ]
               .filter(Boolean)
               .join(" · "),
           );
         title.dataset.userContent = "";
+        highlightText(title, item.title || item.name, words);
+        const place = searchPlace(kind, item);
+        if (place) {
+          const where = make("span");
+          where.dataset.userContent = "";
+          highlightText(where, place, words);
+          meta.append(" · ", where);
+        }
         result.append(title, meta);
-        const body = item.body || item.description || item.review;
-        if (body) {
+        const text = searchSnippet(
+          item.title || item.name,
+          item.body || item.description || item.review,
+          words,
+        );
+        if (text) {
           const snippet = make("span", "search-fragment");
           snippet.dataset.userContent = "";
-          highlightText(
-            snippet,
-            searchFragment(body, search.value.trim()),
-            search.value.trim(),
-          );
+          highlightText(snippet, text, words);
           result.append(snippet);
         }
         results.append(result);
@@ -631,7 +700,6 @@ export function installUsability(ctx) {
   const settingsButton = action(
     "Карточки Жизни",
     (event) => {
-      ctx.closeDialog();
       renderLifeOptions();
       ctx.openDialog("life-customize-dialog", event.currentTarget);
     },
@@ -1094,7 +1162,7 @@ export function installUsability(ctx) {
     const days = (prefix) => {
       const groups = new Map();
       for (const entry of ctx.checkins) {
-        const day = ctx.dateKey(new Date(entry.at));
+        const day = ctx.lifeDay(entry, "checkins");
         if (!day.startsWith(prefix)) continue;
         if (!groups.has(day)) groups.set(day, []);
         groups.get(day).push(entry);
@@ -1133,7 +1201,13 @@ export function installUsability(ctx) {
         rows.reduce((sum, item) => sum + item[key], 0) / rows.length;
       const difference = avg(current) - avg(before);
       return (
-        label + " " + (difference > 0.05 ? "+" : "") + difference.toFixed(1)
+        label +
+        " " +
+        (difference >= 0.05
+          ? "+" + ctx.decimal(difference, 1)
+          : difference <= -0.05
+            ? "−" + ctx.decimal(-difference, 1)
+            : t("без изменений", "no change"))
       );
     });
     monthlySummary.textContent =
@@ -1195,6 +1269,39 @@ export function installUsability(ctx) {
   // Older WebViews expose keyboard resizing only through the window.
   listen(window, "resize", fitViewport);
   fitViewport();
+  // On a wide screen a window is centred until its fields are used. From then on
+  // its upper edge stays: what unfolds below does not pull the clicked line away
+  // from the pointer.
+  function holdDialog(event) {
+    const overlay = event.target.closest?.(".overlay"),
+      dialog = overlay?.querySelector(".dialog");
+    if (
+      !dialog ||
+      "held" in overlay.dataset ||
+      !event.target.closest(
+        "summary,label,input,select,textarea,[role=combobox],[role=tab],[role=radio],[aria-pressed]",
+      ) ||
+      !window.matchMedia("(min-width: 761px)").matches
+    )
+      return;
+    const style = getComputedStyle(overlay);
+    if (style.getPropertyValue("--dialog-top")) return;
+    // offsetTop is a whole number; the margin of a centred window is exact.
+    const top = dialog.offsetTop - (Number.parseFloat(style.paddingTop) || 0),
+      margin = Number.parseFloat(getComputedStyle(dialog).marginTop);
+    overlay.style.setProperty(
+      "--held-top",
+      (Math.abs(margin - top) < 1 ? margin : top) + "px",
+    );
+    overlay.dataset.held = "";
+  }
+  function releaseDialogs() {
+    for (const overlay of all(".overlay[data-held]"))
+      delete overlay.dataset.held;
+  }
+  listen(root, "pointerdown", holdDialog, true);
+  listen(root, "keydown", holdDialog, true);
+  listen(window, "resize", releaseDialogs);
   listen(root, "focusin", (event) => {
     if (isTextEntry(event.target))
       window.requestAnimationFrame(() => revealInDialog(event.target));
@@ -1210,6 +1317,7 @@ export function installUsability(ctx) {
   });
   zoomObserver.observe(root, { attributes: true, attributeFilter: ["style"] });
   function dialogOpened(id) {
+    releaseDialogs();
     fitViewport();
     if (id === "capture-dialog") {
       proposal = null;
@@ -1259,56 +1367,4 @@ export function installUsability(ctx) {
       applyLifeLayout();
     },
   };
-}
-
-// Conservative local parsing: unknown phrases stay in the title.
-export function parseTaskInput(value, now, dateKey) {
-  let title = value,
-    date = null,
-    time = null;
-  const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const relative =
-    /(?:^|\s)(послезавтра|завтра|сегодня|tomorrow|today)(?=\s|$|[,.;])/iu.exec(
-      title,
-    );
-  if (relative) {
-    const word = relative[1].toLowerCase();
-    candidate.setDate(
-      candidate.getDate() +
-        (word === "послезавтра"
-          ? 2
-          : ["завтра", "tomorrow"].includes(word)
-            ? 1
-            : 0),
-    );
-    date = dateKey(candidate);
-    title = title.replace(relative[0], " ");
-  } else {
-    const explicit =
-      /(?:^|\s)(\d{1,2})[.\/](\d{1,2})(?:[.\/](\d{4}))?(?=\s|$)/u.exec(title);
-    if (explicit) {
-      const year = Number(explicit[3] || now.getFullYear()),
-        month = Number(explicit[2]) - 1,
-        day = Number(explicit[1]);
-      const parsed = new Date(year, month, day);
-      if (
-        parsed.getFullYear() === year &&
-        parsed.getMonth() === month &&
-        parsed.getDate() === day
-      ) {
-        date = dateKey(parsed);
-        title = title.replace(explicit[0], " ");
-      }
-    }
-  }
-  const clock =
-    /(?:^|\s)(?:в|at)\s+([01]?\d|2[0-3])(?::([0-5]\d))?(?=\s|$|[,.;])/iu.exec(
-      title,
-    );
-  if (clock) {
-    time = clock[1].padStart(2, "0") + ":" + (clock[2] || "00");
-    title = title.replace(clock[0], " ");
-  }
-  title = title.replace(/\s+/g, " ").trim();
-  return (date || time) && title ? { title, date, time } : null;
 }

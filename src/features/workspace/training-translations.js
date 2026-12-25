@@ -264,6 +264,9 @@ export function installTrainingTranslations(ctx) {
     "Здесь появятся запланированные и выполненные тренировки.": [
       "Planned and completed workouts appear here.",
     ],
+    "На этот день тренировок нет.": ["No workouts on this day."],
+    "В этом месяце тренировок нет.": ["No workouts this month."],
+    "Таких тренировок нет. Выберите «Все».": ["No workouts match. Choose All."],
     "Связать запись часов с планом": ["Link watch session to plan"],
     "Запланированная тренировка в этот день": ["Planned workout on this day"],
     "Выберите тренировку": ["Choose a workout"],
@@ -279,6 +282,8 @@ export function installTrainingTranslations(ctx) {
     ],
     "Вернуть автоматические данные": ["Restore automatic data"],
     "Добавить или подключить": ["Add or connect"],
+    "шаг · изменить": ["step · edit"],
+    "шага · изменить": ["steps · edit"],
     "шагов · изменить": ["steps · edit"],
     "Из Health Connect · телефон и часы учитываются без сложения дублей": [
       "From Health Connect · phone and watch totals are deduplicated",

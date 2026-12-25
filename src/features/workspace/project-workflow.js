@@ -87,7 +87,8 @@ export function priorityRank(entry, workflow) {
         .findIndex((x) => x.id === entry.id) + 1;
 }
 export function priorityLabel(entry, workflow) {
-  return `${priorityRank(entry, workflow) ?? "—"} · ${entry.label}`;
+  const rank = priorityRank(entry, workflow);
+  return rank == null ? entry.label : `${rank} · ${entry.label}`;
 }
 export function installProjectWorkflow(ctx, dialog) {
   const { make, action, listen, $ } = ctx;
@@ -359,64 +360,61 @@ export function installProjectWorkflow(ctx, dialog) {
         ? t("Применить перенос и сохранить", "Apply changes and save")
         : t("Сохранить", "Save");
   }
-  const save = action(
-    t("Сохранить", "Save"),
-    () => {
-      for (const key of ["statuses", "priorities"])
-        draft[key].forEach((x) => (x.label = x.label.trim()));
-      if (
-        !validProjectWorkflow(draft) ||
-        draft.statuses.filter((x) => x.phase === "done").length !== 1
-      ) {
-        error.textContent = t(
-          "Нужны названия, ровно один завершающий и хотя бы один незавершающий этап. Не более 12 вариантов.",
-          "Use names, exactly one completion stage and at least one open stage. Up to 12 choices.",
-        );
-        error.hidden = false;
-        return;
-      }
-      if (items().length && !mappingVisible && needsMapping()) {
-        mappingVisible = true;
-        render();
-        return;
-      }
-      for (const item of items()) {
-        const oldStatus = workflowStatus(item, original),
-          oldPriority = workflowPriority(item, original);
-        const status =
-          draft.statuses.find(
-            (x) =>
-              x.id === mappings["statuses" + oldStatus.id] &&
-              (x.phase === "done") === !!item.done,
-          ) || workflowStatus(item, draft);
-        const priority =
-          draft.priorities.find(
-            (x) => x.id === mappings["priorities" + oldPriority.id],
-          ) || workflowPriority(item, draft);
-        item.workflowStatus = status.id;
-        item.status = status.phase;
-        item.workflowPriority = priority.id;
-        item.priority = priority.base;
-        const previous =
-          mappings["statuses" + item.previousWorkflowStatus] ||
-          item.previousWorkflowStatus;
-        item.previousWorkflowStatus = draft.statuses.find(
-          (x) => x.id === previous && x.phase !== "done",
-        )?.id;
-      }
-      project.workflow = structuredClone(draft);
-      ctx.persistState();
-      ctx.closeDialog();
-      ctx.renderTasks();
-      ctx.renderCalendar();
-      ctx.renderProjects();
-    },
-    "button button-primary",
-  );
-  form.append(content, error, save);
+  const save = make("button", "button button-primary", t("Сохранить", "Save"));
+  save.type = "submit";
+  const actions = make("div", "dialog-actions");
+  actions.append(save);
+  form.append(content, error, actions);
   listen(form, "submit", (event) => {
     event.preventDefault();
-    save.click();
+    for (const key of ["statuses", "priorities"])
+      draft[key].forEach((x) => (x.label = x.label.trim()));
+    if (
+      !validProjectWorkflow(draft) ||
+      draft.statuses.filter((x) => x.phase === "done").length !== 1
+    ) {
+      error.textContent = t(
+        "Нужны названия, ровно один завершающий и хотя бы один незавершающий этап. Не более 12 вариантов.",
+        "Use names, exactly one completion stage and at least one open stage. Up to 12 choices.",
+      );
+      error.hidden = false;
+      return;
+    }
+    if (items().length && !mappingVisible && needsMapping()) {
+      mappingVisible = true;
+      render();
+      return;
+    }
+    for (const item of items()) {
+      const oldStatus = workflowStatus(item, original),
+        oldPriority = workflowPriority(item, original);
+      const status =
+        draft.statuses.find(
+          (x) =>
+            x.id === mappings["statuses" + oldStatus.id] &&
+            (x.phase === "done") === !!item.done,
+        ) || workflowStatus(item, draft);
+      const priority =
+        draft.priorities.find(
+          (x) => x.id === mappings["priorities" + oldPriority.id],
+        ) || workflowPriority(item, draft);
+      item.workflowStatus = status.id;
+      item.status = status.phase;
+      item.workflowPriority = priority.id;
+      item.priority = priority.base;
+      const previous =
+        mappings["statuses" + item.previousWorkflowStatus] ||
+        item.previousWorkflowStatus;
+      item.previousWorkflowStatus = draft.statuses.find(
+        (x) => x.id === previous && x.phase !== "done",
+      )?.id;
+    }
+    project.workflow = structuredClone(draft);
+    ctx.persistState();
+    ctx.closeDialog();
+    ctx.renderTasks();
+    ctx.renderCalendar();
+    ctx.renderProjects();
   });
   const gear = action(
     "",
@@ -433,6 +431,8 @@ export function installProjectWorkflow(ctx, dialog) {
       mappings = {};
       mappingVisible = false;
       error.hidden = true;
+      const openedAs = JSON.stringify(draft);
+      form.parentElement.hasUnsaved = () => JSON.stringify(draft) !== openedAs;
       render();
       ctx.openDialog("project-workflow-dialog", event.currentTarget);
       ctx.services.refreshIcons(form);

@@ -1,5 +1,6 @@
 import { installBackdropClose } from "./backdrop-close.js";
 import { dateFormat } from "./formatters.js";
+import { searchable } from "./search-highlight.js";
 
 // Keep the real form controls for validation and existing application handlers.
 // Their popups are replaced with the same rounded picker on desktop and Android.
@@ -52,7 +53,8 @@ export function installRoundedControls(ctx) {
   function labelOf(source) {
     if (source.getAttribute("aria-label"))
       return source.getAttribute("aria-label");
-    const label = source.labels?.[0];
+    // "labels" walks through the whole page, the wrapping label is right here.
+    const label = source.closest("label") || source.labels?.[0];
     if (!label) return t("Выберите значение", "Choose a value");
     // Read the label without cloning every option and picker SVG inside it.
     const walker = document.createTreeWalker(
@@ -206,11 +208,11 @@ export function installRoundedControls(ctx) {
     let shown = 100;
     function paint() {
       list.replaceChildren();
-      const query = search.value.trim().toLocaleLowerCase(),
+      const query = searchable(search.value.trim()),
         options = entries().filter(
           (item) =>
             !item.hidden &&
-            (!query || optionText(item).toLocaleLowerCase().includes(query)),
+            (!query || searchable(optionText(item)).includes(query)),
         );
       for (const option of options.slice(0, shown)) {
         const node = button(
@@ -324,9 +326,14 @@ export function installRoundedControls(ctx) {
     const available = (value) =>
       (!source.min || value >= source.min) &&
       (!source.max || value <= source.max);
-    function paint() {
+    let shownYear = view.getFullYear();
+    function showYear() {
+      shownYear = view.getFullYear();
+      year.value = String(shownYear);
+    }
+    function paint(typing = false) {
       grid.replaceChildren();
-      year.value = String(view.getFullYear());
+      if (!typing) showYear();
       heading.textContent = dateFormat(ctx.displayLocale(), {
         month: "long",
       }).format(view);
@@ -386,12 +393,20 @@ export function installRoundedControls(ctx) {
       year,
       button("›", () => move(1)),
     );
-    listen(year, "change", () => {
-      if (year.checkValidity() && year.value) {
-        view.setFullYear(Number(year.value));
-        paint();
-      }
+    // "27" is 2027. The days follow every digit, so leaving the field redraws
+    // nothing and a press on a day right after typing is not lost.
+    listen(year, "input", () => {
+      const text = year.value;
+      view.setFullYear(
+        /^\d\d$/.test(text)
+          ? 2000 + Number(text)
+          : /^[1-9]\d{3}$/.test(text)
+            ? Number(text)
+            : shownYear,
+      );
+      paint(true);
     });
+    listen(year, "change", showYear);
     const current = button(
       t("Сегодня", "Today"),
       () => {
@@ -716,6 +731,16 @@ export function installRoundedControls(ctx) {
         event.preventDefault();
         event.stopImmediatePropagation();
         close();
+      }
+      if (
+        event.key === "Enter" &&
+        !event.repeat &&
+        document.activeElement?.closest(".rounded-time-fields")
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        body.querySelector(".rounded-picker-actions .button-primary")?.click();
+        return;
       }
       if (event.key === "Tab") {
         const nodes = [

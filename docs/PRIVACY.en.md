@@ -6,7 +6,7 @@ English | [Русский](PRIVACY.md)
 
 Orvim stores tasks, projects, thoughts, daily logs, finances, workout records, settings, and cover images in SQLite. Workspace data and backups can also include assistant conversations and saved context. Windows and Android installations have separate databases.
 
-Orvim caches the interface language in localStorage (`orvim-interface-language`) so that startup and database errors appear in the chosen language. The cache contains an unencrypted `ru`, `en`, or `system` value.
+Orvim caches the interface language in localStorage (`orvim-interface-language`) so that startup and database errors appear in the chosen language. The cache contains an unencrypted `ru`, `en`, or `system` value. The theme is cached in the same way (`orvim-interface-appearance`: `light`, `dark`, or `system`). On Windows, the last look of the window (`light` or `dark`) is also kept in `desktop-appearance.json`, so that the window and the loading screen open in the right colour.
 
 The assistant’s **Data for AI** panel remembers the sections or records you select, including the chosen date range. These are sent when you next submit a message. Selecting an entire section also includes newly added records in that section. Use **Remove all** to clear the selection. Clearing the conversation clears the selection too. The panel shows a preview of what the AI provider will receive. Opening the chat by itself sends nothing.
 

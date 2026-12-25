@@ -3,7 +3,6 @@ use crate::storage::{validate_workspace, WorkspaceDocument};
 use serde_json::{json, Value};
 use std::{
     fs,
-    io::Write,
     path::{Path, PathBuf},
 };
 
@@ -53,17 +52,41 @@ pub fn write_snapshot(
     } else {
         bytes
     };
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temporary)
-        .map_err(|e| e.to_string())?;
-    file.write_all(&bytes)
-        .and_then(|_| file.sync_all())
-        .map_err(|e| e.to_string())?;
-    fs::rename(&temporary, &path).map_err(|e| e.to_string())?;
-    prune(root)?;
+    let written = crate::encryption::write_new(&temporary, &bytes)
+        .and_then(|()| fs::rename(&temporary, &path).map_err(|e| e.to_string()));
+    if let Err(error) = written {
+        let _ = fs::remove_file(&temporary);
+        return Err(error);
+    }
+    // The new copy is already saved; a busy old one is removed next time.
+    let _ = prune(root);
     Ok(path)
+}
+/// Removes what an interrupted copy leaves behind, by our own names only.
+fn clear_unfinished(root: &Path) -> Result<(), String> {
+    if !root.exists() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(root).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        let unfinished = [".partial", ".partial-journal", ".protected-partial"]
+            .iter()
+            .filter_map(|end| name.strip_suffix(end))
+            .any(|stem| valid_name(&format!("{stem}.json")));
+        if unfinished && entry.file_type().map_err(|e| e.to_string())?.is_file() {
+            fs::remove_file(entry.path()).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+/// Removes every managed copy when personal data is deleted.
+pub fn clear(root: &Path) -> Result<(), String> {
+    for entry in list(root)? {
+        fs::remove_file(selected(root, entry["name"].as_str().unwrap())?)
+            .map_err(|e| e.to_string())?;
+    }
+    clear_unfinished(root)
 }
 pub fn list(root: &Path) -> Result<Vec<Value>, String> {
     if !root.exists() {
@@ -127,6 +150,7 @@ fn retained(times: &[chrono::DateTime<chrono::Local>]) -> Vec<bool> {
     keep
 }
 pub fn prune(root: &Path) -> Result<(), String> {
+    let _ = clear_unfinished(root);
     let entries = list(root)?;
     let times: Vec<chrono::DateTime<chrono::Local>> = entries
         .iter()
@@ -138,15 +162,14 @@ pub fn prune(root: &Path) -> Result<(), String> {
         .collect();
     for (entry, keep) in entries.iter().zip(retained(&times)) {
         if !keep {
-            fs::remove_file(selected(root, entry["name"].as_str().unwrap())?)
-                .map_err(|e| e.to_string())?;
+            let _ = selected(root, entry["name"].as_str().unwrap()).map(fs::remove_file);
         }
     }
     Ok(())
 }
 pub fn read_snapshot(root: &Path, name: &str) -> Result<WorkspaceDocument, String> {
     let path = selected(root, name)?;
-    if fs::metadata(&path).map_err(|e| e.to_string())?.len() > 110 * 1024 * 1024 {
+    if fs::metadata(&path).map_err(|e| e.to_string())?.len() > crate::encryption::LIMIT as u64 {
         return Err("Копия превышает допустимый размер.".into());
     }
     if name.ends_with(".sqlite3") {
@@ -199,30 +222,46 @@ pub fn protect_existing(root: &Path) -> Result<(), String> {
     if !crate::encryption::active() {
         return Ok(());
     }
+    // One unreadable copy is reported; the others are still protected.
+    let mut result = Ok(());
     for item in list(root)? {
-        let path = selected(root, item["name"].as_str().ok_or("Некорректная копия.")?)?;
-        if path.extension().is_some_and(|e| e == "sqlite3") {
-            if crate::encryption::plain(&path) {
-                drop(crate::encryption::open(&path)?);
-            }
-            continue;
+        let name = item["name"].as_str().ok_or("Некорректная копия.")?;
+        let checked = selected(root, name).and_then(|path| protect(&path));
+        if let (Ok(()), Err(error)) = (&result, checked) {
+            result = Err(format!("Не удалось проверить копию «{name}»: {error}"));
         }
-        let bytes = fs::read(&path).map_err(|e| e.to_string())?;
-        if crate::encryption::is_encrypted(&bytes) {
-            continue;
-        }
-        let sealed = crate::encryption::seal(&bytes, None)?;
-        if *crate::encryption::unseal(&sealed, None)? != bytes {
-            return Err("Копия не прошла проверку шифрования.".into());
-        }
-        let temp = path.with_extension("protected-partial");
-        if temp.exists() {
-            fs::remove_file(&temp).map_err(|e| e.to_string())?;
-        }
-        crate::encryption::write_new(&temp, &sealed)?;
-        fs::rename(temp, path).map_err(|e| e.to_string())?;
     }
-    Ok(())
+    result
+}
+fn protect(path: &Path) -> Result<(), String> {
+    if path.extension().is_some_and(|e| e == "sqlite3") {
+        if crate::encryption::plain(path) {
+            drop(crate::encryption::open(path)?);
+        }
+        return Ok(());
+    }
+    // Do not read every protected copy in full at each start.
+    if crate::encryption::sealed(path) {
+        return Ok(());
+    }
+    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+    if crate::encryption::is_encrypted(&bytes) {
+        return Ok(());
+    }
+    let sealed = crate::encryption::seal(&bytes, None)?;
+    if *crate::encryption::unseal(&sealed, None)? != bytes {
+        return Err("Копия не прошла проверку шифрования.".into());
+    }
+    let temp = path.with_extension("protected-partial");
+    if temp.exists() {
+        fs::remove_file(&temp).map_err(|e| e.to_string())?;
+    }
+    let written = crate::encryption::write_new(&temp, &sealed)
+        .and_then(|()| fs::rename(&temp, path).map_err(|e| e.to_string()));
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    written
 }
 
 pub fn decode_portable(content: &str, password: &str) -> Result<WorkspaceDocument, String> {
@@ -313,6 +352,136 @@ mod tests {
         assert_eq!(list(&copies).unwrap().len(), KEEP);
         assert!(selected(&copies, "../workspace.sqlite3").is_err());
         drop(repo);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn unavailable_backup_folder_does_not_block_a_healthy_database() {
+        let root =
+            std::env::temp_dir().join(format!("orvim-no-backups-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root).unwrap();
+        let (database, copies) = (root.join("workspace.sqlite3"), root.join("copies"));
+        let mut repo = crate::storage::Repository::open_with_backups(&database, &copies).unwrap();
+        let mut document = repo.load_workspace().unwrap();
+        document.data["thoughts"] = json!([{"id":1,"title":"Before update","body":"Preserved","date":"2026-10-08","context":"Личное"}]);
+        document.data["nextId"] = json!(2);
+        repo.save_workspace(&document).unwrap();
+        drop(repo);
+        let version = database.with_extension("app-version");
+        fs::write(&version, "0.3.6").unwrap();
+        // A file in place of the folder: no copy can be made.
+        let blocked = root.join("blocked");
+        fs::write(&blocked, "").unwrap();
+        let mut repo = crate::storage::Repository::open_with_backups(&database, &blocked).unwrap();
+        assert!(repo.backup_error.is_some());
+        assert_eq!(
+            repo.load_workspace().unwrap().data["thoughts"],
+            document.data["thoughts"]
+        );
+        drop(repo);
+        // The copy is still due, so the next start tries again.
+        assert_eq!(fs::read_to_string(&version).unwrap(), "0.3.6");
+        let repo = crate::storage::Repository::open_with_backups(&database, &copies).unwrap();
+        assert!(repo.backup_error.is_none());
+        assert!(list(&copies).unwrap().iter().any(|v| v["kind"] == "sqlite"));
+        assert_eq!(
+            fs::read_to_string(&version).unwrap(),
+            env!("CARGO_PKG_VERSION")
+        );
+        drop(repo);
+
+        // An old schema is never changed without a copy.
+        let old = root.join("old.sqlite3");
+        let connection = rusqlite::Connection::open(&old).unwrap();
+        connection
+            .execute_batch(concat!(
+                include_str!("../migrations/0001_initial.sql"),
+                include_str!("../migrations/0002_workspace.sql"),
+                "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL);
+                 INSERT INTO schema_migrations VALUES(1,'initial',''),(2,'workspace','');"
+            ))
+            .unwrap();
+        let schema = |connection: &rusqlite::Connection| -> i64 {
+            connection
+                .query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
+                    r.get(0)
+                })
+                .unwrap()
+        };
+        let error = crate::storage::Repository::open_with_backups(&old, &blocked)
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains("записи не изменены"), "{error}");
+        assert_eq!(schema(&connection), 2);
+        drop(crate::storage::Repository::open_with_backups(&old, &copies).unwrap());
+        assert_eq!(schema(&connection), 3);
+        drop(connection);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn unfinished_copies_are_cleared_and_other_files_stay() {
+        let root =
+            std::env::temp_dir().join(format!("orvim-unfinished-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root).unwrap();
+        let base = format!("orvim-20261201T000000000-hourly-{}", uuid::Uuid::new_v4());
+        let ours = ["partial", "partial-journal", "protected-partial"]
+            .map(|end| root.join(format!("{base}.{end}")));
+        let others = ["report.partial", "orvim notes.partial", "orvim-letter.txt"]
+            .map(|name| root.join(name));
+        let copy = root.join(format!("{base}.json"));
+        for path in ours.iter().chain(&others).chain([&copy]) {
+            fs::write(path, "x").unwrap();
+        }
+        prune(&root).unwrap();
+        assert!(ours.iter().all(|path| !path.exists()) && copy.exists());
+        fs::write(&ours[0], "x").unwrap();
+        clear(&root).unwrap();
+        assert!(!ours[0].exists() && !copy.exists());
+        assert!(others.iter().all(|path| path.exists()));
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    fn busy_old_copy_does_not_fail_the_new_one() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let root = std::env::temp_dir().join(format!("orvim-busy-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root).unwrap();
+        let copies = root.join("copies");
+        let mut repo =
+            crate::storage::Repository::open_with_backups(&root.join("workspace.sqlite3"), &copies)
+                .unwrap();
+        let document = repo.load_workspace().unwrap();
+        let oldest = write_snapshot(&copies, &document, "oldest").unwrap();
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&oldest)
+            .unwrap();
+        for _ in 0..KEEP + 2 {
+            write_snapshot(&copies, &document, "next").unwrap();
+        }
+        assert!(oldest.exists());
+        drop(lock);
+        write_snapshot(&copies, &document, "next").unwrap();
+        assert!(!oldest.exists());
+        drop(repo);
+        fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn protected_copies_are_readable_up_to_their_own_limit() {
+        let root = std::env::temp_dir().join(format!("orvim-size-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&root).unwrap();
+        for (megabytes, message) in [
+            (120, "Повреждён файл копии."),
+            (161, "Копия превышает допустимый размер."),
+        ] {
+            let name = format!("orvim-20261201T000000000-size-{megabytes}.json");
+            fs::File::create(root.join(&name))
+                .unwrap()
+                .set_len(megabytes * 1024 * 1024)
+                .unwrap();
+            assert_eq!(read_snapshot(&root, &name).err().as_deref(), Some(message));
+        }
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

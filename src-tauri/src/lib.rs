@@ -1,4 +1,6 @@
 mod ai_export;
+#[cfg(target_os = "windows")]
+mod appearance;
 mod assistant;
 mod backups;
 mod commands;
@@ -30,6 +32,12 @@ pub fn run() {
     let context = tauri::generate_context!();
     #[cfg(target_os = "windows")]
     windows_identity::initialize(&context.config().identifier);
+    #[cfg(target_os = "windows")]
+    let context = {
+        let mut context = context;
+        appearance::prepare(context.config_mut());
+        context
+    };
     let builder = tauri::Builder::default();
     #[cfg(target_os = "windows")]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
@@ -59,37 +67,25 @@ pub fn run() {
             }
             app.manage(connections::Connections::new()?);
             app.manage(updates::Updates::default());
-            let path = app
-                .path()
-                .app_local_data_dir()
-                .map(|directory| {
-                    let legacy = directory.join("life-os.sqlite3");
+            let documents = if cfg!(target_os = "windows") {
+                app.path().document_dir().ok()
+            } else {
+                None
+            };
+            let backups = match documents {
+                Some(documents) => {
+                    let legacy = documents.join("Life OS").join("backups");
                     if legacy.exists() {
                         legacy
                     } else {
-                        directory.join("orvim.sqlite3")
+                        documents.join("Orvim").join("backups")
                     }
-                })
-                .map_err(|error| {
-                    format!("Could not locate the application data directory: {error}")
-                });
-            let backups = if cfg!(target_os = "windows") {
-                let documents = app.path().document_dir()?;
-                let legacy = documents.join("Life OS").join("backups");
-                if legacy.exists() {
-                    legacy
-                } else {
-                    documents.join("Orvim").join("backups")
                 }
-            } else {
-                app.path().app_local_data_dir()?.join("automatic-backups")
+                None => app.path().app_local_data_dir()?.join("automatic-backups"),
             };
-            let protection = encryption::initialize(app.handle()).and_then(|_| {
-                let root = app
-                    .path()
-                    .app_local_data_dir()
-                    .map_err(|e| e.to_string())?
-                    .join("local-sync");
+            let database = commands::Database::open_with_backups(app.handle(), backups);
+            if encryption::active() {
+                let root = app.path().app_local_data_dir()?.join("local-sync");
                 for name in [
                     "lan-client.sqlite3",
                     "lan-hub.sqlite3",
@@ -97,13 +93,12 @@ pub fn run() {
                 ] {
                     let path = root.join(name);
                     if path.exists() {
-                        drop(encryption::open(&path)?);
+                        // Damaged exchange data is reported by the exchange.
+                        let _ = encryption::open(&path);
                     }
                 }
-                Ok(())
-            });
-            let path = protection.and(path);
-            app.manage(commands::Database::open_with_backups(path, backups));
+            }
+            app.manage(database);
             app.manage(lan::Lan::new(
                 app.path().app_local_data_dir()?.join("local-sync"),
             ));

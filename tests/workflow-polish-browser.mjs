@@ -1,8 +1,12 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-const out = (process.env.ORVIM_QA_ROOT || (await import("node:os")).tmpdir()) + "/workflow-polish-qa",
+const out =
+    (process.env.ORVIM_QA_ROOT || (await import("node:os")).tmpdir()) +
+    "/workflow-polish-qa",
   b = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath:
+      process.env.CHROME_PATH ||
+      "C:/Program Files/Google/Chrome/Application/chrome.exe",
   }),
   p = await b.newPage({ viewport: { width: 1280, height: 950 } });
 const errors = [];
@@ -46,7 +50,10 @@ try {
   assert.ok(await p.locator(".workflow-map-current").count());
   assert.ok(await p.locator(".workflow-map-target").count());
   await p.screenshot({ path: out + "/mapping-desktop.png" });
+  // The chosen stages are not saved yet: leaving the window asks first.
   await p.locator("#project-workflow-dialog .close").click();
+  await p.locator("#unsaved-changes .button-danger").click();
+  assert.equal(await p.locator("#project-workflow-dialog").isVisible(), false);
   for (const width of [360, 432, 1280]) {
     await p.setViewportSize({ width, height: 950 });
     for (const v of ["board", "list"]) {

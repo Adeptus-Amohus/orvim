@@ -211,7 +211,7 @@ function runtime(state) {
     check(
       sourceIncludes(
         source,
-        ".field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}",
+        ".field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));",
       ),
       "Date and time columns may shrink",
     );

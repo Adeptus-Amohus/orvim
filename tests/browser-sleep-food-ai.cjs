@@ -4,9 +4,7 @@ const origin = process.env.UI_TEST_URL || "http://127.0.0.1:5180";
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath:
-      process.env.CHROME_PATH ||
-      "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const errors = [];
@@ -56,9 +54,7 @@ const origin = process.env.UI_TEST_URL || "http://127.0.0.1:5180";
           .evaluate((input) => input.validity.valid),
       );
       checks++;
-      await page.locator('[data-sleep-hours="8"]').click();
-      assert.equal(await page.locator("#sleep-hours").inputValue(), "8");
-      checks++;
+      await page.locator("#sleep-hours").fill("8");
       await page.locator("#sleep-form button[type=submit]").click();
       assert.match(
         await page.locator("#sleep-entry-status").textContent(),

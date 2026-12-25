@@ -752,7 +752,6 @@
   cursor: pointer;
 }
 #life-os-workspace .training-dialog .training-check-label input {
-  appearance: auto;
   width: 18px;
   height: 18px;
   min-width: 18px;

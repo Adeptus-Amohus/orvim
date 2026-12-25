@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { chromium } from "playwright";
 const server = spawn(
   process.execPath,
@@ -43,6 +44,7 @@ try {
     "backup-reminder-browser",
     "phone-layout-browser",
     "project-drag-browser",
+    "pointer-drag-browser",
     "project-workflow-copy-browser",
     "project-workflow-preview-browser",
     "task-interaction-browser",
@@ -50,13 +52,51 @@ try {
     "color-latency-browser",
     "color-selection-focus-browser",
     "personal-project-rename-browser",
+    "tutorial-browser",
+    "restored-data-browser",
+    "overdue-browser",
+    "unsaved-changes-browser",
+    "window-forms-browser",
+    "covers-browser",
+    "file-window-browser",
+    "entry-draft-browser",
+    "assistant-proposal-browser",
+    "unknown-pointer-browser",
+    "page-scroll-browser",
+    "narrow-phone-browser",
+    "readable-marks-browser",
+    "typing-kept-browser",
+    "schedule-editing-browser",
+    "restore-guards-browser",
+    "day-and-windows-browser",
+    "life-fixes-browser",
+    "search-drafts-browser",
+    "browser-0.4",
+    "browser-post-sync-food",
+    "browser-sleep-food-ai",
+    "browser-chat-refinement",
+    "browser-settings-simplified",
+    "browser-ui034",
+    "browser-ui034-details",
+    "browser-english",
+    "browser-life-tracking",
+    "browser-widget-journal",
+    "browser-widgets",
+    "browser-personal-day",
+    "browser-import-review",
+    "browser-health-refinement",
+    "browser-keyboard-chat",
+    "browser-layout-stress",
+    "browser-assistant-direct-send",
+    "browser-settings-review",
+    "browser-tray-settings",
+    "browser-ui032",
+    "browser-ui033",
   ]) {
     const code = await new Promise((resolve) => {
       const child = spawn(
         process.execPath,
-        [
-          `tests/${name}.${name.startsWith("project-") || ["interface-polish-browser", "dialog-selection-browser", "settings-compact-browser", "workspace-followup-browser", "controls-finance-browser", "press-feedback-browser", "back-navigation-browser", "settings-data-browser", "finance-scroll-browser", "backup-race-browser", "backup-reminder-browser", "phone-layout-browser", "task-interaction-browser", "workflow-polish-browser", "color-latency-browser", "color-selection-focus-browser", "personal-project-rename-browser"].includes(name) ? "mjs" : "cjs"}`,
-        ],
+        [`tests/${name}.${existsSync(`tests/${name}.mjs`) ? "mjs" : "cjs"}`],
         {
           stdio: "inherit",
           env: {

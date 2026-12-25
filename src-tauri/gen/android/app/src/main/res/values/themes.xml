@@ -12,4 +12,38 @@
       <item name="android:windowMinWidthMajor">88%</item>
       <item name="android:windowMinWidthMinor">88%</item>
     </style>
+    <!-- Date and time pickers opened from the widgets: Orvim's surface and accent,
+         whatever the phone's own light or dark setting is. -->
+    <style name="Orvim.Picker.Dark" parent="@android:style/Theme.Material.Dialog.Alert">
+      <item name="android:colorBackground">#1c2025</item>
+      <item name="android:colorBackgroundFloating" tools:targetApi="23">#1c2025</item>
+      <!-- As wide as the calendar, so that its header reaches both edges. -->
+      <item name="android:windowMinWidthMajor">0dp</item>
+      <item name="android:windowMinWidthMinor">0dp</item>
+      <item name="android:dialogCornerRadius" tools:targetApi="28">24dp</item>
+      <item name="android:datePickerStyle">@style/Orvim.DatePicker.Dark</item>
+      <item name="android:timePickerStyle">@style/Orvim.TimePicker.Dark</item>
+    </style>
+    <style name="Orvim.DatePicker.Dark" parent="@android:style/Widget.Material.DatePicker">
+      <item name="android:headerBackground">#2a2f36</item>
+    </style>
+    <style name="Orvim.TimePicker.Dark" parent="@android:style/Widget.Material.TimePicker">
+      <item name="android:headerBackground">#2a2f36</item>
+    </style>
+    <style name="Orvim.Picker.Dark.Sun"><item name="android:colorAccent">#ffca4d</item></style>
+    <style name="Orvim.Picker.Dark.Pine"><item name="android:colorAccent">#68c596</item></style>
+    <style name="Orvim.Picker.Dark.Scarlet"><item name="android:colorAccent">#ff7779</item></style>
+    <style name="Orvim.Picker.Dark.Winter"><item name="android:colorAccent">#82d5f2</item></style>
+    <style name="Orvim.Picker.Light" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+      <item name="android:colorBackground">#ffffff</item>
+      <item name="android:colorBackgroundFloating" tools:targetApi="23">#ffffff</item>
+      <!-- As wide as the calendar, so that its header reaches both edges. -->
+      <item name="android:windowMinWidthMajor">0dp</item>
+      <item name="android:windowMinWidthMinor">0dp</item>
+      <item name="android:dialogCornerRadius" tools:targetApi="28">24dp</item>
+    </style>
+    <style name="Orvim.Picker.Light.Sun"><item name="android:colorAccent">#946000</item></style>
+    <style name="Orvim.Picker.Light.Pine"><item name="android:colorAccent">#166a47</item></style>
+    <style name="Orvim.Picker.Light.Scarlet"><item name="android:colorAccent">#bd292d</item></style>
+    <style name="Orvim.Picker.Light.Winter"><item name="android:colorAccent">#146786</item></style>
 </resources>

@@ -614,7 +614,7 @@
                 type="number"
                 min="0"
                 max="10000"
-                step="50"
+                step="1"
                 placeholder="Не задана"
             /></label>
           </section>
@@ -947,7 +947,7 @@
     ><label class="field"
       >Цель<textarea
         id="project-new-description"
-        maxlength="240"
+        maxlength="10000"
         placeholder="Для чего этот проект?"
       ></textarea></label
     ><label class="field"
@@ -1005,7 +1005,7 @@
       data-user-content
     ></p>
     <p class="aux-note">
-      Задачи и события сохранятся в «Личное». Удаление можно отменить.
+      Задачи и события перейдут в «Задачи без проекта». Удаление можно отменить.
     </p>
     <div class="dialog-actions">
       <button type="button" class="button cursor-interaction" data-close>
@@ -1074,7 +1074,7 @@
         class="text-button cursor-interaction"
         id="water-undo"
       >
-        Отменить
+        Убрать последнюю запись
       </button>
     </div>
     <form class="water-form" id="water-form">
@@ -1393,7 +1393,7 @@
     <label class="field">Название<input id="task-name" required /></label
     ><label class="field"
       >Проект или область<select id="task-context">
-        <option>Личное</option>
+        <option>Задачи без проекта</option>
         <option>Orvim</option>
         <option>Дом</option>
         <option>Поездка</option>
@@ -1463,7 +1463,7 @@
     </div>
     <label class="field"
       >Проект или область<select id="event-context">
-        <option>Личное</option>
+        <option>Задачи без проекта</option>
         <option>Orvim</option>
         <option>Дом</option>
         <option>Поездка</option>
@@ -1602,7 +1602,7 @@
           <i data-lucide="image" aria-hidden="true"></i>
           <span id="archive-cover-choose-label">Добавить обложку</span>
         </button>
-        <small class="subtle">Необязательно · JPEG или PNG до 10 МБ</small>
+        <small class="subtle">Необязательно · любая картинка до 40 МБ</small>
         <button
           type="button"
           class="text-button cursor-interaction"
@@ -1615,7 +1615,7 @@
       <input
         id="archive-cover-file"
         type="file"
-        accept="image/jpeg,image/png"
+        accept="image/*"
         aria-label="Выбрать обложку"
         hidden
       />

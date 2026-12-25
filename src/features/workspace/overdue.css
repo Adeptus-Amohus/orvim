@@ -1,0 +1,59 @@
+#life-os-workspace .overdue-line {
+  justify-self: start;
+  align-self: flex-start;
+  margin: 0 0 10px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--lo-accent-soft);
+  color: var(--lo-accent-text);
+  font-size: 12px;
+  font-weight: 650;
+}
+#life-os-workspace .overdue-line[hidden],
+#life-os-workspace .overdue-line:has(+ #task-list[hidden]),
+#life-os-workspace .overdue-toggle[hidden] {
+  display: none;
+}
+#life-os-workspace .overdue-dialog {
+  width: min(520px, 100%);
+}
+#life-os-workspace .overdue-list {
+  display: grid;
+  margin: 6px 0 14px;
+}
+#life-os-workspace .overdue-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--lo-line);
+}
+#life-os-workspace .overdue-choice {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  cursor: pointer;
+}
+#life-os-workspace .overdue-choice input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  margin: 0;
+  accent-color: var(--lo-accent);
+}
+#life-os-workspace .overdue-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+#life-os-workspace .overdue-name {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace .overdue-done {
+  flex: none;
+}

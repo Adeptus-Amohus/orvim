@@ -3,9 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath:
-      process.env.CHROME_PATH ||
-      "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const errors = [];
@@ -29,9 +27,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         await page
           .locator("#lan-settings")
           .evaluate((e) => (e.closest("details").open = true));
-        await page
-          .locator(".backup-card")
-          .evaluate((e) => (e.closest("details").open = true));
+        await page.locator("#save-protected-backup").evaluate((e) => {
+          for (let at = e; at; at = at.parentElement)
+            if (at.localName === "details") at.open = true;
+        });
         await page.evaluate(() => {
           window.testLan();
           window.lanCalls = [];
@@ -107,8 +106,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         checks++;
         assert(await page.locator("#save-protected-backup").isVisible());
         checks++;
-        assert(await page.locator("#export-csv").isVisible());
-        checks++;
         assert.equal(await page.locator("#backup-download").isVisible(), false);
         checks++;
         await page.locator("#lan-add-device").click();
@@ -179,18 +176,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         await page.locator("#save-protected-backup").click();
         assert(await page.locator("#protected-backup-dialog").isVisible());
         checks++;
+        // Closing a window opened from the settings leads back to them.
         await page.locator("#protected-backup-dialog .close").click();
-        await page
-          .locator('[data-open="settings-dialog"]:visible')
-          .first()
-          .click();
+        await page.locator("#settings-dialog").waitFor({ timeout: 2000 });
         await page.locator('[data-settings-tab="data"]').click();
-        await page.locator(".backup-formats > summary").click();
-        assert(await page.locator("#backup-download").isVisible());
-        checks++;
-        assert(await page.locator("#backup-file").isVisible());
-        checks++;
-        await page.locator(".backup-formats > summary").click();
         assert(
           await page
             .locator("#settings-dialog .dialog")

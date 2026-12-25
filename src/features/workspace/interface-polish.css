@@ -535,7 +535,7 @@
 }
 #life-os-workspace .collection-delete-from-editor {
   margin-right: auto;
-  color: var(--lo-danger, #b52f3b);
+  color: light-dark(#a83132, #ff9295);
 }
 #life-os-workspace .thought-feed-capture-footer {
   justify-content: flex-start;
@@ -600,12 +600,53 @@
 }
 #life-os-workspace .finance-journal-hero {
   position: relative;
-  padding-right: 52px;
+  padding-right: 112px;
 }
-#life-os-workspace .finance-manage-accounts {
+#life-os-workspace .finance-accounts-panel:not([hidden]) {
+  display: grid;
+  gap: 10px;
+}
+#life-os-workspace .finance-accounts-panel > p {
+  margin: 0;
+}
+#life-os-workspace .finance-accounts-panel > .finance-manage-accounts {
+  justify-self: start;
+}
+#life-os-workspace .finance-other-currencies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#life-os-workspace .finance-accounts-toggle[hidden] {
+  display: none;
+}
+#life-os-workspace .finance-accounts-toggle > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#life-os-workspace .finance-accounts-toggle > svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+}
+#life-os-workspace .finance-accounts-toggle[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+#life-os-workspace .finance-accounts-toggle[data-chosen="true"] {
+  border-color: var(--lo-accent);
+  color: var(--lo-accent-text);
+}
+#life-os-workspace .finance-accounts-toggle:not([hidden]) {
+  max-width: 104px;
   position: absolute;
   top: 0;
   right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 #life-os-workspace .finance-search-bar {
   display: grid;
@@ -762,7 +803,10 @@
 }
 #life-os-workspace
   .backup-card
-  > .settings-action-row:has(+ .backup-restore-preview) {
+  > .settings-action-row:is(
+    :has(+ .backup-restore-preview),
+    :not(:has(~ .settings-action-row))
+  ) {
   border-bottom: 0;
 }
 /* A stationary frame prevents scrolled text touching the field boundary. */
@@ -864,6 +908,14 @@
   scrollbar-gutter: stable;
   overscroll-behavior-y: auto;
   overflow-anchor: none;
+}
+/* Nothing recorded at all: a compact note. An empty period keeps the usual
+   height so the page does not jump while periods are switched. */
+#life-os-workspace .finance-journal-history[data-empty="all"] {
+  block-size: auto;
+}
+#life-os-workspace .finance-journal-history[data-empty="period"] {
+  display: grid;
 }
 #life-os-workspace .finance-journal-day {
   position: sticky;
@@ -1054,7 +1106,7 @@
   font-size: 14px;
 }
 #life-os-workspace .workflow-final input[type="checkbox"] {
-  appearance: auto;
+  border-radius: 6px;
   width: 18px;
   height: 18px;
   min-height: 18px;

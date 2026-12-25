@@ -1,4 +1,14 @@
-import { proposedSnapshot, editableCollections, localDay } from "./changes.js";
+import { errorText } from "./ui-language.js";
+import { collectionSettings } from "./collection-settings.js";
+import { countedWord, moneyText, numberFormat } from "./formatters.js";
+import {
+  proposedSnapshot,
+  editableCollections,
+  localDay,
+  personalProject,
+} from "./changes.js";
+import { makeCover } from "./cover-image.js";
+import { searchable } from "./search-highlight.js";
 import {
   lifeSettings,
   personalDay,
@@ -435,6 +445,20 @@ export function installAssistant(ctx, ui) {
     "Выбрать весь раздел": "Select the entire section",
     "Включая записи, которые появятся позже": "Including future records",
     "Копировать сообщение": "Copy message",
+    Вы: "You",
+    "Применить изменения": "Apply changes",
+    "Сохранено · проверено в базе": "Saved · verified in the database",
+    "без даты": "no date",
+    Да: "Yes",
+    Нет: "No",
+    Текст: "Text",
+    Закреплено: "Pinned",
+    Тема: "Topic",
+    Жанр: "Genre",
+    "Часы сна": "Hours of sleep",
+    "Вода, мл": "Water, ml",
+    "Начальное значение": "Starting value",
+    "Вид операции": "Transaction type",
     "ИИ помощник": "AI assistant",
     "Готовит ответ…": "Preparing a reply…",
     Повторить: "Retry",
@@ -445,6 +469,19 @@ export function installAssistant(ctx, ui) {
     "Ничего не найдено. Попробуйте другой запрос.":
       "Nothing found. Try a different search.",
   });
+  // Records are shown as everywhere else: «24 дек.» and «1,3».
+  const dayName = (value) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? ctx.datedLabel(value)
+      : String(value ?? "");
+  const plainNumber = (value) =>
+    value == null
+      ? "—"
+      : numberFormat(ctx.displayLocale(), { maximumFractionDigits: 2 }).format(
+          value,
+        );
+  const foodAmounts = (food) =>
+    `${plainNumber(food.calories)} ккал · Б ${plainNumber(food.protein)} / Ж ${plainNumber(food.fat)} / У ${plainNumber(food.carbs)} г`;
   const fieldNames = {
     description: "Описание",
     body: "Текст",
@@ -483,11 +520,23 @@ export function installAssistant(ctx, ui) {
     coverUrl: "Обложка по ссылке",
     coverQuery: "Поиск обложки",
     kind: "Тип записи",
+    genre: "Жанр",
+    topic: "Тема",
+    pinned: "Закреплено",
+    count: "Шаги",
+    type: "Вид операции",
+    accountKey: "Счёт",
+    toAccountKey: "На счёт",
   };
   const fieldOrder = [
       "title",
       "name",
       "context",
+      "type",
+      "amount",
+      "category",
+      "accountKey",
+      "toAccountKey",
       "date",
       "start",
       "end",
@@ -503,7 +552,68 @@ export function installAssistant(ctx, ui) {
       scarlet: "Алый",
       winter: "Зимний синий",
       neutral: "Нейтральный",
+    },
+    codeNames = {
+      tone: toneNames,
+      type: { income: "Доход", expense: "Расход", transfer: "Перевод" },
+      kind: {
+        book: "Книга",
+        film: "Фильм",
+        anime: "Аниме",
+        game: "Игра",
+        material: "Материал",
+      },
+      status: { planned: "План", active: "В работе", done: "Готово" },
     };
+  // One line made of the app's words, which follow the language, and of the
+  // person's own words, which stay as they are.
+  const own = (text) => ({ own: String(text) });
+  function line(tag, className, parts) {
+    const node = make(tag, className);
+    for (const part of parts)
+      if (part.own === undefined) node.append(part);
+      else {
+        const text = make("span", "", part.own);
+        text.dataset.userContent = "true";
+        node.append(text);
+      }
+    return node;
+  }
+  /** The record as people know it: by its name, otherwise its sum or day. */
+  function recordName(collection, record) {
+    if (record.name || record.title) return own(record.name || record.title);
+    if (collection === "financeLogs" && record.amount && record.currency)
+      return moneyText(record.amount, record.currency, ctx.displayLocale());
+    if (collection === "waterLogs" && record.ml)
+      return plainNumber(record.ml) + " мл";
+    return record.date ? dayName(record.date) : "Новая запись";
+  }
+  /** A value of a proposed record in words instead of its stored code. */
+  function proposedValue(change, key, record, data) {
+    const value = record[key];
+    if (typeof value === "boolean") return value ? "Да" : "Нет";
+    if (value == null || (value === "" && key !== "date")) return "—";
+    if (key === "date") return value === "" ? "без даты" : dayName(value);
+    if (key === "amount" && record.currency)
+      return moneyText(value, record.currency, ctx.displayLocale());
+    if (typeof value === "number") return plainNumber(value);
+    if (key === "status" && change.collection === "archiveItems") {
+      const stage = collectionSettings(data, record.category).statuses.find(
+        (status) => status.id === value,
+      );
+      if (stage) return stage.label;
+    }
+    if (key === "accountKey" || key === "toAccountKey") {
+      const account = data.uiPreferences?.financeAccounts?.find(
+        (row) => row.key === value,
+      );
+      return own(account?.name || value);
+    }
+    if (codeNames[key]?.[value]) return codeNames[key][value];
+    return ["category", "unit"].includes(key) || value === personalProject
+      ? String(value)
+      : own(value);
+  }
   const prefs = () => ctx.extraState.uiPreferences;
   // Keep the user's explicit selection across openings and app restarts.
   let sessionSelection = structuredClone(prefs().aiSelection || {});
@@ -854,7 +964,7 @@ export function installAssistant(ctx, ui) {
               : (row.name ||
                   row.title ||
                   row.date ||
-                  new Date(row.at).toLocaleString()) +
+                  new Date(row.at).toLocaleString(ctx.displayLocale())) +
                 (kind === "projectTasks" ? " + задачи" : ""),
         });
       }
@@ -910,7 +1020,7 @@ export function installAssistant(ctx, ui) {
             row.name ||
               row.title ||
               row.date ||
-              new Date(row.at).toLocaleString(),
+              new Date(row.at).toLocaleString(ctx.displayLocale()),
           ),
         );
         for (const [key, label] of Object.entries(fieldNames))
@@ -945,7 +1055,7 @@ export function installAssistant(ctx, ui) {
     const data = ctx.snapshotData(),
       items = data[key] || [],
       ids = selection()[kind] || [],
-      query = $("#ai-context-search").value.trim().toLocaleLowerCase();
+      query = searchable($("#ai-context-search").value.trim());
     const host = $("#ai-context-items");
     host.replaceChildren();
     const other = !primarySources.includes(kind);
@@ -1007,14 +1117,24 @@ export function installAssistant(ctx, ui) {
     if (items.length)
       add("*", "Выбрать весь раздел", "Включая записи, которые появятся позже");
     const found = items.filter((item) =>
-      JSON.stringify([item.name, item.title, item.body, item.date])
-        .toLocaleLowerCase()
-        .includes(query),
+      searchable(
+        [item.name, item.title, item.body, item.date].filter(Boolean).join(" "),
+      ).includes(query),
     );
     for (const item of found.slice(0, 150)) {
       const subtitle =
         kind === "projectTasks"
-          ? `${data.tasks.filter((task) => task.context === item.name).length} задач · ${data.events.filter((event) => event.context === item.name).length} событий`
+          ? [
+              [data.tasks, "задача", "задачи", "задач"],
+              [data.events, "событие", "события", "событий"],
+            ]
+              .map(([rows, ...forms]) => {
+                const count = rows.filter(
+                  (row) => row.context === item.name,
+                ).length;
+                return count + " " + countedWord(count, ...forms);
+              })
+              .join(" · ")
           : [
               item.category || item.context,
               item.date,
@@ -1030,7 +1150,7 @@ export function installAssistant(ctx, ui) {
         item.name ||
           item.title ||
           item.date ||
-          new Date(item.at).toLocaleString(),
+          new Date(item.at).toLocaleString(ctx.displayLocale()),
         subtitle,
       );
     }
@@ -1095,7 +1215,7 @@ export function installAssistant(ctx, ui) {
       await services.flush();
       contextNotice("Набор «" + name + "» сохранён.");
     } catch (error) {
-      contextNotice("Набор не записан: " + String(error), true);
+      contextNotice("Набор не записан: " + errorText(error), true);
     }
   });
   listen($("#ai-context-preset"), "change", () => {
@@ -1116,7 +1236,6 @@ export function installAssistant(ctx, ui) {
     };
     const item = make("article", "ai-message");
     item.dataset.role = role;
-    item.dataset.userContent = "true";
     if (record.id) item.dataset.messageId = record.id;
     const header = make("div", "ai-message-header");
     header.append(make("strong", "", role === "user" ? "Вы" : "ИИ помощник"));
@@ -1135,6 +1254,7 @@ export function installAssistant(ctx, ui) {
     copy.setAttribute("aria-label", "Копировать сообщение");
     header.append(copy);
     const body = make("div", "ai-markdown");
+    body.dataset.userContent = "true";
     if (role === "user") body.textContent = text;
     else renderAssistantMarkdown(body, text, services.openExternal);
     item.append(header, body);
@@ -1258,6 +1378,23 @@ export function installAssistant(ctx, ui) {
     if (!busy) form.requestSubmit();
   });
   let proposalRun = 0;
+  /** «Недостаточно средств на счёте…» helps; «Некорректные записи: tasks»
+   * does not, so people read what to do instead. */
+  function checkProposal(preview) {
+    try {
+      ctx.validateBackup({
+        format: "life-os-backup",
+        schemaVersion: 1,
+        ...preview,
+      });
+    } catch (cause) {
+      if (!/^(Некорректн|Повторяющиеся)/.test(cause.message)) throw cause;
+      throw Error(
+        "В предложении ИИ не хватает данных. Ничего не изменено: повторите запрос или уточните его.",
+        { cause },
+      );
+    }
+  }
   async function showChanges(
     changes,
     cachedCovers = new Map(),
@@ -1272,11 +1409,7 @@ export function installAssistant(ctx, ui) {
     const before = structuredClone(ctx.documentSnapshot()),
       coverData = new Map(cachedCovers);
     let preview = proposedSnapshot(before, changes, coverData);
-    ctx.validateBackup({
-      format: "life-os-backup",
-      schemaVersion: 1,
-      ...preview,
-    });
+    checkProposal(preview);
     let requested = 0;
     for (const [index, change] of changes.entries()) {
       if (
@@ -1327,25 +1460,9 @@ export function installAssistant(ctx, ui) {
           !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(image)
         )
           throw Error("Сервис не вернул подходящую обложку.");
-        if (image.startsWith("data:image/webp")) {
-          const bitmap = await createImageBitmap(
-            await (await fetch(image)).blob(),
-          );
-          try {
-            if (bitmap.width * bitmap.height > 20000000)
-              throw Error("Изображение обложки слишком большое.");
-            const canvas = document.createElement("canvas"),
-              ratio = Math.min(1, 1200 / Math.max(bitmap.width, bitmap.height));
-            canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
-            canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
-            canvas
-              .getContext("2d")
-              .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-            image = canvas.toDataURL("image/jpeg", 0.9);
-          } finally {
-            bitmap.close();
-          }
-        }
+        // A full-size scan from a catalogue would weigh down every save.
+        if (image.startsWith("data:image/webp") || image.length > 700_000)
+          image = await makeCover(image);
         coverData.set(index, { ...result, image });
       } catch (error) {
         coverData.set(index, { error: String(error.message || error) });
@@ -1353,11 +1470,7 @@ export function installAssistant(ctx, ui) {
     }
     if (run !== proposalRun || disposed) return;
     preview = proposedSnapshot(before, changes, coverData);
-    ctx.validateBackup({
-      format: "life-os-backup",
-      schemaVersion: 1,
-      ...preview,
-    });
+    checkProposal(preview);
     panel.replaceChildren();
     pending = {
       changes,
@@ -1379,51 +1492,49 @@ export function installAssistant(ctx, ui) {
       );
     for (const [index, change] of changes.entries()) {
       const values = change.data ? JSON.parse(change.data) : {},
-        row = make("div", "ai-change");
-      row.dataset.userContent = "true";
+        row = make("div", "ai-change"),
+        // Sleep and steps are one record a day, found by the day itself.
+        byDay = ["sleepLogs", "stepLogs"].includes(change.collection),
+        target = byDay ? change.id || values.date : change.id,
+        previous =
+          target == null
+            ? null
+            : before.data[change.collection]?.find(
+                (item) => item[byDay ? "date" : "id"] === target,
+              ),
+        record = { ...previous, ...values };
       row.append(
-        make(
-          "strong",
-          "",
-          (change.operation === "delete" ? "Удалить" : "Сохранить") +
-            " · " +
-            (labels[change.collection] || change.collection) +
-            " · " +
-            (values.name ||
-              values.title ||
-              (change.id == null
-                ? "Новая запись"
-                : before.data[change.collection]?.find((item) =>
-                    ["sleepLogs", "stepLogs"].includes(change.collection)
-                      ? item.date === change.id
-                      : item.id === change.id,
-                  )?.[
-                    [
-                      "projects",
-                      "exercises",
-                      "workouts",
-                      "archiveItems",
-                      "trainingGoals",
-                    ].includes(change.collection)
-                      ? "name"
-                      : "title"
-                  ] || change.id)),
-        ),
+        line("strong", "", [
+          change.operation === "delete"
+            ? "Удалить"
+            : previous
+              ? "Изменить"
+              : "Добавить",
+          " · ",
+          labels[change.collection] || change.collection,
+          " · ",
+          recordName(change.collection, previous || record),
+        ]),
       );
       if (change.collection === "foodLogs" && change.operation === "upsert") {
-        const previous = before.data.foodLogs.find(
-          (item) => item.id === change.id,
-        );
         const food = preview.data.foodLogs.find(
           (item) => item.id === change.id,
         ) || { ...previous, ...values };
         const moment = foodRecordDateTime(food);
         row.append(
-          make(
-            "div",
-            "ai-food-amount",
-            `${food.date || "Дата не указана"}${moment.time ? (moment.date === food.date ? ` ${moment.time}` : ` · ${moment.date} ${moment.time}`) : ""} · ${food.calories ?? "—"} ккал · Б ${food.protein ?? "—"} / Ж ${food.fat ?? "—"} / У ${food.carbs ?? "—"} г`,
-          ),
+          line("div", "ai-food-amount", [
+            ...(previous && previous.name !== food.name
+              ? [own(food.name), " · "]
+              : []),
+            dayName(food.date) || "Дата не указана",
+            moment.time
+              ? moment.date === food.date
+                ? ` ${moment.time}`
+                : ` · ${dayName(moment.date)} ${moment.time}`
+              : "",
+            " · ",
+            foodAmounts(food),
+          ]),
         );
         const macroCalories =
           4 * Number(food.protein || 0) +
@@ -1493,33 +1604,41 @@ export function installAssistant(ctx, ui) {
             "Обложка не добавлена: " + cover.error,
           ),
         );
-      if (change.collection !== "foodLogs")
+      // The heading already names a deleted record; its day tells it from others.
+      const facts = Object.keys(
+        change.operation !== "delete"
+          ? values
+          : record.date && (record.name || record.title || record.amount)
+            ? { date: record.date }
+            : {},
+      )
+        .filter(
+          (key) =>
+            !["ratingMax", record.amount ? "currency" : ""].includes(key) &&
+            // Empty fields say nothing, unless something is being cleared.
+            (key === "date" ||
+              ![undefined, null, ""].includes(record[key]) ||
+              Boolean(previous?.[key])),
+        )
+        .sort(
+          (a, b) =>
+            (fieldOrder.indexOf(a) + 1 || 99) -
+            (fieldOrder.indexOf(b) + 1 || 99),
+        );
+      if (
+        facts.length &&
+        !(change.collection === "foodLogs" && change.operation === "upsert")
+      )
         row.append(
-          make(
+          line(
             "small",
             "",
-            Object.entries(values)
-              .sort(
-                ([a], [b]) =>
-                  (fieldOrder.indexOf(a) + 1 || 99) -
-                  (fieldOrder.indexOf(b) + 1 || 99),
-              )
-              .filter(([key, value]) => value !== "" || key === "date")
-              .map(
-                ([key, value]) =>
-                  (fieldNames[key] || key) +
-                  ": " +
-                  (typeof value === "boolean"
-                    ? value
-                      ? "Да"
-                      : "Нет"
-                    : key === "tone"
-                      ? toneNames[value] || String(value)
-                      : key === "date" && value === ""
-                        ? "без даты"
-                        : String(value)),
-              )
-              .join(" · "),
+            facts.flatMap((key, place) => [
+              ...(place ? [" · "] : []),
+              fieldNames[key] || key,
+              ": ",
+              proposedValue(change, key, record, before.data),
+            ]),
           ),
         );
       panel.append(row);
@@ -1549,14 +1668,19 @@ export function installAssistant(ctx, ui) {
             plan.changes,
             plan.coverData,
           );
-          ctx.validateBackup({
-            format: "life-os-backup",
-            schemaVersion: 1,
-            ...fresh,
-          });
+          checkProposal(fresh);
+          const untouched = structuredClone(ctx.documentSnapshot());
           ctx.applyDocument(fresh);
           ctx.persistState();
-          await services.flush();
+          try {
+            await services.flush();
+          } catch (error) {
+            // Left in memory, a refused record would stop every later save, and
+            // the next press would add it once more.
+            ctx.applyDocument(untouched);
+            ctx.persistState();
+            throw error;
+          }
           let stored = null;
           let verificationFailed = false;
           if (services.readDocument) {
@@ -1568,19 +1692,17 @@ export function installAssistant(ctx, ui) {
           }
           pending = null;
           panel.replaceChildren();
-          const beforeFood = plan.before.data.foodLogs || [];
-          const expectedFood = (plan.preview.data.foodLogs || []).filter(
-            (item) => {
-              const old = beforeFood.find((row) => row.id === item.id);
-              return !old || JSON.stringify(old) !== JSON.stringify(item);
-            },
-          );
+          // Compared with what was applied: the preview has an earlier time of
+          // the meal, so nothing would ever match it.
+          const beforeFood = plan.before.data.foodLogs || [],
+            appliedFood = fresh.data.foodLogs || [];
+          const expectedFood = appliedFood.filter((item) => {
+            const old = beforeFood.find((row) => row.id === item.id);
+            return !old || JSON.stringify(old) !== JSON.stringify(item);
+          });
           if (plan.changes.some((change) => change.collection === "foodLogs")) {
             const removed = beforeFood.filter(
-              (item) =>
-                !(plan.preview.data.foodLogs || []).some(
-                  (row) => row.id === item.id,
-                ),
+              (item) => !appliedFood.some((row) => row.id === item.id),
             );
             const savedRows = Array.isArray(stored?.data?.foodLogs)
               ? stored.data.foodLogs
@@ -1618,19 +1740,25 @@ export function installAssistant(ctx, ui) {
             );
             for (const item of confirmed)
               panel.append(
-                make(
-                  "p",
-                  "ai-food-amount",
-                  `${item.date} · ${item.name} · ${item.calories} ккал · Б ${item.protein} / Ж ${item.fat} / У ${item.carbs} г`,
-                ),
+                line("p", "ai-food-amount", [
+                  dayName(item.date),
+                  " · ",
+                  own(item.name),
+                  " · ",
+                  foodAmounts(item),
+                ]),
               );
             for (const item of removed)
               panel.append(
-                make(
-                  "p",
-                  "ai-food-amount",
-                  `Удалено · ${item.date} · ${item.name} · ${item.calories} ккал`,
-                ),
+                line("p", "ai-food-amount", [
+                  "Удалено",
+                  " · ",
+                  dayName(item.date),
+                  " · ",
+                  own(item.name),
+                  " · ",
+                  plainNumber(item.calories) + " ккал",
+                ]),
               );
             panel.append(
               make(
@@ -1680,7 +1808,7 @@ export function installAssistant(ctx, ui) {
                   panel.hidden = true;
                   status("Изменения ИИ отменены.");
                 } catch (error) {
-                  status(String(error), true);
+                  status(errorText(error), true);
                 }
               },
               "text-button",
@@ -1701,7 +1829,7 @@ export function installAssistant(ctx, ui) {
             }
           }
         } catch (error) {
-          status(String(error), true);
+          status(errorText(error), true);
         } finally {
           setBusy(false);
           apply.disabled = false;
@@ -1834,7 +1962,7 @@ export function installAssistant(ctx, ui) {
       scrollChat();
     } catch (error) {
       if (run.cancelled || disposed || activeRequest !== run) return;
-      const message = String(error);
+      const message = errorText(error);
       if (sent) {
         showChanges([]);
         sent.error = message;

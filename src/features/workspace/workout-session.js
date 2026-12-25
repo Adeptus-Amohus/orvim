@@ -207,7 +207,8 @@ export function installWorkoutSession(ctx, changed) {
         if (!selected) return;
         const sets = ensureSets(current, selected);
         sets[index].value = input.value === "" ? null : Number(input.value);
-        if (sets[index].value === null && sets[index].done) {
+        const undone = sets[index].value === null && sets[index].done;
+        if (undone) {
           sets[index].done = false;
           delete sets[index].completedAt;
         }
@@ -217,7 +218,7 @@ export function installWorkoutSession(ctx, changed) {
         selected.value = actual.length ? Math.max(...actual) : null;
         selected.done = sets.every((s) => s.done);
         current.done = current.entries.every((e) => e.done);
-        changed(current, false, true);
+        changed(current, false, !undone);
       };
       listen(input, "change", commit);
       listen(input, "keydown", (event) => {

@@ -238,9 +238,19 @@ const pointer = (node, type, x, y = 10, pointerType = "touch") => {
       $(".training-rest [role=status]").textContent === "Можно продолжать",
       "Timer reports completion",
     );
+    now += 59000;
+    ticks.forEach((fn) => fn());
+    check(
+      !$(".training-rest").hidden,
+      "The finished timer is still there for a minute",
+    );
+    now += 2000;
+    ticks.forEach((fn) => fn());
+    check($(".training-rest").hidden, "Then it leaves the screen by itself");
     click(all("#training-results-dialog .training-set-row .task-check")[1]);
     check(
-      $(".training-rest .rest-ring-value").textContent === "0:30",
+      !$(".training-rest").hidden &&
+        $(".training-rest .rest-ring-value").textContent === "0:30",
       "Next completed set restarts the same timer",
     );
     click(all("#training-results-dialog .training-set-row .task-check")[2]);
@@ -363,6 +373,7 @@ const pointer = (node, type, x, y = 10, pointerType = "touch") => {
     click("#training-results-dialog .close");
     const strip = $("#training-days");
     Object.defineProperty(strip, "clientWidth", { value: 300 });
+    Object.defineProperty(strip, "scrollWidth", { value: 2272 });
     const geometry = () =>
       all("#training-days .training-day").forEach((n, i) => {
         Object.defineProperty(n, "offsetLeft", {
@@ -445,4 +456,3 @@ const pointer = (node, type, x, y = 10, pointerType = "touch") => {
   console.error(error);
   process.exitCode = 1;
 });
-

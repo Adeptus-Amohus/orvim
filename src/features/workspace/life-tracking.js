@@ -1,3 +1,4 @@
+import { countedWord, numberFormat } from "./formatters.js";
 import {
   lifeSettings,
   personalDay,
@@ -12,7 +13,12 @@ export function installLifeTracking(ctx) {
   const { $, make, action, listen } = ctx;
   const data = () => ctx.extraState,
     prefs = () => lifeSettings(data()),
-    today = () => personalDay(Date.now(), data());
+    today = () => personalDay(Date.now(), data()),
+    // 81.7 → «81,7» in Russian.
+    kilos = (value) =>
+      numberFormat(ctx.displayLocale(), { maximumFractionDigits: 2 }).format(
+        value,
+      );
   const overlays = [];
   function dialog(id, title) {
     const overlay = make("div", "overlay");
@@ -25,16 +31,14 @@ export function installLifeTracking(ctx) {
     body.setAttribute("aria-labelledby", id + "-title");
     const h = make("h2", "", title);
     h.id = id + "-title";
-    const close = action("×", ctx.closeDialog, "close");
+    const close = action("×", ctx.dismissDialog, "close");
     close.setAttribute("aria-label", "Закрыть");
     head.append(h, close);
     body.append(head);
     overlay.append(body);
     ctx.root.append(overlay);
     overlays.push(overlay);
-    listen(overlay, "click", (e) => {
-      if (e.target === overlay) ctx.closeDialog();
-    });
+    ctx.installBackdropClose(overlay);
     return body;
   }
   function field(host, label, id, type = "text", value = "") {
@@ -72,15 +76,17 @@ export function installLifeTracking(ctx) {
     ctx.refreshHomeStatus();
     render();
   }
-  function remove(kind, id) {
-    const list = data()[kind],
-      item = list.find((r) => r.id === id);
-    if (!item) return;
-    list.splice(list.indexOf(item), 1);
+  // "repaint" draws the open window: both the deletion and its undo show there.
+  function remove(kind, id, repaint) {
+    const index = data()[kind].findIndex((r) => r.id === id);
+    if (index < 0) return;
+    const [item] = data()[kind].splice(index, 1);
     commit();
+    repaint();
     ctx.notify("Запись удалена", () => {
-      list.push(item);
+      data()[kind].splice(index, 0, item);
       commit();
+      repaint();
     });
   }
   const settings = dialog(
@@ -242,6 +248,8 @@ export function installLifeTracking(ctx) {
         ),
       );
     editingWeight = null;
+    // The next weight is today's again, not of the corrected day.
+    if (row) weightDate.value = today();
     kg.value = "";
     commit();
     paintWeight();
@@ -265,7 +273,7 @@ export function installLifeTracking(ctx) {
       make(
         "p",
         "life-tracking-value",
-        series.last === null ? "Пока нет записей" : series.last + " кг",
+        series.last === null ? "Пока нет записей" : kilos(series.last) + " кг",
       ),
     );
     if (series.change !== null)
@@ -273,9 +281,18 @@ export function installLifeTracking(ctx) {
         make(
           "small",
           "aux-note",
-          (series.change > 0 ? "+" : "") +
-            series.change +
+          (series.change > 0 ? "+" : series.change < 0 ? "−" : "") +
+            kilos(Math.abs(series.change)) +
             " кг за выбранный период",
+        ),
+        make(
+          "small",
+          "aux-note",
+          "Самый низкий " +
+            kilos(Math.min(...series.points.map((p) => p.kg))) +
+            " кг · самый высокий " +
+            kilos(Math.max(...series.points.map((p) => p.kg))) +
+            " кг",
         ),
       );
     if (series.points.length > 1) {
@@ -286,7 +303,9 @@ export function installLifeTracking(ctx) {
       svg.setAttribute(
         "aria-label",
         "Изменение веса: " +
-          series.points.map((p) => p.date + " — " + p.kg + " кг").join(", "),
+          series.points
+            .map((p) => p.date + " — " + kilos(p.kg) + " кг")
+            .join(", "),
       );
       const min = series.points.reduce((n, p) => Math.min(n, p.kg), Infinity),
         max = series.points.reduce((n, p) => Math.max(n, p.kg), -Infinity),
@@ -320,7 +339,7 @@ export function installLifeTracking(ctx) {
     for (const row of recent.slice(0, 60)) {
       const line = make("div", "life-tracking-row"),
         edit = action(
-          ctx.shortDate(row.date) + " · " + row.kg + " кг",
+          ctx.shortDate(row.date) + " · " + kilos(row.kg) + " кг",
           () => {
             editingWeight = row.id;
             weightDate.value = row.date;
@@ -331,10 +350,7 @@ export function installLifeTracking(ctx) {
         ),
         del = action(
           "Удалить",
-          () => {
-            remove("weightLogs", row.id);
-            paintWeight();
-          },
+          () => remove("weightLogs", row.id, paintWeight),
           "text-button",
         );
       line.append(edit, del);
@@ -520,10 +536,7 @@ export function installLifeTracking(ctx) {
       line.append(
         action(
           "Удалить",
-          () => {
-            remove("illnessLogs", row.id);
-            paintIllness();
-          },
+          () => remove("illnessLogs", row.id, paintIllness),
           "text-button",
         ),
       );
@@ -585,12 +598,12 @@ export function installLifeTracking(ctx) {
       (p.personalDay.enabled ? p.personalDay.start : "00:00") +
       " · питание, сон, шаги и тренировки";
     weightCard.hidden = !p.weight;
-    const latestWeight = weightSeries(data());
+    const latestWeight = weightSeries(data(), null, today());
     weightCard.textContent =
       "Вес · " +
       (latestWeight.last === null
         ? "добавить запись"
-        : latestWeight.last + " кг · график и записи");
+        : kilos(latestWeight.last) + " кг · график и записи");
     renderHome();
     nutritionNotice.hidden = !illnessOnDay(data().illnessLogs, day, today());
     nutritionNotice.textContent =
@@ -642,10 +655,15 @@ export function installLifeTracking(ctx) {
           );
           if (rows[i]) n.textContent = rows[i].name;
         });
-    if (!p.nutrition.calories)
-      $("#life-food-summary").textContent =
-        ctx.foodLogs.filter((r) => ctx.lifeDay(r, "foodLogs") === today())
-          .length + " записей";
+    if (!p.nutrition.calories) {
+      const count = ctx.foodLogs.filter(
+        (r) => ctx.lifeDay(r, "foodLogs") === today(),
+      ).length;
+      const summary = $("#life-food-summary");
+      summary.textContent =
+        count + " " + countedWord(count, "запись", "записи", "записей");
+      summary.nextElementSibling.textContent = "Сегодня";
+    }
     // Stored nutrients remain intact when their display is turned off.
   }
   function renderHome() {

@@ -37,6 +37,16 @@
   font-size: clamp(23px, 2.1vw, 38px);
   overflow-wrap: anywhere;
 }
+#life-os-workspace #life-finance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.7em;
+}
+#life-os-workspace
+  :is([data-position="1"], [data-position="3"])
+  > #life-finance-summary {
+  justify-content: flex-end;
+}
 #life-os-workspace .life-tile small {
   font-size: clamp(11px, 0.85vw, 14px);
 }
@@ -781,6 +791,10 @@
     position: sticky;
     bottom: calc(-18px - env(safe-area-inset-bottom));
     background: var(--lo-surface);
+    /* Frames of the fields reach past their edges on both sides. */
+    box-shadow:
+      -6px 0 0 var(--lo-surface),
+      6px 0 0 var(--lo-surface);
     padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
     margin-bottom: calc(-18px - env(safe-area-inset-bottom));
     z-index: 3;
@@ -795,6 +809,26 @@
   #life-os-workspace .search-results {
     max-height: 55vh;
     max-height: calc(var(--dialog-viewport-height, 100dvh) - 165px);
+  }
+}
+/* The cross of a window is 44 px for a finger. The negative margins keep the
+   height of the head and the width of the title. */
+@media (max-width: 760px), (pointer: coarse) {
+  #life-os-workspace :is(.dialog-head, .rounded-picker-head) > .close {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -8.8px -9px -8.8px -10px;
+  }
+  #life-os-workspace .dialog-head > .db-icon {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -7px;
+  }
+  #life-os-workspace #ai-dialog .dialog-head > .close {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -2.8px -4px;
   }
 }
 @media (max-width: 390px) {

@@ -1,0 +1,5 @@
+<android.widget.LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:baselineAligned="false" android:paddingStart="43dp">
+  <android.widget.FrameLayout android:id="@+id/widget_column_first" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"/>
+  <android.widget.FrameLayout android:id="@+id/widget_column_second" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="3dp"/>
+  <android.widget.FrameLayout android:id="@+id/widget_column_more" android:layout_width="44dp" android:layout_height="wrap_content" android:layout_marginStart="3dp" android:visibility="gone"/>
+</android.widget.LinearLayout>

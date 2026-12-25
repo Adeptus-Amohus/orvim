@@ -162,17 +162,21 @@ function readable(row, change) {
     .join("\n");
 }
 export function syncDifferences(local, incoming, conflicts = []) {
-  const changes = [];
+  const changes = [],
+    conflictsOf = new Map();
+  for (const conflict of conflicts) {
+    const key = conflict.collection + "/" + conflict.uid;
+    if (!conflictsOf.has(key)) conflictsOf.set(key, []);
+    conflictsOf.get(key).push(conflict);
+  }
   function compare(collection, before, after, uid, title) {
-    const related = conflicts.filter(
-      (c) => c.collection === collection && c.uid === uid,
-    );
+    const key = collection + "/" + uid,
+      related = conflictsOf.get(key) || [];
     if (
       !related.length &&
       JSON.stringify(clean(before)) === JSON.stringify(clean(after))
     )
       return;
-    const key = collection + "/" + uid;
     changes.push({
       key,
       collection,

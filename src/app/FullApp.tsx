@@ -7,6 +7,7 @@ import { createWindowCloser } from "./window-close";
 import StartupLoader from "./StartupLoader";
 import {
   interfaceLanguage,
+  errorText,
   interfaceMessage,
 } from "../features/workspace/ui-language.js";
 import { createIconRefresher } from "../features/workspace/refresh-icons";
@@ -38,6 +39,10 @@ import "../features/workspace/controls.css";
 import "../features/workspace/refinements.css";
 import "../features/workspace/approved-finance.css";
 import "../features/workspace/interface-polish.css";
+import "../features/workspace/tutorial.css";
+import "../features/workspace/overdue.css";
+import "../features/workspace/unsaved-changes.css";
+import "../features/workspace/layout-polish.css";
 import "@fontsource/nunito/cyrillic-400.css";
 import "@fontsource/nunito/cyrillic-500.css";
 import "@fontsource/nunito/cyrillic-600.css";
@@ -129,6 +134,8 @@ export default function FullApp() {
         };
         // Opening a window must not replace persisted records with defaults.
         setReady(true);
+        runtime.startTutorialIfNew();
+        runtime.enableOverdueOffer();
         if (isTauri()) {
           if (nativeServices.mobile) {
             let importing = false;
@@ -206,7 +213,8 @@ export default function FullApp() {
             globalThis.window.dispatchEvent(
               new CustomEvent("life-os:notification", { detail: activation }),
             );
-          if (nativeServices.mobile) {
+          const askForNotifications = () => {
+            if (cancelled) return;
             const snapshot = runtime.snapshot(),
               settings = snapshot.data.notificationSettings as Record<
                 string,
@@ -231,10 +239,24 @@ export default function FullApp() {
                 )
                 .catch(() => {});
             }
+          };
+          if (nativeServices.mobile) {
+            // The system prompt would cover the tutorial; ask after it.
+            if (runtime.tutorialOpen())
+              globalThis.window.addEventListener(
+                "orvim:tutorial-closed",
+                askForNotifications,
+                { once: true },
+              );
+            else askForNotifications();
           }
           const window = getCurrentWindow();
           const closeWindow = createWindowCloser({
-            persist: () => persistence.persist(runtime.snapshot()),
+            persist: () => {
+              // Text typed in the last moment is still only in the field.
+              globalThis.window.dispatchEvent(new Event("life-os:pause"));
+              persistence.persist(runtime.snapshot());
+            },
             flush: persistence.flush,
             hideToTray: async () => {
               if (!nativeServices.desktopTray) return false;
@@ -290,7 +312,7 @@ export default function FullApp() {
                       const file = await openFile("backup");
                       if (file) setRecoveryFile(await file.text());
                     } catch (e) {
-                      setError(String(e));
+                      setError(errorText(e));
                     }
                   }}
                 >
@@ -315,7 +337,7 @@ export default function FullApp() {
                       setRecoveryFile(null);
                       setAttempt((value) => value + 1);
                     } catch (e) {
-                      setError(String(e));
+                      setError(errorText(e));
                     } finally {
                       setRecoveryPassword("");
                       setRecovering(false);

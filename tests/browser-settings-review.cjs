@@ -3,9 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath:
-      process.env.CHROME_PATH ||
-      "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const errors = [];
@@ -118,7 +116,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
           .filter({ hasText: "Подтвердить" })
           .click();
         await page
-          .getByText("Error: Synthetic reset refusal", { exact: true })
+          .getByText("Synthetic reset refusal", { exact: true })
           .waitFor();
         assert.deepEqual(await page.evaluate(() => window.wipeSequence), [
           "pause",

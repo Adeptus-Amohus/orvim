@@ -85,6 +85,9 @@ export function analyzeLifePeriod(prompt, now = new Date()) {
     from && until && validStatsRange(from, until)
       ? { period: { from, until }, issue: null }
       : invalid();
+  // Records are in the past: in January "за декабрь" is the last December.
+  const yearOf = (/** @type {number} */ month) =>
+    now.getFullYear() - (month > now.getMonth() + 1 ? 1 : 0);
   const comparing = /сравн|compar/iu.test(text);
   const combine = (/** @type {StatsRange[]} */ periods) => {
     if (!periods.length) return invalid();
@@ -107,12 +110,12 @@ export function analyzeLifePeriod(prompt, now = new Date()) {
   if (shortRange)
     return range(
       validDay(
-        Number(shortRange[3] || shortRange[6] || now.getFullYear()),
+        Number(shortRange[3] || shortRange[6] || yearOf(Number(shortRange[2]))),
         Number(shortRange[2]),
         Number(shortRange[1]),
       ),
       validDay(
-        Number(shortRange[6] || shortRange[3] || now.getFullYear()),
+        Number(shortRange[6] || shortRange[3] || yearOf(Number(shortRange[5]))),
         Number(shortRange[5]),
         Number(shortRange[4]),
       ),
@@ -150,12 +153,12 @@ export function analyzeLifePeriod(prompt, now = new Date()) {
   if (shared)
     return range(
       validDay(
-        Number(shared[4] || now.getFullYear()),
+        Number(shared[4] || yearOf(monthIndex(shared[3]))),
         monthIndex(shared[3]),
         Number(shared[1]),
       ),
       validDay(
-        Number(shared[4] || now.getFullYear()),
+        Number(shared[4] || yearOf(monthIndex(shared[3]))),
         monthIndex(shared[3]),
         Number(shared[2]),
       ),
@@ -175,14 +178,14 @@ export function analyzeLifePeriod(prompt, now = new Date()) {
       m[1]
         ? range(
             validDay(
-              Number(m[3] || now.getFullYear()),
+              Number(m[3] || yearOf(monthIndex(m[2]))),
               monthIndex(m[2]),
               Number(m[1]),
             ),
           ).period
         : statsPeriod(
             "month",
-            String(m[3] || now.getFullYear()) +
+            String(m[3] || yearOf(monthIndex(m[2]))) +
               "-" +
               String(monthIndex(m[2])).padStart(2, "0"),
           ),

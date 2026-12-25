@@ -82,6 +82,27 @@ export function installCollectionSettings(ctx) {
     node.value = value;
     control.append(node);
   };
+  // Statuses become the person's own words, so a new collection gets them in
+  // the language of the interface.
+  const englishStatus = {
+    Хочу: "Want to",
+    Читаю: "Reading",
+    Прочитано: "Read",
+    Смотрю: "Watching",
+    Просмотрено: "Watched",
+    "Не пройдено": "Not played",
+    Играю: "Playing",
+    Пройдено: "Completed",
+    Сохранено: "Saved",
+    "В работе": "In progress",
+    Готово: "Done",
+  };
+  const freshCollection = (name, kind) => {
+    const fresh = defaultCollection(name, kind);
+    for (const status of fresh.statuses)
+      status.label = ctx.translate(status.label, englishStatus[status.label]);
+    return fresh;
+  };
   const form = $("#archive-category-form"),
     settings = make("section", "collection-settings");
   const preset = ctx.fieldControl(
@@ -164,7 +185,7 @@ export function installCollectionSettings(ctx) {
     error,
   );
   form.querySelector(".dialog-actions").before(settings);
-  let draft = defaultCollection("", "material");
+  let draft = freshCollection("", "material");
   function configs() {
     if (!Array.isArray(state.uiPreferences.databaseCollections))
       state.uiPreferences.databaseCollections = [];
@@ -241,7 +262,7 @@ export function installCollectionSettings(ctx) {
   listen(preset.input, "change", () => {
     const kind =
       preset.input.value === "custom" ? "material" : preset.input.value;
-    draft = defaultCollection($("#archive-category-name").value, kind);
+    draft = freshCollection($("#archive-category-name").value, kind);
     if (preset.input.value === "custom") draft.ratingEnabled = true;
     populate();
   });
@@ -252,11 +273,23 @@ export function installCollectionSettings(ctx) {
   function opened(name) {
     draft = structuredClone(
       name
-        ? collectionSettings(state, name)
-        : { ...defaultCollection("", "material"), ratingEnabled: true },
+        ? configs().find((config) => config.name === name) ||
+            freshCollection(name)
+        : { ...freshCollection("", "material"), ratingEnabled: true },
     );
     preset.input.value = name ? draft.kind : "custom";
     populate();
+    // Rows of statuses are drawn anew, so the whole form is compared.
+    const shown = () =>
+        JSON.stringify([
+          draft,
+          $("#archive-category-name").value.trim(),
+          ratingToggle.checked,
+          maximum.input.value,
+          genres.input.value.trim(),
+        ]),
+      openedAs = shown();
+    form.closest(".overlay").hasUnsaved = () => shown() !== openedAs;
   }
   function save(name, oldName) {
     const labels = draft.statuses.map((status) => status.label.trim());

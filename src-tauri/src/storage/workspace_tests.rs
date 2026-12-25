@@ -343,6 +343,101 @@ fn workspace_all_collections_covers_and_settings_survive_restart() {
     assert_eq!(actual.revision, doc.revision);
 }
 #[test]
+fn saving_records_alone_keeps_the_stored_covers() {
+    let file = WorkspaceFile::new();
+    let mut repo = file.open();
+    let mut doc = repo.load_workspace().unwrap();
+    doc.data["archiveItems"] = json!([
+        {"id":10,"name":"Фильм","category":"Фильмы","date":"2026-10-02","rating":5,"review":""},
+        {"id":11,"name":"Книга","category":"Книги","date":"2026-10-03","rating":null,"review":""}
+    ]);
+    doc.data["nextId"] = json!(20);
+    doc.covers = vec![
+        (10, "data:image/png;base64,iVBORw0KGgo=".into()),
+        (11, "data:image/jpeg;base64,/9j/".into()),
+    ];
+    let covers = doc.covers.clone();
+    doc.revision = repo.save_workspace(&doc).unwrap();
+
+    // The interface leaves unchanged pictures out of a small change.
+    doc.covers = vec![];
+    doc.data["archiveItems"][0]["review"] = json!("Заметка");
+    repo.last_backup = None;
+    doc.revision = repo.save_workspace_records(&doc).unwrap();
+    let stored = repo.load_workspace().unwrap();
+    assert_eq!(stored.covers, covers);
+    assert_eq!(stored.data, doc.data);
+    assert_eq!(stored.revision, doc.revision);
+    // The hourly copy must still be complete.
+    let newest = crate::backups::list(&repo.backup_root).unwrap()[0]["name"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let copy = crate::backups::read_snapshot(&repo.backup_root, &newest).unwrap();
+    assert_eq!(copy.covers, covers);
+    assert_eq!(copy.data["archiveItems"], doc.data["archiveItems"]);
+
+    // A record cannot disappear and leave its picture behind.
+    let mut bad = doc.clone();
+    bad.data["archiveItems"].as_array_mut().unwrap().remove(1);
+    assert!(repo.save_workspace_records(&bad).is_err());
+    // Nor can an outdated window overwrite newer data this way.
+    let mut old = doc.clone();
+    old.revision -= 1;
+    assert!(repo.save_workspace_records(&old).is_err());
+    let stored = repo.load_workspace().unwrap();
+    assert_eq!(stored.covers, covers);
+    assert_eq!(stored.data, doc.data);
+    // Removing both together goes the usual way.
+    bad.covers = vec![covers[0].clone()];
+    repo.save_workspace(&bad).unwrap();
+    drop(repo);
+    let stored = file.open().load_workspace().unwrap();
+    assert_eq!(stored.covers, vec![covers[0].clone()]);
+    assert_eq!(stored.data["archiveItems"].as_array().unwrap().len(), 1);
+}
+#[test]
+fn pictures_left_in_place_count_towards_the_size_limit() {
+    let file = WorkspaceFile::new();
+    let mut repo = file.open();
+    let mut doc = repo.load_workspace().unwrap();
+    let picture = format!("data:image/jpeg;base64,{}", "A".repeat(7 * 1024 * 1024));
+    doc.data["archiveItems"] = (1..=14)
+        .map(|id| json!({"id":id,"name":"Фильм","category":"Фильмы","date":"2026-10-02","rating":null,"review":""}))
+        .collect();
+    doc.data["nextId"] = json!(20);
+    doc.covers = (1..=14).map(|id| (id, picture.clone())).collect();
+    doc.revision = repo.save_workspace(&doc).unwrap();
+    // 98 MB of pictures: long notes are too much, a short one still fits.
+    doc.covers = vec![];
+    let before = doc.data.clone();
+    doc.data["thoughts"] = (20..60)
+        .map(|id| json!({"id":id,"title":"Мысль","body":"а".repeat(45_000),"date":"2026-10-02","context":"Личное"}))
+        .collect();
+    doc.data["nextId"] = json!(60);
+    let refused = repo.save_workspace_records(&doc).unwrap_err().to_string();
+    assert!(refused.contains("100 МБ"), "{refused}");
+    doc.data = before;
+    doc.data["archiveItems"][0]["review"] = json!("Заметка");
+    doc.revision = repo.save_workspace_records(&doc).unwrap();
+    // One that grew too large earlier still opens: pictures are removed inside.
+    repo.connection
+        .execute(
+            "INSERT INTO workspace_covers(item_id,source) SELECT 15,source FROM workspace_covers WHERE item_id=1",
+            [],
+        )
+        .unwrap();
+    repo.connection
+        .execute(
+            "INSERT INTO workspace_records(collection,record_key,position,payload) SELECT collection,'15',15,replace(payload,'\"id\":1,','\"id\":15,') FROM workspace_records WHERE collection='archiveItems' AND record_key='1'",
+            [],
+        )
+        .unwrap();
+    let large = repo.load_workspace().unwrap();
+    assert_eq!(large.covers.len(), 15);
+    assert!(repo.save_workspace(&large).is_err());
+}
+#[test]
 fn workspace_rejects_invalid_numbers_and_conflicting_windows_atomically() {
     let file = WorkspaceFile::new();
     let mut repo = file.open();

@@ -332,7 +332,7 @@ function runtime(state) {
     click("#saved-meals-open");
     click("[data-meal-add]");
     check(
-      $("#food-day-total").textContent.includes("1400"),
+      $("#food-day-total").textContent.replace(/\s/g, "").includes("1400"),
       "Updated recipe used for later portions",
     );
     set("#food-day", date.slice(0, 8) + "02", "change");
@@ -369,7 +369,7 @@ function runtime(state) {
       insight
         .all(".insight-value")
         .map((node) => node.textContent)
-        .join("|") === "4.0 / 5|2.0 / 5",
+        .join("|") === "4,0 / 5|2,0 / 5",
       "Sleep comparison uses matched daily energy averages",
     );
     check(

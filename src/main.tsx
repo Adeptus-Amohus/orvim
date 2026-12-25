@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import StartupLoader from "./app/StartupLoader";
+import { startAppearance } from "./features/workspace/start-appearance.js";
 import "./styles/application.css";
 
 const root = document.getElementById("root");
@@ -8,6 +9,10 @@ const root = document.getElementById("root");
 if (!root) {
   throw new Error("The application root element is missing.");
 }
+
+const appearance = startAppearance();
+document.documentElement.dataset.startup = appearance;
+document.documentElement.style.colorScheme = appearance;
 
 const application = ReactDOM.createRoot(root);
 application.render(<StartupLoader />);

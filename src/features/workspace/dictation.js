@@ -1,3 +1,4 @@
+import { errorText } from "./ui-language.js";
 /** Recognition engine restarts are internal. Only the user's Stop ends a session. */
 export function createDictation(options) {
   let active = false,
@@ -49,7 +50,7 @@ export function createDictation(options) {
     } catch (error) {
       active = false;
       report(
-        "Диктовка прервана. Распознанный текст сохранён. " + String(error),
+        "Диктовка прервана. Распознанный текст сохранён. " + errorText(error),
         true,
       );
     }
@@ -113,7 +114,7 @@ export function createDictation(options) {
       });
     } catch (error) {
       active = false;
-      report(String(error), true);
+      report(errorText(error), true);
     }
   }
   return {
@@ -154,7 +155,7 @@ export function createDictation(options) {
         }
       } catch (error) {
         active = false;
-        report(String(error), true);
+        report(errorText(error), true);
       } finally {
         starting = false;
       }
@@ -179,7 +180,7 @@ export function createDictation(options) {
               .join(" "),
           );
         } catch (error) {
-          if (stopped === run) report(String(error), true);
+          if (stopped === run) report(errorText(error), true);
           return;
         }
       }

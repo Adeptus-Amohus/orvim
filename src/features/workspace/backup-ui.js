@@ -1,3 +1,4 @@
+import { errorText } from "./ui-language.js";
 export function installBackupSettings(ctx, panel, ui) {
   const { make, action, services } = ctx;
   Object.assign(ctx.translations, {
@@ -81,7 +82,7 @@ export function installBackupSettings(ctx, panel, ui) {
         ctx.closeDialog();
         await refresh();
       } catch (error) {
-        confirmStatus.textContent = String(error);
+        confirmStatus.textContent = errorText(error);
       } finally {
         go.disabled = false;
       }
@@ -106,7 +107,7 @@ export function installBackupSettings(ctx, panel, ui) {
       message.textContent = "Готово.";
       await refresh();
     } catch (error) {
-      message.textContent = String(error);
+      message.textContent = errorText(error);
     }
   }
   let external = { configured: false };
@@ -192,7 +193,7 @@ export function installBackupSettings(ctx, panel, ui) {
                   schemaVersion: 1,
                   ...restored,
                 });
-                ctx.applyDocument(restored);
+                ctx.applyDocument(restored, true);
                 ctx.persistState();
                 await services.flush();
               },
@@ -236,7 +237,7 @@ export function installBackupSettings(ctx, panel, ui) {
                   }
                   const backup = ctx.validateBackup(parsed);
                   await services.backups("create", "before-external-restore");
-                  ctx.applyDocument(backup);
+                  ctx.applyDocument(backup, true);
                   ctx.persistState();
                   await services.flush();
                 },
@@ -257,7 +258,7 @@ export function installBackupSettings(ctx, panel, ui) {
         }
       }
     } catch (error) {
-      message.textContent = String(error);
+      message.textContent = errorText(error);
     }
   }
   const folder = action(
@@ -356,7 +357,7 @@ export function installBackupSettings(ctx, panel, ui) {
       password.value = result.password;
       protectedGo.click();
     } catch (error) {
-      protectedStatus.textContent = String(error);
+      protectedStatus.textContent = errorText(error);
     } finally {
       fingerprintOpen.disabled = false;
     }
@@ -504,9 +505,7 @@ export function installBackupSettings(ctx, panel, ui) {
             password.value,
           );
           const saved = await services.saveFile(
-            "Orvim-protected-" +
-              new Date().toISOString().slice(0, 10) +
-              ".json",
+            "Orvim-protected-" + ctx.dateKey(new Date()) + ".json",
             "application/json",
             result.content,
           );
@@ -535,7 +534,7 @@ export function installBackupSettings(ctx, panel, ui) {
                   ctx.translate(
                     "Копия сохранена. Отпечаток не подключён: ",
                     "Backup saved. Fingerprint not turned on: ",
-                  ) + String(error);
+                  ) + errorText(error);
                 await refresh().catch(() => undefined);
                 ctx.fitDialog();
                 return;
@@ -548,7 +547,7 @@ export function installBackupSettings(ctx, panel, ui) {
         }
         await refresh();
       } catch (error) {
-        protectedStatus.textContent = String(error);
+        protectedStatus.textContent = errorText(error);
       } finally {
         password.value = repeat.value = "";
         protectedGo.disabled = false;
@@ -681,6 +680,12 @@ export function installBackupSettings(ctx, panel, ui) {
         );
   }
   showLastBackup();
+  const restoreRow = row(
+    "Восстановить данные",
+    "Из файла JSON — с паролем или без",
+    restoreProtected,
+    "rotate-ccw",
+  );
   card.append(
     row(
       "Сохранить копию",
@@ -689,12 +694,7 @@ export function installBackupSettings(ctx, panel, ui) {
       "shield-check",
       lastBackup,
     ),
-    row(
-      "Восстановить данные",
-      "Из файла JSON — с паролем или без",
-      restoreProtected,
-      "rotate-ccw",
-    ),
+    restoreRow,
     row(
       "Выгрузка для ИИ",
       "Текст за период в архиве ZIP с паролем — для итоговой оценки",
@@ -769,7 +769,9 @@ export function installBackupSettings(ctx, panel, ui) {
       .filter(Boolean);
     ui.exports.replaceChildren(...legacyControls);
     ui.exports.hidden = true;
-    card.append(restoreArea, ui.exports);
+    // What the file holds and the answer stand under the button that opened it.
+    restoreRow.after(restoreArea);
+    card.append(ui.exports);
   }
   ctx.openEncryptedBackup = openProtected;
   card.append(importStatus);

@@ -1,3 +1,4 @@
+import { errorText } from "./ui-language.js";
 import { renderAssistantMarkdown } from "./assistant.js";
 
 export function installUpdateSettings(ctx, panel) {
@@ -33,7 +34,7 @@ export function installUpdateSettings(ctx, panel) {
       await services.flush();
       await fn();
     } catch (error) {
-      status.textContent = String(error);
+      status.textContent = errorText(error);
     } finally {
       busy = false;
       check.disabled = !services.localSync;
@@ -72,7 +73,7 @@ export function installUpdateSettings(ctx, panel) {
           link.addEventListener("click", (event) => {
             event.preventDefault();
             void services.openExternal(result.manualUrl).catch((error) => {
-              status.textContent = String(error);
+              status.textContent = errorText(error);
             });
           });
           list.append(link);
@@ -107,6 +108,10 @@ export function installUpdateSettings(ctx, panel) {
                   await services.updates("download", release.version);
                   progress.hidden = true;
                   status.textContent = "Пакет проверен. Открываем установщик…";
+                  // The download takes a while and Windows then closes Orvim at
+                  // once: what was written meanwhile has to be on the disk.
+                  window.dispatchEvent(new window.Event("life-os:pause"));
+                  await services.flush();
                   const result = await services.updates(
                     "install",
                     release.version,

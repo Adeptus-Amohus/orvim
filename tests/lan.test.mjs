@@ -7,9 +7,10 @@ const source = ts
   .transpileModule(fs.readFileSync("src/features/workspace/lan.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.ESNext },
   })
-  .outputText.replace(
-    "./sync-review.js",
-    new URL("../src/features/workspace/sync-review.js", import.meta.url).href,
+  .outputText.replace(/"\.\/(sync-review|ui-language)\.js"/g, (_, name) =>
+    JSON.stringify(
+      new URL(`../src/features/workspace/${name}.js`, import.meta.url).href,
+    ),
   );
 const { startLanSync } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
@@ -102,6 +103,17 @@ let storedKey = false,
   exchanges = 0,
   acks = 0,
   mode = "off";
+let echo = false;
+const sortedKeys = (value) =>
+  Array.isArray(value)
+    ? value.map(sortedKeys)
+    : value && typeof value === "object"
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((key) => [key, sortedKeys(value[key])]),
+        )
+      : value;
 const wait = async () => {
   await new Promise((r) => setTimeout(r, 15));
 };
@@ -135,6 +147,14 @@ const services = {
     if (operation === "exchange") {
       exchanges++;
       if (holdExchange) await new Promise((r) => (releaseExchange = r));
+      if (echo)
+        return {
+          document: sortedKeys(structuredClone(doc)),
+          comparison: { local: sortedKeys(structuredClone(doc)) },
+          receipt: "receipt-" + exchanges,
+          conflicts: [],
+          syncedAt: Date.now(),
+        };
       const response = {
         document: {
           ...structuredClone(doc),
@@ -325,6 +345,59 @@ try {
   check(acks === 1, "Deferred response is not acknowledged");
   click("#capture-dialog [data-close]");
   holdExchange = false;
+  const act = async (operation, args = {}) => {
+    w.dispatchEvent(
+      new w.CustomEvent("life-os:lan-action", { detail: { operation, args } }),
+    );
+    await wait();
+  };
+  // The core returns the same records with the keys in another order. Replacing
+  // all of them every twenty seconds would take away "Undo" and open thoughts.
+  let applied = 0;
+  const apply = runtime.applyRemote;
+  runtime.applyRemote = (snapshot) => {
+    applied++;
+    apply(snapshot);
+  };
+  echo = true;
+  const seen = acks;
+  await act("exchange");
+  check(acks === seen + 1, "Unchanged exchange is acknowledged");
+  check(applied === 0, "The same records in another order replace nothing");
+  echo = false;
+  // Something written down while the safety copy is being made is not lost.
+  remoteTitle = "Во время применения";
+  await act("exchange");
+  services.backups = async () => {
+    const next = structuredClone(runtime.snapshot());
+    next.data.tasks.push({
+      id: 700,
+      title: "Записано в эту минуту",
+      context: "Личное",
+      date: day,
+      done: false,
+    });
+    apply(next);
+    return { created: true };
+  };
+  await act("review", { rejected: [] });
+  delete services.backups;
+  check(
+    runtime
+      .snapshot()
+      .data.tasks.some((item) => item.title === "Записано в эту минуту"),
+    "A task written during the application stays",
+  );
+  check(applied === 0, "The outdated comparison is not applied");
+  await act("exchange");
+  await act("review", { rejected: [] });
+  check(
+    applied === 1 &&
+      ["Записано в эту минуту", "Во время применения"].every((title) =>
+        runtime.snapshot().data.tasks.some((item) => item.title === title),
+      ),
+    "The repeated comparison joins both",
+  );
   w.dispatchEvent(
     new w.CustomEvent("life-os:lan-action", { detail: { operation: "stop" } }),
   );

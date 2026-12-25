@@ -4,17 +4,21 @@ export function createScreenHistory() {
   const previous = [];
   const key = (screen) => JSON.stringify(screen);
   return {
-    visit(screen) {
-      if (current && key(current) !== key(screen)) {
-        previous.push(current);
+    /** `scroll` is where the screen being left stood. True for a new screen. */
+    visit(screen, scroll = 0) {
+      const moved = Boolean(current) && key(current) !== key(screen);
+      if (moved) {
+        previous.push({ screen: current, scroll });
         if (previous.length > 50) previous.shift();
       }
       current = { ...screen };
+      return moved;
     },
     back() {
-      const screen = previous.pop();
-      if (screen) current = { ...screen };
-      return screen;
+      const entry = previous.pop();
+      if (!entry) return undefined;
+      current = { ...entry.screen };
+      return { ...entry.screen, scroll: entry.scroll };
     },
     reset(screen) {
       previous.length = 0;
@@ -186,7 +190,13 @@ export function installButtonHints(ctx) {
     )
       return hide();
     const text = label(node);
-    if (!text || node.closest("[hidden],[inert]")) return hide();
+    // An open list explains itself; a hint would only cover its first line.
+    if (
+      !text ||
+      node.closest("[hidden],[inert]") ||
+      node.getAttribute("aria-expanded") === "true"
+    )
+      return hide();
     hide();
     owner = node;
     if (!node.hasAttribute("aria-label")) node.setAttribute("aria-label", text);
@@ -200,15 +210,20 @@ export function installButtonHints(ctx) {
     const bottom =
       (viewport?.offsetTop || 0) + (viewport?.height || window.innerHeight);
     const height = hint.getBoundingClientRect().height;
-    const x = Math.max(
-      8,
-      Math.min(
-        rect.left + rect.width / 2 - width / 2,
-        window.innerWidth - width - 8,
-      ),
-    );
-    const y =
-      rect.bottom + height + 8 < bottom
+    // Beside the vertical menu a hint below would cover the next icon.
+    const beside = Boolean(node.closest(".sidebar"));
+    const x = beside
+      ? rect.right + 10
+      : Math.max(
+          8,
+          Math.min(
+            rect.left + rect.width / 2 - width / 2,
+            window.innerWidth - width - 8,
+          ),
+        );
+    const y = beside
+      ? rect.top + rect.height / 2 - height / 2
+      : rect.bottom + height + 8 < bottom
         ? rect.bottom + 8
         : rect.top - height - 8;
     hint.style.left = x / scale + "px";
@@ -228,7 +243,10 @@ export function installButtonHints(ctx) {
   listen(root, "mouseout", (event) => {
     if (owner && !owner.contains(event.relatedTarget)) hide();
   });
-  listen(root, "focusin", (event) => show(button(event)));
+  // Focus after a click is not a question about the button.
+  listen(root, "focusin", (event) => {
+    if (event.target.matches?.(":focus-visible")) show(button(event));
+  });
   listen(root, "focusout", hide);
   listen(root, "pointerdown", hide);
   listen(root, "keydown", (event) => {

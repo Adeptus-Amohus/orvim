@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   try {
     const page = await browser.newPage({
@@ -108,6 +108,94 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
       ]),
     );
     assert.deepEqual(invalid, []);
+    // More protein than the database takes would stop the saving of everything.
+    const heavy = await page.evaluate(() => {
+      const before = structuredClone(testRuntime.snapshot());
+      testRuntime.importWidgetCommands([
+        {
+          key: "heavy-macros",
+          action: "food",
+          text: "Лишний ноль",
+          calories: 900,
+          protein: 1500,
+          fat: 10,
+          carbs: 90,
+        },
+      ]);
+      const meal = testRuntime
+        .snapshot()
+        .data.foodLogs.find((row) => row.name === "Лишний ноль");
+      testRuntime.applyRemote(before);
+      return meal && [meal.protein, meal.fat, meal.carbs];
+    });
+    assert.deepEqual(heavy, [1000, 10, 90]);
+    // The end of a long task is not lost: neither when it is written in the
+    // widget nor when only its time is changed there.
+    const long = await page.evaluate(() => {
+      const before = structuredClone(testRuntime.snapshot()),
+        text = "Очень длинное дело ".repeat(14).trim(),
+        read = (id) => {
+          const data = testRuntime.snapshot().data;
+          // The next command changes the same record.
+          return structuredClone(
+            [...data.tasks, ...data.events].find((row) => row.id === id),
+          );
+        },
+        date = new Date().toLocaleDateString("en-CA");
+      const next = structuredClone(before);
+      next.data.tasks.push({
+        id: 990001,
+        title: text,
+        description: "",
+        context: "Проверка",
+        date,
+        done: false,
+      });
+      testRuntime.applyRemote(next);
+      testRuntime.importWidgetCommands([
+        { key: "long-new", action: "task", text, date },
+        {
+          key: "long-edit",
+          action: "edit",
+          kind: "task",
+          id: 990001,
+          text: text.slice(0, 180),
+          date,
+          time: "09:00",
+          duration: 30,
+        },
+      ]);
+      const written = testRuntime
+          .snapshot()
+          .data.tasks.find((row) => row.description === text),
+        moved = read(990001);
+      testRuntime.importWidgetCommands([
+        {
+          key: "long-renamed",
+          action: "edit",
+          kind: "event",
+          id: 990001,
+          text: "Коротко",
+          date,
+          time: "09:00",
+          duration: 30,
+        },
+      ]);
+      const result = {
+        length: text.length,
+        title: written?.title.length,
+        kept: moved.title === text,
+        time: moved.start,
+        renamed: read(990001).title,
+      };
+      testRuntime.applyRemote(before);
+      return result;
+    });
+    assert.ok(long.length > 180);
+    assert.deepEqual(
+      [long.title, long.kept, long.time, long.renamed],
+      [180, true, "09:00", "Коротко"],
+    );
     assert.equal(result.twice.length, 4);
     assert.deepEqual(result.once.tasks, result.after.tasks);
     assert.deepEqual(result.once.foodLogs, result.after.foodLogs);
@@ -185,6 +273,46 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
     assert.equal(later.before, true);
     assert.equal(later.inTasks, false);
     assert.equal(later.event.start, "08:00");
+    // A task may be renamed and moved to another day and still have no time.
+    // An event the widget did not know about yet keeps its own time.
+    const untimed = await page.evaluate(() => {
+      const date = new Date().toLocaleDateString("en-CA"),
+        edit = (key, target, text, time) => ({
+          key,
+          action: "edit",
+          kind: "task",
+          targetOperation: target,
+          text,
+          date: "2026-12-03",
+          time,
+          duration: 45,
+        });
+      const accepted = testRuntime.importWidgetCommands([
+        { key: "task-three", action: "task", text: "Без времени", date },
+        edit("edit-three", "task-three", "Без времени, иначе", ""),
+        edit("edit-four", "task-two", "Уже событие", ""),
+        edit("edit-bad", "task-three", "Не время", "9:00"),
+      ]);
+      const { tasks, events } = testRuntime.snapshot().data;
+      return {
+        accepted,
+        task: tasks.find((row) => row.title === "Без времени, иначе"),
+        event: events.find((row) => row.title === "Уже событие"),
+      };
+    });
+    assert.deepEqual(untimed.accepted, [
+      "task-three",
+      "edit-three",
+      "edit-four",
+    ]);
+    assert.deepEqual(
+      [untimed.task.date, untimed.task.time, untimed.task.duration],
+      ["2026-12-03", "", 30],
+    );
+    assert.deepEqual(
+      [untimed.event.date, untimed.event.start, untimed.event.end],
+      ["2026-12-03", "08:00", "08:30"],
+    );
     // Data saved by older builds: a timed task moves into the schedule on load.
     const migrated = await page.evaluate(() => {
       const snap = testRuntime.snapshot();

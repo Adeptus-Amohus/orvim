@@ -1,6 +1,8 @@
+import { errorText } from "./ui-language.js";
 import { financeCategoryType } from "./experience-model.js";
 import { installBackdropClose } from "./backdrop-close.js";
-import { numberFormat } from "./formatters.js";
+import { moneyText, numberFormat } from "./formatters.js";
+import { plainAmount } from "./amount.js";
 import {
   financialSummary,
   financeCategoryName,
@@ -10,6 +12,8 @@ import {
   ratingParts,
   signature,
   localDay,
+  personalProject,
+  withoutProject,
 } from "./changes.js";
 import { installThoughtFeed } from "./thoughts.js";
 import { installLanSettings } from "./lan-ui.js";
@@ -23,6 +27,7 @@ import { installAssistant } from "./assistant.js";
 import { revealInDialog } from "./interactions.js";
 import { createRatingPicker, createRatingStars } from "./rating.js";
 import { financeRange } from "./finance-period.js";
+import { searchable } from "./search-highlight.js";
 
 export function installUpgrades(ctx) {
   const {
@@ -92,6 +97,7 @@ export function installUpgrades(ctx) {
     pendingImport = null,
     pendingAi = null,
     undoImport = null,
+    importAfter = "",
     chatHistory = [];
   const notices = new Set();
   function setStatus(host, message, error = false) {
@@ -134,13 +140,13 @@ export function installUpgrades(ctx) {
     const head = make("div", "dialog-head"),
       heading = make("h2", "", title);
     heading.id = id + "-title";
-    const close = action("×", closeDialog, "close cursor-interaction");
+    const close = action("×", ctx.dismissDialog, "close cursor-interaction");
     close.setAttribute("aria-label", "Закрыть");
     head.append(heading, close);
     form.append(head);
     overlay.append(form);
     root.append(overlay);
-    installBackdropClose(overlay, closeDialog, listen);
+    installBackdropClose(overlay, ctx.dismissDialog, listen);
     return form;
   }
   function saveButtons(form) {
@@ -158,11 +164,7 @@ export function installUpgrades(ctx) {
     return control.input;
   }
   function money(value, currency = state.financeCurrency) {
-    return numberFormat(ctx.displayLocale(), {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 2,
-    }).format(value);
+    return moneyText(value, currency, ctx.displayLocale());
   }
   function currencyOptions(select) {
     for (const code of ["KZT", "RUB", "USD", "EUR", "GBP", "UAH", "CNY"]) {
@@ -426,7 +428,15 @@ export function installUpgrades(ctx) {
         .slice(0, 100))
         homeThoughts.append(thoughtCard(item));
       if (!homeThoughts.childElementCount)
-        homeThoughts.append(make("p", "aux-note", "Запишите первую мысль."));
+        homeThoughts.append(
+          make(
+            "p",
+            "aux-note",
+            state.thoughts.length
+              ? "За этот день мыслей нет."
+              : "Запишите первую мысль.",
+          ),
+        );
       services.refreshIcons(homeThoughts);
     }
   }
@@ -497,32 +507,34 @@ export function installUpgrades(ctx) {
         .map((item) => ({ kind: "event", item })),
     ];
     const names = new Set([
-      "Личное",
       ...projects.map((project) => project.name),
-      ...entries.map(({ item }) => item.context || "Личное"),
+      ...entries.map(({ item }) => item.context || personalProject),
     ]);
     completedProject.replaceChildren(make("option", "", "Все проекты"));
     completedProject.firstElementChild.value = "";
     for (const name of names) {
       const option = make("option", "", name);
       option.value = name;
-      if (name !== "Личное") option.dataset.userContent = "";
+      if (name !== personalProject) option.dataset.userContent = "";
       completedProject.append(option);
     }
     completedProject.value = names.has(selected) ? selected : "";
-    const query = completedSearch.value
-      .trim()
-      .toLocaleLowerCase(ctx.displayLocale());
+    const query = searchable(completedSearch.value.trim(), ctx.displayLocale());
     const visible = entries
       .filter(
         ({ item }) =>
           (!completedProject.value ||
-            (item.context || "Личное") === completedProject.value) &&
+            (item.context || personalProject) === completedProject.value) &&
           (!query ||
-            [item.title, item.context, item.description]
-              .join(" ")
-              .toLocaleLowerCase(ctx.displayLocale())
-              .includes(query)),
+            // A task without a project shows no project to be found by.
+            searchable(
+              [
+                item.title,
+                withoutProject(item.context) ? "" : item.context,
+                item.description,
+              ].join(" "),
+              ctx.displayLocale(),
+            ).includes(query)),
       )
       .sort(
         (a, b) =>
@@ -552,15 +564,14 @@ export function installUpgrades(ctx) {
               : ctx.openEvent(item, null, event.currentTarget),
           "project-item-name",
         ),
-        meta = make("div", "completed-meta"),
-        context = make("span", "", item.context || "Личное");
+        meta = make("div", "completed-meta");
       title.dataset.userContent = "";
-      if (item.context && item.context !== "Личное")
+      if (!withoutProject(item.context)) {
+        const context = make("span", "", item.context);
         context.dataset.userContent = "";
-      meta.append(
-        context,
-        make("span", "", kind === "task" ? "Задача" : "Событие"),
-      );
+        meta.append(context);
+      }
+      meta.append(make("span", "", kind === "task" ? "Задача" : "Событие"));
       if (item.date) meta.append(make("time", "", ctx.shortDate(item.date)));
       body.append(title, meta);
       row.append(
@@ -872,7 +883,9 @@ export function installUpgrades(ctx) {
     editingFinance = copy ? null : item;
     financeDate.value = item?.date || dateKey(new Date());
     financeType.value = item?.type || "expense";
-    financeAmount.value = item?.amount || "";
+    financeAmount.value = item?.amount
+      ? plainAmount(item.amount, ctx.effectiveLanguage() === "en")
+      : "";
     financeCurrency.value =
       item?.currency ||
       ctx.experience()?.preferredCurrency() ||
@@ -888,16 +901,15 @@ export function installUpgrades(ctx) {
     ctx.experience()?.openFinance(item, copy);
     selectFinanceCategory(Boolean(editingFinance));
     openDialog("finance-dialog", opener);
-    financeAmount.focus();
+    ctx.focusEmpty(financeAmount);
   }
   listen($("#finance-add"), "click", (event) =>
     openFinance(null, event.currentTarget),
   );
   listen(financeForm, "submit", (event) => {
     event.preventDefault();
-    const amount =
-      Math.round(Number(financeAmount.value.replace(",", ".")) * 100) / 100;
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 1e12) return;
+    const amount = ctx.experience()?.readFinanceAmount() ?? null;
+    if (amount === null) return;
     let record = {
       date: financeDate.value,
       type: financeType.value,
@@ -964,10 +976,13 @@ export function installUpgrades(ctx) {
           (grouped.get(account.currency) || 0) +
             Math.round(account.balance * 100),
         );
-      $("#life-finance-summary").textContent =
-        [...grouped]
-          .map(([code, cents]) => money(cents / 100, code))
-          .join(" · ") || "—";
+      // One sum per currency: on a narrow card each takes its own line.
+      $("#life-finance-summary").replaceChildren(
+        ...[...grouped].flatMap(([code, cents]) => [
+          make("span", "", money(cents / 100, code)),
+          " ",
+        ]),
+      );
       return;
     }
     const summary = financialSummary(
@@ -981,7 +996,7 @@ export function installUpgrades(ctx) {
       : "—";
   }
   const categoryColors = {
-    Еда: "#379768",
+    Еда: "#d8604e",
     Транспорт: "#478fca",
     Дом: "#9980c1",
     Здоровье: "#45a99d",
@@ -989,7 +1004,9 @@ export function installUpgrades(ctx) {
     Подарки: "#ce7c9d",
     Другое: "#8696a5",
   };
-  if (!state.financeCategories.length)
+  // Also runs after a restore: a copy without categories gets the defaults.
+  function seedCategories() {
+    if (state.financeCategories.length) return;
     state.financeCategories = Object.entries({
       ...categoryColors,
       Зарплата: "#379768",
@@ -998,6 +1015,18 @@ export function installUpgrades(ctx) {
       color,
       type: financeCategoryType(name),
     }));
+  }
+  seedCategories();
+  // Food and Salary used to share one default green. Recolour Food only while
+  // both still have that default, so a colour picked by the user is kept.
+  function separateDefaultColors() {
+    const byName = (name) =>
+      state.financeCategories.find((item) => item.name === name);
+    const food = byName("Еда");
+    if (food?.color === "#379768" && byName("Зарплата")?.color === "#379768")
+      food.color = categoryColors.Еда;
+  }
+  separateDefaultColors();
   function categoryColor(name) {
     const saved = state.financeCategories.find((item) => item.name === name);
     if (saved) return saved.color;
@@ -1116,9 +1145,9 @@ export function installUpgrades(ctx) {
   function renderCategoryOptions() {
     categoryLabel.textContent = financeCategory.value || "Другое";
     categoryOptions.replaceChildren();
-    const query = categorySearch.value.trim().toLocaleLowerCase();
+    const query = searchable(categorySearch.value.trim());
     for (const name of categoryNames(financeType.value).filter((name) =>
-      name.toLocaleLowerCase().includes(query),
+      searchable(name).includes(query),
     )) {
       const option = action(
         "",
@@ -1145,6 +1174,13 @@ export function installUpgrades(ctx) {
     if (!categoryOptions.childElementCount)
       categoryOptions.append(make("p", "aux-note", "Категории не найдены"));
   }
+  // However the categories are closed, the entry being written comes back.
+  const categoryOverlay = categoryForm.closest(".overlay");
+  new MutationObserver(() => {
+    if (!categoryOverlay.hidden || !returnToFinance || ctx.hasDialog()) return;
+    returnToFinance = false;
+    openDialog("finance-dialog", $("#finance-add"));
+  }).observe(categoryOverlay, { attributeFilter: ["hidden"] });
   function openCategoryManager(opener, fromEntry = false) {
     returnToFinance = fromEntry;
     editingCategoryName = null;
@@ -1153,7 +1189,6 @@ export function installUpgrades(ctx) {
     categoryTint.value = categoryColor(categoryName.value || "Другое");
     categoryError.hidden = true;
     renderCategoryManager();
-    closeDialog();
     openDialog("finance-categories-dialog", opener);
     categoryName.focus();
   }
@@ -1295,17 +1330,17 @@ export function installUpgrades(ctx) {
       for (const item of state.financeLogs)
         if (financeCategoryName(item.category) === editingCategoryName)
           item.category = name;
-    financeCategory.value = name;
+    // A new category is meant for the entry; correcting another one is not.
+    if (!editingCategoryName || financeCategory.value === editingCategoryName)
+      financeCategory.value = name;
     selectFinanceCategory();
     editingCategoryName = name;
     renderCategoryOptions();
     renderFinances();
     renderFinanceSummary();
     persistState();
-    if (returnToFinance) {
-      closeDialog();
-      openDialog("finance-dialog", $("#finance-add"));
-    } else {
+    if (returnToFinance) closeDialog();
+    else {
       categoryName.value = "";
       editingCategoryName = null;
       renderCategoryManager();
@@ -1781,7 +1816,7 @@ export function installUpgrades(ctx) {
   <section data-connection-view="notion" hidden><label class="field">Источник<select id="import-provider"><option value="notion">Notion</option><option value="json">Другой JSON API</option></select></label><label class="field">API ключ<input id="import-key" type="password" autocomplete="off"></label><button type="button" id="import-key-save" class="button">Сохранить ключ</button><label class="field" id="notion-source-label">ID базы или источника данных Notion<input id="notion-source-id" placeholder="ID или ссылка на базу"></label><label class="field" id="json-endpoint-label" hidden>HTTPS адрес JSON API<input id="json-endpoint" type="url" placeholder="https://…"></label><label class="field">Куда импортировать<select id="import-kind"><option value="tasks">Задачи</option><option value="events">Расписание</option><option value="projects">Проекты</option><option value="archiveItems">База данных</option><option value="thoughts">Мысли</option></select></label><button type="button" id="import-fetch" class="button">Получить данные</button><p class="aux-note">В Notion откройте доступ к базе своей интеграции. Можно вставить ссылку на базу или data source ID. Повторный импорт обновляет записи; ваши изменённые записи сохраняются.</p><button type="button" id="import-key-delete" class="text-button">Удалить ключ</button></section>
   <section data-connection-view="google" hidden><div id="google-desktop"><label class="field">OAuth Client ID Google<input id="google-client-id" autocomplete="off"></label><label class="field">Client secret<input id="google-client-secret" type="password" autocomplete="off"></label><button type="button" id="google-connect" class="button">Войти через Google</button><p class="aux-note">Для ПК нужен OAuth клиент типа Desktop app с включённым Calendar API. Вход откроется в системном браузере.</p></div><div id="google-mobile" hidden><p class="aux-note">Календари Google из аккаунтов телефона синхронизируются через системный календарь Android.</p><button type="button" id="google-device-connect" class="button">Разрешить доступ к календарям</button></div><label class="field">Календарь<select id="google-calendar"><option value="primary">Основной</option></select></label><div class="field-row"><label class="field">С даты<input id="calendar-from" type="date"></label><label class="field">По дату<input id="calendar-until" type="date"></label></div><div class="connection-actions"><button type="button" id="google-pull" class="button">Получить события</button><button type="button" id="google-push" class="button">Отправить изменения</button></div><button type="button" id="google-disconnect" class="text-button">Отключить календарь</button><p class="aux-note">Получение показывает изменения перед импортом. Отправка касается событий Orvim; чужие события не перезаписываются без проверки версии.</p></section><p id="connection-status" class="connection-status" role="status"></p>`;
   // Replacing innerHTML above recreates the close button; bind it explicitly.
-  listen(connectionForm.querySelector(".close"), "click", closeDialog);
+  listen(connectionForm.querySelector(".close"), "click", ctx.dismissDialog);
   const connectionStatus = $("#connection-status"),
     connectionSettings = () => state.connectionSettings;
   $("#json-endpoint-label").append(
@@ -1861,26 +1896,45 @@ export function installUpgrades(ctx) {
         }
       }
     });
-  listen($("#notifications-permission"), "click", async () => {
+  // The system settings were opened: look again when the person comes back.
+  let recheckNotifications = false;
+  function showNotificationState(result) {
+    const refused = result?.granted === false;
+    setStatus(
+      $("#notification-status"),
+      result?.message || "Разрешение обновлено.",
+      Boolean(result?.error) || refused,
+    );
+    // The button is only for a system that does not let reminders through.
+    if (typeof result?.granted === "boolean")
+      $("#notifications-permission").hidden = !refused;
+  }
+  async function askNotifications(args) {
     try {
       if (!services.platform)
         throw Error("Уведомления доступны в установленном приложении.");
-      const status = await services.platform("notificationPermission", {});
-      setStatus(
-        $("#notification-status"),
-        status?.message || "Разрешение обновлено.",
-      );
-      persistState();
+      const result = await services.platform("notificationPermission", args);
+      if (disposed) return;
+      showNotificationState(result);
+      recheckNotifications =
+        Boolean(args.settings) && result?.granted === false;
     } catch (error) {
-      setStatus($("#notification-status"), String(error), true);
+      setStatus($("#notification-status"), errorText(error), true);
     }
+    ctx.applyLanguage();
+  }
+  listen($("#notifications-permission"), "click", async () => {
+    await askNotifications({ settings: true });
+    persistState();
   });
-  const notificationListener = (event) =>
-    setStatus(
-      $("#notification-status"),
-      event.detail.message,
-      Boolean(event.detail.error),
-    );
+  const returnedFromSettings = () => {
+    if (!recheckNotifications || document.hidden) return;
+    recheckNotifications = false;
+    void askNotifications({ check: true });
+  };
+  listen(window, "focus", returnedFromSettings);
+  listen(document, "visibilitychange", returnedFromSettings);
+  const notificationListener = (event) => showNotificationState(event.detail);
   window.addEventListener("life-os:reminder-status", notificationListener);
   const notificationClick = (event) => {
     if (event.detail?.kind === "wellbeing") {
@@ -1897,7 +1951,9 @@ export function installUpgrades(ctx) {
     appearancePanel = make("section", "settings-panel"),
     dataPanel = make("section", "settings-panel"),
     notificationsPanel = make("section", "settings-panel"),
-    connectionsPanel = make("section", "settings-panel");
+    connectionsPanel = make("section", "settings-panel"),
+    // Filled by tutorial.js.
+    tutorialPanel = make("section", "settings-panel");
   let settingsSection = "appearance";
   settingsTabs.setAttribute("role", "tablist");
   settingsTabs.setAttribute("aria-label", "Разделы настроек");
@@ -2103,10 +2159,7 @@ export function installUpgrades(ctx) {
   ]) {
     const button = action(
       "",
-      (event) => {
-        closeDialog();
-        openConnections(event.currentTarget, tab);
-      },
+      (event) => openConnections(event.currentTarget, tab),
       "settings-connection-choice cursor-interaction",
     );
     button.dataset.settingsConnection = tab;
@@ -2124,6 +2177,7 @@ export function installUpgrades(ctx) {
     ["notifications", "Уведомления", notificationsPanel, "bell"],
     ["data", "Данные", dataPanel, "hard-drive"],
     ["connections", "Подключения", connectionsPanel, "plug"],
+    ["tutorial", "Обучение", tutorialPanel, "book-open"],
   ]) {
     const button = action(
       "",
@@ -2400,7 +2454,7 @@ export function installUpgrades(ctx) {
           : "Добавьте API ключ.",
       );
     } catch (error) {
-      setStatus(connectionStatus, String(error), true);
+      setStatus(connectionStatus, errorText(error), true);
     }
   }
   async function saveKey(provider, input) {
@@ -2432,7 +2486,7 @@ export function installUpgrades(ctx) {
         requireService();
         await fn();
       } catch (error) {
-        setStatus(connectionStatus, String(error), true);
+        setStatus(connectionStatus, errorText(error), true);
       } finally {
         if (!disposed) {
           button.disabled = false;
@@ -2700,6 +2754,7 @@ export function installUpgrades(ctx) {
             data: merged.snapshot.data,
             covers: merged.snapshot.covers,
           });
+          importAfter = ctx.recordsText();
           pendingImport = null;
           closeDialog();
           setStatus(
@@ -2708,7 +2763,7 @@ export function installUpgrades(ctx) {
           );
           $("#import-undo").hidden = false;
         } catch (error) {
-          importCount.textContent = String(error);
+          importCount.textContent = errorText(error);
         }
       },
       "button button-primary",
@@ -2723,6 +2778,14 @@ export function installUpgrades(ctx) {
     "Отменить импорт",
     () => {
       if (undoImport) {
+        if (ctx.recordsText() !== importAfter) {
+          setStatus(
+            connectionStatus,
+            "После этого были другие изменения. Отмена остановлена, чтобы их не потерять.",
+            true,
+          );
+          return;
+        }
         ctx.applyBackup(undoImport);
         undoImport = null;
         importUndo.hidden = true;
@@ -2787,6 +2850,8 @@ export function installUpgrades(ctx) {
     if (!["board", "list"].includes(state.projectView))
       state.projectView = "board";
     for (const item of state.thoughts) item.context = "Личное";
+    seedCategories();
+    separateDefaultColors();
     thoughtFeed.rehydrate();
     renderExercises();
     renderRating();

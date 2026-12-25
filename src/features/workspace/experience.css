@@ -57,7 +57,7 @@
   margin-left: auto;
 }
 #life-os-workspace .experience-error {
-  color: var(--lo-danger, #ce4355);
+  color: light-dark(#a83132, #ff9295);
   font-size: 12px;
 }
 #life-os-workspace .experience-error:empty,
@@ -489,8 +489,8 @@
   overflow-wrap: anywhere;
 }
 #life-os-workspace .thought-feed-reading mark,
-#life-os-workspace .search-fragment mark,
-#life-os-workspace .thought-feed-excerpt mark {
+#life-os-workspace .search-result mark,
+#life-os-workspace .thought-feed-note mark {
   color: inherit;
   background: color-mix(in srgb, var(--lo-accent) 23%, transparent);
   border-radius: 2px;
@@ -549,7 +549,8 @@
 }
 #life-os-workspace .home-clock-line {
   display: grid;
-  grid-template-columns: 36px auto 36px;
+  /* In a narrow card the empty left column gives way, the time never does. */
+  grid-template-columns: minmax(0, 36px) max-content 36px;
   align-items: center;
   justify-content: center;
   gap: 4px;

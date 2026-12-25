@@ -28,7 +28,7 @@ internal class OrvimCaptureControls(private val context:Context,private val them
     setPadding(dp(12),dp(10),dp(12),dp(10));gravity=Gravity.CENTER
     style(this,accent,!accent)
   }
-  fun field(hint:String,numeric:Boolean=false)=EditText(context).apply{
+  fun field(hint:String,numeric:Boolean=false)=EditText(theme.tinted(context)).apply{
     this.hint=hint;textSize=16f;minHeight=dp(48)
     setTextColor(theme.ink);setHintTextColor(theme.muted)
     setPadding(dp(12),dp(12),dp(12),dp(12))

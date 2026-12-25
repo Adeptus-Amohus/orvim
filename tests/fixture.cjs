@@ -4,9 +4,11 @@ module.exports = function fixture() {
     "backdrop-close",
     "project-workflow",
     "formatters",
+    "amount",
     "english-extra-labels",
     "english-labels",
     "ui-language",
+    "start-appearance",
     "ceramic-brand",
     "rating",
     "rounded-controls",
@@ -15,6 +17,7 @@ module.exports = function fixture() {
     "wellbeing",
     "finance-period",
     "changes",
+    "cover-image",
     "completion-icon",
     "calendar-display",
     "scroll-chain",
@@ -23,6 +26,7 @@ module.exports = function fixture() {
     "experience-model",
     "finance-journal",
     "search-highlight",
+    "quick-parse",
     "rest-timer",
     "training-model",
     "training-translations",
@@ -51,6 +55,9 @@ module.exports = function fixture() {
     "life-tracking",
     "custom-fonts",
     "refinements",
+    "tutorial",
+    "overdue",
+    "unsaved-changes",
   ]
     .map((name) =>
       fs
