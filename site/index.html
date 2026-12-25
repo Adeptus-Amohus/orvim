@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#17130f" />
+    <meta name="theme-color" content="#0a1a14" />
     <title>Orvim — личное пространство для дел и жизни</title>
     <meta
       name="description"
@@ -12,6 +12,7 @@
     <link rel="canonical" href="https://adeptus-amohus.github.io/orvim/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ru_RU" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta
       property="og:title"
       content="Orvim — план дня, проекты и личные записи"
@@ -23,12 +24,44 @@
     <meta property="og:url" content="https://adeptus-amohus.github.io/orvim/" />
     <meta
       property="og:image"
-      content="https://adeptus-amohus.github.io/orvim/assets/home-desktop.jpg"
+      content="https://adeptus-amohus.github.io/orvim/assets/share.jpg"
     />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Orvim. Ordo vitae meae" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/orvim.png" type="image/png" />
-    <link rel="stylesheet" href="styles.css?v=native-tour" />
-    <script src="app.js?v=native-tour" defer></script>
+    <script>
+      // Ночной вид: выбор посетителя, иначе тема системы. До стилей, чтобы экран не вспыхивал белым.
+      (function (root) {
+        var saved;
+        try {
+          saved = localStorage.getItem("orvim_site_theme");
+        } catch (error) {}
+        root.dataset.theme =
+          saved === "day" || saved === "night"
+            ? saved
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "night"
+              : "day";
+      })(document.documentElement);
+    </script>
+    <link
+      rel="preload"
+      href="assets/cinzel-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="assets/forum-latin.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="styles.css?v=marble-hall" />
+    <script src="app.js?v=marble-hall" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main" data-i18n="skip_link">К содержимому</a>
@@ -47,6 +80,23 @@
           <a href="#download" data-i18n="nav_download">Скачать</a>
         </nav>
         <div class="header-actions">
+          <button
+            id="theme-toggle"
+            class="lang-toggle theme-toggle"
+            type="button"
+            aria-label="Включить ночной вид"
+            hidden
+          >
+            <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" />
+            </svg>
+            <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2" />
+              <path
+                d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"
+              />
+            </svg>
+          </button>
           <button
             id="lang-toggle"
             class="lang-toggle"
@@ -79,8 +129,8 @@
             <h1 id="hero-title">Orvim</h1>
           </div>
           <p class="hero-expansion">
-            <span lang="la">Ordo vitae meae</span>
-            <span data-i18n="hero_meaning">— «порядок моей жизни»</span>
+            <span lang="la">Ordo · vitae · meae</span>
+            <span data-i18n="hero_meaning">порядок моей жизни</span>
           </p>
           <div class="hero-actions">
             <a
@@ -97,217 +147,232 @@
           </div>
         </div>
       </section>
-      <div
-        class="principles wrap"
-        aria-label="Что можно делать в Orvim"
-        data-i18n-aria="principles_aria"
-      >
-        <div>
-          <h2 data-i18n="principle_tasks_title">Дела</h2>
-          <p data-i18n="principle_tasks_desc">
-            Посмотрите расписание и задачи на выбранный день.
-          </p>
+      <div class="portico">
+        <div class="column left" aria-hidden="true"></div>
+        <div class="column right" aria-hidden="true"></div>
+        <div
+          class="principles wrap"
+          aria-label="Что можно делать в Orvim"
+          data-i18n-aria="principles_aria"
+        >
+          <div>
+            <h2 data-i18n="principle_tasks_title">Дела</h2>
+            <p data-i18n="principle_tasks_desc">
+              Посмотрите расписание и задачи на выбранный день.
+            </p>
+          </div>
+          <div>
+            <h2 data-i18n="principle_thoughts_title">Мысли</h2>
+            <p data-i18n="principle_thoughts_desc">
+              Запишите идею сразу. К материалам проекта можно вернуться позже.
+            </p>
+          </div>
+          <div>
+            <h2 data-i18n="principle_logs_title">Личные записи</h2>
+            <p data-i18n="principle_logs_desc">
+              Записывайте сон, питание и самочувствие в удобном для вас темпе.
+            </p>
+          </div>
         </div>
-        <div>
-          <h2 data-i18n="principle_thoughts_title">Мысли</h2>
-          <p data-i18n="principle_thoughts_desc">
-            Запишите идею сразу. К материалам проекта можно вернуться позже.
-          </p>
-        </div>
-        <div>
-          <h2 data-i18n="principle_logs_title">Личные записи</h2>
-          <p data-i18n="principle_logs_desc">
-            Записывайте сон, питание и самочувствие в удобном для вас темпе.
-          </p>
-        </div>
-      </div>
-      <section id="tour" class="tour section wrap" aria-labelledby="tour-title">
-        <div class="section-heading">
-          <h2 id="tour-title" data-i18n="tour_title">Внутри Orvim</h2>
-        </div>
-        <fieldset class="tour-tabs" hidden id="tour-devices">
-          <legend class="tour-sr-only" data-i18n="tour_device_label">
-            Версия интерфейса
-          </legend>
-          <label>
-            <input type="radio" name="tour-device" value="mobile" />
-            <span data-i18n="tour_mobile">Мобильная версия</span>
-          </label>
-          <label>
-            <input type="radio" name="tour-device" value="desktop" checked />
-            <span data-i18n="tour_desktop">ПК-версия</span>
-          </label>
-        </fieldset>
-        <div class="tour-panel" id="tour-carousel">
-          <div class="tour-header">
-            <div class="tour-text">
-              <h3 id="tour-slide-title">Ваш день в одном окне</h3>
-              <p id="tour-slide-description">
-                Расписание и задачи рядом. Выберите день и отмечайте выполненные
-                дела.
+        <section id="tour" class="tour" aria-labelledby="tour-title">
+          <div class="section wrap">
+            <div class="tour-top">
+              <h2 id="tour-title" data-i18n="tour_title">Внутри Orvim</h2>
+              <fieldset class="tour-tabs" hidden id="tour-devices">
+                <legend class="tour-sr-only" data-i18n="tour_device_label">
+                  Версия интерфейса
+                </legend>
+                <label>
+                  <input
+                    type="radio"
+                    name="tour-device"
+                    value="desktop"
+                    checked
+                  />
+                  <span data-i18n="tour_desktop">Компьютер</span>
+                </label>
+                <label>
+                  <input type="radio" name="tour-device" value="mobile" />
+                  <span data-i18n="tour_mobile">Телефон</span>
+                </label>
+              </fieldset>
+            </div>
+            <div class="tour-panel" id="tour-carousel" data-device="desktop">
+              <div class="tour-header">
+                <div class="tour-text">
+                  <h3 id="tour-slide-title">Ваш день в одном окне</h3>
+                  <p id="tour-slide-description">
+                    Расписание и задачи рядом. Выберите день и отмечайте
+                    выполненные дела.
+                  </p>
+                </div>
+                <div class="tour-controls" id="tour-controls" hidden>
+                  <button
+                    type="button"
+                    id="tour-prev"
+                    aria-label="Предыдущий экран"
+                    data-i18n-aria="tour_prev"
+                  >
+                    <span aria-hidden="true">←</span>
+                  </button>
+                  <p id="tour-status" aria-live="polite" aria-atomic="true">
+                    Главная · 1 / 5
+                  </p>
+                  <button
+                    type="button"
+                    id="tour-next"
+                    aria-label="Следующий экран"
+                    data-i18n-aria="tour_next"
+                  >
+                    <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </div>
+              <div id="tour-stage" class="tour-stage">
+                <a
+                  id="tour-enlarge"
+                  class="enlarge"
+                  href="assets/tour/ru-day/home-desktop-2480.webp"
+                  aria-label="Увеличить снимок: расписание и задачи на главной Orvim"
+                  draggable="false"
+                  ><img
+                    id="tour-image"
+                    src="assets/tour/ru-day/home-desktop-1240.webp"
+                    srcset="
+                      assets/tour/ru-day/home-desktop-1240.webp 1240w,
+                      assets/tour/ru-day/home-desktop-1550.webp 1550w,
+                      assets/tour/ru-day/home-desktop-1860.webp 1860w,
+                      assets/tour/ru-day/home-desktop-2480.webp 2480w
+                    "
+                    sizes="(min-width: 1256px) 1240px, calc(100vw - 58px)"
+                    width="1240"
+                    height="780"
+                    alt="Расписание и задачи на главной Orvim"
+                    loading="lazy"
+                    draggable="false"
+                /></a>
+              </div>
+            </div>
+            <p class="image-note" data-i18n="image_note">
+              Нажмите на снимок, чтобы увеличить его. Записи на снимках
+              вымышленные.
+            </p>
+          </div>
+        </section>
+        <section
+          id="download"
+          class="section wrap download"
+          aria-labelledby="download-title"
+        >
+          <div class="section-heading">
+            <h2 id="download-title" data-i18n="download_title">
+              Скачать Orvim
+            </h2>
+            <p id="release-status">
+              Стабильный выпуск 0.4.62. Скачивание без регистрации.
+            </p>
+          </div>
+          <div class="platforms">
+            <article class="platform">
+              <div class="platform-icon windows-icon" aria-hidden="true">
+                <i></i><i></i><i></i><i></i>
+              </div>
+              <div>
+                <h3>Windows</h3>
+                <span
+                  id="windows-detail"
+                  class="platform-status"
+                  data-i18n="windows_detail"
+                  >Windows 10 или 11 · 64-разрядная система (x64)</span
+                >
+              </div>
+              <p class="platform-step" data-i18n="windows_step">
+                Откройте EXE и следуйте шагам установщика.
               </p>
               <a
-                class="text-link enlarge"
-                id="tour-enlarge"
-                href="assets/tour/home-desktop-full.webp"
-                data-i18n-html="inspect_interface"
-                >Рассмотреть интерфейс <span aria-hidden="true">↗</span></a
+                id="windows-download"
+                class="button primary"
+                href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Windows-x64-setup.exe"
+                >Скачать Windows EXE ↓</a
               >
-            </div>
-            <div class="tour-controls" id="tour-controls" hidden>
-              <button
-                type="button"
-                id="tour-prev"
-                aria-label="Предыдущий экран"
-                data-i18n-aria="tour_prev"
-              >
-                <span aria-hidden="true">←</span>
-              </button>
-              <p id="tour-status" aria-live="polite" aria-atomic="true">
-                Главная · 1 / 5
+            </article>
+            <article class="platform">
+              <div class="platform-icon android-icon" aria-hidden="true">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <path
+                    d="m8 5 3 4m13-4-3 4M5 21a11 11 0 0 1 22 0v3H5z"
+                    stroke="currentColor"
+                    stroke-width="2.3"
+                    stroke-linecap="round"
+                  />
+                  <circle cx="11" cy="17" r="1.5" fill="currentColor" />
+                  <circle cx="21" cy="17" r="1.5" fill="currentColor" />
+                </svg>
+              </div>
+              <div>
+                <h3>Android</h3>
+                <span
+                  id="android-detail"
+                  class="platform-status"
+                  data-i18n="android_detail"
+                  >Android 7 или новее · ARM64</span
+                >
+              </div>
+              <p class="platform-step" data-i18n="android_step">
+                Откройте скачанный APK и установите приложение.
               </p>
-              <button
-                type="button"
-                id="tour-next"
-                aria-label="Следующий экран"
-                data-i18n-aria="tour_next"
+              <a
+                id="android-download"
+                class="button primary"
+                href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Android-arm64.apk"
+                >Скачать Android APK ↓</a
               >
-                <span aria-hidden="true">→</span>
-              </button>
-            </div>
+            </article>
           </div>
-          <div id="tour-stage" class="tour-stage">
-            <img
-              id="tour-image"
-              src="assets/tour/home-desktop.webp"
-              srcset="
-                assets/tour/home-desktop.webp      1280w,
-                assets/tour/home-desktop-full.webp 2560w
-              "
-              sizes="auto, (max-width: 740px) calc(100vw - 74px), min(1146px, calc(100vw - 150px))"
-              width="1280"
-              height="840"
-              alt="Расписание и задачи на главной Orvim"
-              loading="lazy"
-              draggable="false"
-            />
-          </div>
-        </div>
-        <p class="image-note" data-i18n="image_note">Пример интерфейса</p>
-      </section>
-      <section
-        id="download"
-        class="section wrap download"
-        aria-labelledby="download-title"
-      >
-        <div class="section-heading">
-          <h2 id="download-title" data-i18n="download_title">Скачать Orvim</h2>
-          <p id="release-status">
-            Стабильный выпуск 0.4.61. Скачивание без регистрации.
+          <p class="first-launch" data-i18n="first_launch">
+            После установки откройте Orvim и добавьте первую задачу на главной.
           </p>
-        </div>
-        <div class="platforms">
-          <article class="platform">
-            <div class="platform-icon windows-icon" aria-hidden="true">
-              <i></i><i></i><i></i><i></i>
-            </div>
-            <div>
-              <h3>Windows</h3>
-              <span
-                id="windows-detail"
-                class="platform-status"
-                data-i18n="windows_detail"
-                >Windows 10 или 11 · 64-разрядная система (x64)</span
-              >
-            </div>
-            <p class="platform-step" data-i18n="windows_step">
-              Откройте EXE и следуйте шагам установщика.
-            </p>
-            <a
-              id="windows-download"
-              class="button primary"
-              href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Orvim-0.4.61-Windows-x64-setup.exe"
-              >Скачать Windows EXE ↓</a
-            >
-          </article>
-          <article class="platform">
-            <div class="platform-icon android-icon" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none">
-                <path
-                  d="m8 5 3 4m13-4-3 4M5 21a11 11 0 0 1 22 0v3H5z"
-                  stroke="currentColor"
-                  stroke-width="2.3"
-                  stroke-linecap="round"
-                />
-                <circle cx="11" cy="17" r="1.5" fill="currentColor" />
-                <circle cx="21" cy="17" r="1.5" fill="currentColor" />
-              </svg>
-            </div>
-            <div>
-              <h3>Android</h3>
-              <span
-                id="android-detail"
-                class="platform-status"
-                data-i18n="android_detail"
-                >Android 7 или новее · ARM64</span
-              >
-            </div>
-            <p class="platform-step" data-i18n="android_step">
-              Откройте скачанный APK и установите приложение.
-            </p>
-            <a
-              id="android-download"
-              class="button primary"
-              href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Orvim-0.4.61-Android-arm64.apk"
-              >Скачать Android APK ↓</a
-            >
-          </article>
-        </div>
-        <p class="first-launch" data-i18n="first_launch">
-          После установки откройте Orvim и добавьте первую задачу на главной.
-        </p>
-        <div
-          class="download-help"
-          aria-label="Помощь со скачиванием"
-          data-i18n-aria="download_help_aria"
-        >
-          <a href="help.html" data-i18n="help_install">Помощь при установке</a>
-          <a href="help.html#update" data-i18n="help_update"
-            >Обновление со старой версии</a
+          <div
+            class="download-help"
+            aria-label="Помощь со скачиванием"
+            data-i18n-aria="download_help_aria"
           >
-          <a
-            id="releases-link"
-            href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.61"
-            data-i18n="whats_new"
-            >Что нового</a
-          >
-        </div>
-      </section>
-      <section id="privacy" class="privacy" aria-labelledby="privacy-title">
-        <div class="wrap privacy-strip">
-          <div>
-            <h2 id="privacy-title" data-i18n="privacy_strip_title">
-              Ваши записи на вашем устройстве
-            </h2>
-            <p data-i18n="privacy_strip_desc">
-              Для основных разделов не нужны аккаунт и интернет. Подключение
-              внешних сервисов остаётся за вами.
-            </p>
+            <a href="help.html" data-i18n="help_install"
+              >Помощь при установке</a
+            >
+            <a href="help.html#update" data-i18n="help_update"
+              >Обновление со старой версии</a
+            >
+            <a
+              id="releases-link"
+              href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.62"
+              data-i18n="whats_new"
+              >Что нового</a
+            >
           </div>
-          <a
-            class="text-link privacy-link"
-            href="privacy.html"
-            data-i18n-html="privacy_strip_link"
-            >Как хранятся данные <span aria-hidden="true">↗</span></a
-          >
-        </div>
-      </section>
-      <section
-        id="feedback"
-        class="feedback wrap"
-        aria-labelledby="feedback-title"
-      >
-        <div class="feedback-inner">
+        </section>
+        <section id="privacy" class="privacy" aria-labelledby="privacy-title">
+          <div class="wrap privacy-strip">
+            <div>
+              <h2 id="privacy-title" data-i18n="privacy_strip_title">
+                Ваши записи на вашем устройстве
+              </h2>
+              <p data-i18n="privacy_strip_desc">
+                Для основных разделов не нужны аккаунт и интернет. Подключение
+                внешних сервисов остаётся за вами.
+              </p>
+            </div>
+            <a
+              class="text-link privacy-link"
+              href="privacy.html"
+              data-i18n-html="privacy_strip_link"
+              >Как хранятся данные <span aria-hidden="true">↗</span></a
+            >
+          </div>
+        </section>
+      </div>
+      <section id="feedback" class="feedback" aria-labelledby="feedback-title">
+        <div class="feedback-inner wrap">
           <h2 id="feedback-title" data-i18n="feedback_title">Обратная связь</h2>
           <p data-i18n="feedback_desc">
             Поделитесь впечатлениями об Orvim или задайте вопрос по почте.
@@ -340,16 +405,19 @@
         </div>
       </section>
     </main>
-    <footer class="footer wrap">
-      <a class="brand" href="#">Orvim</a>
-      <p lang="en">A foundation for your success.</p>
-      <div>
-        <a
-          href="https://github.com/Adeptus-Amohus/orvim/blob/main/README.ru.md"
-          data-en-href="https://github.com/Adeptus-Amohus/orvim"
-          >GitHub <span aria-hidden="true">↗</span></a
-        ><a href="privacy.html" data-i18n="footer_privacy">Приватность сайта</a
-        ><span>© 2026 Orvim</span>
+    <footer class="site-footer">
+      <div class="footer wrap">
+        <a class="brand" href="#">Orvim</a>
+        <p data-i18n="footer_slogan">Фундамент вашего успеха.</p>
+        <div>
+          <a
+            href="https://github.com/Adeptus-Amohus/orvim/blob/main/README.ru.md"
+            data-en-href="https://github.com/Adeptus-Amohus/orvim"
+            >GitHub <span aria-hidden="true">↗</span></a
+          ><a href="privacy.html" data-i18n="footer_privacy"
+            >Приватность сайта</a
+          ><span>© 2026 Orvim</span>
+        </div>
       </div>
     </footer>
     <dialog
@@ -357,26 +425,27 @@
       aria-label="Увеличенный снимок интерфейса"
       data-i18n-aria="dialog_aria"
     >
-      <button
-        class="dialog-close"
-        type="button"
-        aria-label="Закрыть снимок"
-        data-i18n-aria="dialog_close_aria"
-        data-i18n-html="dialog_close"
-      >
-        Закрыть <span aria-hidden="true">×</span>
-      </button>
-      <button
-        id="dialog-zoom"
-        type="button"
-        aria-pressed="false"
-        aria-controls="dialog-image"
-        data-i18n="dialog_zoom"
-      >
-        Увеличить ×2
-      </button>
+      <div class="dialog-bar">
+        <button
+          id="dialog-zoom"
+          type="button"
+          aria-pressed="false"
+          aria-controls="dialog-image"
+        >
+          Крупнее
+        </button>
+        <button
+          class="dialog-close"
+          type="button"
+          aria-label="Закрыть снимок"
+          data-i18n-aria="dialog_close_aria"
+          data-i18n-html="dialog_close"
+        >
+          Закрыть <span aria-hidden="true">×</span>
+        </button>
+      </div>
       <div class="dialog-image-frame">
-        <img id="dialog-image" alt="" />
+        <img id="dialog-image" alt="" draggable="false" />
       </div>
     </dialog>
   </body>

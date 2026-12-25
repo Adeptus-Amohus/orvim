@@ -1,4 +1,32 @@
 const LANG_STORAGE_KEY = "orvim_site_lang";
+const THEME_STORAGE_KEY = "orvim_site_theme";
+
+// Снимки сняты в этих ширинах, в точках экрана. Первая ширина равна ширине
+// снимка на странице, поэтому на обычном мониторе он виден точка в точку.
+const TOUR_SHOTS = {
+  desktop: {
+    widths: [1240, 1550, 1860, 2480],
+    height: 780,
+    shown: () => 1240,
+  },
+  compact: {
+    widths: [1010, 2020],
+    height: 780,
+    shown: () => Math.min(1010, window.innerWidth - 40),
+  },
+  phone: {
+    widths: [390, 585, 780, 1170],
+    height: 780,
+    shown: () => Math.min(390, window.innerWidth - 56),
+  },
+};
+
+// The browser may reuse a larger cached file and blur it by scaling down, so
+// the file that matches the screen is chosen here and not through srcset.
+function shotWidth(shot, cssWidth) {
+  const needed = cssWidth * (window.devicePixelRatio || 1);
+  return shot.widths.find((width) => width >= needed - 2) ?? shot.widths.at(-1);
+}
 
 const TOUR_SLIDES = [
   {
@@ -91,7 +119,7 @@ const translations = {
     nav_privacy: "Your Data",
     nav_download: "Download",
     header_feedback: 'Send Feedback <span aria-hidden="true">↗</span>',
-    hero_meaning: "— “the order of my life”",
+    hero_meaning: "the order of my life",
     hero_cta_download: 'Download Orvim <span aria-hidden="true">↓</span>',
     hero_cta_tour: 'See Inside <span aria-hidden="true">↘</span>',
     principles_aria: "What you can do in Orvim",
@@ -105,12 +133,12 @@ const translations = {
       "Track sleep, nutrition, and well-being at your own pace.",
     tour_title: "Inside Orvim",
     tour_device_label: "Interface version",
-    tour_mobile: "Mobile version",
-    tour_desktop: "Desktop version",
+    tour_mobile: "Phone",
+    tour_desktop: "Desktop",
     tour_prev: "Previous screen",
     tour_next: "Next screen",
-    inspect_interface: 'Enlarge screenshot <span aria-hidden="true">↗</span>',
-    image_note: "Interface preview",
+    image_note:
+      "Select the screenshot to enlarge it. The records shown are made up.",
     download_title: "Download Orvim",
     windows_detail: "Windows 10 or 11 · 64-bit (x64)",
     windows_step: "Run the EXE file and follow the installer steps.",
@@ -135,10 +163,10 @@ const translations = {
       'Email for feedback and questions: <a href="mailto:a.baimurzinov1@gmail.com">a.baimurzinov1@gmail.com</a>',
     feedback_github_note:
       "A GitHub account is required to submit an issue. Do not attach personal logs or data files.",
+    footer_slogan: "A foundation for your success.",
     footer_privacy: "Site Privacy",
     dialog_aria: "Enlarged interface screenshot",
     dialog_close_aria: "Close screenshot",
-    dialog_zoom: "Zoom 2×",
     dialog_close: 'Close <span aria-hidden="true">×</span>',
 
     // help.html
@@ -182,7 +210,7 @@ const translations = {
     privacy_h1: "Site Privacy",
     privacy_s1_h2: "What this page does",
     privacy_s1_p1:
-      "The Orvim website is a static page hosted on GitHub Pages. Its code contains no analytics trackers, advertising scripts, personal data collection forms, or first-party cookies. Fonts and images are loaded from the same domain.",
+      "The Orvim website is a static page hosted on GitHub Pages. Its code contains no analytics trackers, advertising scripts, personal data collection forms, or first-party cookies. The language and the day or night view you choose are remembered only in your browser. Fonts and images are loaded from the same domain.",
     privacy_s1_p2:
       "The website has no access to the installed app's database. To display download links for releases, it reads a small release.json file from the same address.",
     privacy_s2_h2: "Hosting and external links",
@@ -200,7 +228,7 @@ const translations = {
       "External connections are enabled strictly by user choice. When sending a message to an AI provider, your prompt, conversation, and selected context are transmitted; other integrations transmit only the data required for their respective actions. Third-party services are governed by their own privacy policies.",
     privacy_s4_p4:
       '<a href="https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.en.md">Installation, backups, and safely upgrading from an old APK</a>.',
-    privacy_s4_p5: "Verified against Orvim 0.4.46. Updated: November 11, 2026.",
+    privacy_s4_p5: "Verified against Orvim 0.4.46. Updated: December 25, 2026.",
     privacy_back_home: 'Back to Orvim <span aria-hidden="true">↗</span>',
   },
 };
@@ -228,7 +256,8 @@ for (const el of document.querySelectorAll("[data-i18n-alt]")) {
   ruCache.alt.set(el.dataset.i18nAlt, el.getAttribute("alt") || "");
 }
 
-let currentReleaseVersion = "0.4.61";
+let currentReleaseVersion = "0.4.62";
+let currentReleaseNotes;
 let currentLang = "ru";
 
 function detectInitialLanguage() {
@@ -241,8 +270,12 @@ function detectInitialLanguage() {
   } catch {
     // Ignore storage errors if blocked by browser privacy settings
   }
-  const language = navigator.languages?.[0] || navigator.language;
-  return /^ru(?:-|$)/i.test(language) ? "ru" : "en";
+  // The first supported language in the visitor's list, not just the first one.
+  for (const language of navigator.languages || [navigator.language]) {
+    if (/^ru(?:-|$)/i.test(language)) return "ru";
+    if (/^en(?:-|$)/i.test(language)) return "en";
+  }
+  return "en";
 }
 
 function updateReleaseTexts(lang) {
@@ -255,6 +288,14 @@ function updateReleaseTexts(lang) {
       lang === "en"
         ? `Stable release ${currentReleaseVersion}. Direct download, no sign-up required.`
         : `Стабильный выпуск ${currentReleaseVersion}. Скачивание без регистрации.`;
+  }
+  const notesLink = document.getElementById("releases-link");
+  if (notesLink) {
+    // The release page is in Russian; the English notes live next to the code.
+    notesLink.href =
+      lang === "en"
+        ? `https://github.com/Adeptus-Amohus/orvim/blob/main/docs/releases/${currentReleaseVersion}.en.md`
+        : currentReleaseNotes || notesLink.href;
   }
   if (winLink) {
     winLink.textContent =
@@ -336,6 +377,8 @@ function applyLanguage(lang) {
   }
 
   renderTour();
+  renderDialogZoom();
+  renderThemeToggle();
   updateReleaseTexts(currentLang);
 
   for (const link of document.querySelectorAll("a[data-en-href]")) {
@@ -382,8 +425,53 @@ if (langToggleBtn) {
   });
 }
 
+const systemNight = window.matchMedia("(prefers-color-scheme: dark)");
+const themeToggleBtn = document.getElementById("theme-toggle");
+const isNight = () => document.documentElement.dataset.theme === "night";
+
+function renderThemeToggle() {
+  if (!themeToggleBtn) return;
+  const label =
+    currentLang === "en"
+      ? isNight()
+        ? "Switch to the day view"
+        : "Switch to the night view"
+      : isNight()
+        ? "Включить дневной вид"
+        : "Включить ночной вид";
+  themeToggleBtn.hidden = false;
+  themeToggleBtn.title = label;
+  themeToggleBtn.setAttribute("aria-label", label);
+}
+
+function setTheme(night) {
+  document.documentElement.dataset.theme = night ? "night" : "day";
+  renderThemeToggle();
+  renderTour();
+}
+
+themeToggleBtn?.addEventListener("click", () => {
+  setTheme(!isNight());
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, isNight() ? "night" : "day");
+  } catch {
+    // Ignore storage errors if blocked
+  }
+});
+// Until the visitor chooses a view, the page follows the system.
+systemNight.addEventListener("change", (event) => {
+  try {
+    if (localStorage.getItem(THEME_STORAGE_KEY)) return;
+  } catch {
+    // Without storage the system setting stays in charge
+  }
+  setTheme(event.matches);
+});
+
 const tour = document.getElementById("tour-carousel");
 let renderTour = () => {};
+let renderDialogZoom = () => {};
+let currentShot;
 
 if (tour) {
   const devices = document.getElementById("tour-devices");
@@ -395,6 +483,7 @@ if (tour) {
   const stage = document.getElementById("tour-stage");
   const enlarge = document.getElementById("tour-enlarge");
   const narrow = window.matchMedia("(max-width: 740px)");
+  const wide = window.matchMedia("(min-width: 1256px)");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let device = narrow.matches ? "mobile" : "desktop";
   let manualDevice = false;
@@ -405,26 +494,28 @@ if (tour) {
   renderTour = () => {
     const slide = TOUR_SLIDES[index];
     const [name, heading, body, alt] = slide[currentLang];
-    const mobile = device === "mobile";
-    const suffix = currentLang === "en" ? "-en" : "";
-    const asset = `assets/tour/${slide.id}-${device}${suffix}`;
-    const src = `${asset}.webp`;
-    const full = `${asset}-full.webp`;
+    const kind =
+      device === "mobile" ? "phone" : wide.matches ? "desktop" : "compact";
+    const shot = TOUR_SHOTS[kind];
+    const folder = `assets/tour/${currentLang}-${isNight() ? "night" : "day"}`;
+    const file = (width) => `${folder}/${slide.id}-${kind}-${width}.webp`;
     title.textContent = heading;
     description.textContent = body;
     status.textContent = `${name} · ${index + 1} / ${TOUR_SLIDES.length}`;
     image.alt = alt;
-    image.width = mobile ? 390 : 1280;
-    image.height = mobile ? 795 : 840;
-    stage.dataset.device = device;
-    if (image.getAttribute("src") !== src || !image.srcset) {
-      image.sizes = mobile
-        ? "auto, min(390px, calc(100vw - 52px))"
-        : "auto, (max-width: 740px) calc(100vw - 74px), min(1146px, calc(100vw - 150px))";
-      image.srcset = `${src} ${image.width}w, ${full} ${mobile ? 1080 : 2560}w`;
-      image.src = src;
-    }
-    enlarge.href = full;
+    image.width = shot.widths[0];
+    image.height = shot.height;
+    tour.dataset.device = device;
+    const src = file(shotWidth(shot, shot.shown()));
+    image.removeAttribute("srcset");
+    image.removeAttribute("sizes");
+    if (image.getAttribute("src") !== src) image.src = src;
+    enlarge.href = file(shot.widths.at(-1));
+    enlarge.setAttribute(
+      "aria-label",
+      `${currentLang === "en" ? "Enlarge" : "Увеличить снимок"}: ${alt}`,
+    );
+    currentShot = { ...shot, alt, file };
     devices.querySelector(`input[value="${device}"]`).checked = true;
   };
 
@@ -455,6 +546,8 @@ if (tour) {
     device = event.matches ? "mobile" : "desktop";
     renderTour();
   });
+  // Another window size, browser zoom or monitor may need another file.
+  window.addEventListener("resize", () => renderTour());
   document
     .getElementById("tour-prev")
     .addEventListener("click", () => moveSlide(-1));
@@ -496,51 +589,136 @@ if (tour) {
   );
 }
 
-applyLanguage(detectInitialLanguage());
-
 const dialog = document.getElementById("image-dialog");
 if (dialog && typeof dialog.showModal === "function") {
-  let trigger;
+  const trigger = document.getElementById("tour-enlarge");
   const zoom = document.getElementById("dialog-zoom");
+  const close = dialog.querySelector(".dialog-close");
   const frame = dialog.querySelector(".dialog-image-frame");
-  zoom.addEventListener("click", () => {
-    const on = dialog.toggleAttribute("data-zoomed");
-    zoom.setAttribute("aria-pressed", String(on));
-    if (!on) frame.scrollTo(0, 0);
-  });
-  for (const link of document.querySelectorAll(".enlarge")) {
-    link.addEventListener("click", (event) => {
-      event.preventDefault();
-      trigger = link;
-      const target = document.getElementById("dialog-image");
-      const preview = link.closest(".tour-panel").querySelector("img");
-      target.src = link.href;
-      target.alt = preview.alt;
-      dialog.showModal();
-      dialog.querySelector("button").focus();
-    });
+  const picture = document.getElementById("dialog-image");
+  let shot;
+  let shownWidth = 0; // width of the same screenshot on the page
+  let zoomed = false;
+
+  renderDialogZoom = () => {
+    zoom.textContent =
+      currentLang === "en"
+        ? zoomed
+          ? "Zoom out"
+          : "Zoom in"
+        : zoomed
+          ? "Мельче"
+          : "Крупнее";
+    zoom.setAttribute("aria-pressed", String(zoomed));
+  };
+
+  function pictureScales() {
+    const base = shot.widths[0];
+    const density = window.devicePixelRatio || 1;
+    const style = getComputedStyle(frame);
+    const padding = (...sides) =>
+      sides.reduce((sum, side) => sum + (parseFloat(style[side]) || 0), 0);
+    const acrossFit =
+      (dialog.clientWidth - padding("paddingLeft", "paddingRight")) / base;
+    const downFit =
+      (dialog.clientHeight - padding("paddingTop", "paddingBottom")) /
+      shot.height;
+    // Prefer a size at which one of the files is shown pixel for pixel.
+    const sharp = (limit) => {
+      const exact = shot.widths
+        .map((width) => width / density / base)
+        .filter((scale) => scale <= limit && scale >= limit * 0.78);
+      return exact.length ? Math.max(...exact) : limit;
+    };
+    // The whole screen if that is an enlargement, else the full width with
+    // vertical scrolling.
+    const noticeable = (shownWidth * 1.25) / base;
+    let whole = sharp(Math.min(acrossFit, downFit));
+    if (whole < noticeable && sharp(acrossFit) >= noticeable)
+      whole = sharp(acrossFit);
+    const largest = shot.widths.at(-1) / density / base;
+    return {
+      whole,
+      large: largest >= whole * 1.25 ? largest : whole * 1.6,
+      enlarged: whole >= noticeable,
+    };
   }
-  dialog
-    .querySelector("button")
-    .addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", (event) => {
-    const bounds = dialog.getBoundingClientRect();
-    if (
-      event.target === dialog &&
-      (event.clientX < bounds.left ||
-        event.clientX > bounds.right ||
-        event.clientY < bounds.top ||
-        event.clientY > bounds.bottom)
-    )
-      dialog.close();
+
+  function fitPicture() {
+    const scales = pictureScales();
+    const scale = zoomed ? scales.large : scales.whole;
+    picture.style.width = `${shot.widths[0] * scale}px`;
+    picture.style.height = `${shot.height * scale}px`;
+    const src = shot.file(shotWidth(shot, shot.widths[0] * scale));
+    if (picture.getAttribute("src") !== src) picture.src = src;
+  }
+
+  function pointIn(element, x, y) {
+    const box = element.getBoundingClientRect();
+    return [(x - box.left) / box.width, (y - box.top) / box.height];
+  }
+
+  // Resize the picture and keep the given point of it under the cursor.
+  function setZoom(on, [px, py], x, y) {
+    zoomed = on;
+    dialog.toggleAttribute("data-zoomed", on);
+    renderDialogZoom();
+    fitPicture();
+    const box = picture.getBoundingClientRect();
+    frame.scrollLeft += box.left + px * box.width - x;
+    frame.scrollTop += box.top + py * box.height - y;
+  }
+
+  let pressX = 0;
+  trigger.addEventListener("pointerdown", (event) => {
+    pressX = event.clientX;
+  });
+  trigger.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    const byPointer = event.detail > 0;
+    // A drag across the screenshot is not a click.
+    if (byPointer && Math.abs(event.clientX - pressX) > 10) return;
+    shot = currentShot;
+    const small = trigger.querySelector("img");
+    shownWidth = small.getBoundingClientRect().width;
+    const point = byPointer
+      ? pointIn(small, event.clientX, event.clientY)
+      : [0, 0];
+    dialog.showModal();
+    picture.alt = shot.alt;
+    // On a small window go straight to the large size at the chosen point.
+    setZoom(
+      !pictureScales().enlarged,
+      point,
+      byPointer ? event.clientX : 0,
+      byPointer ? event.clientY : 0,
+    );
+    close.focus({ focusVisible: false });
+  });
+  picture.addEventListener("click", (event) => {
+    const { clientX: x, clientY: y } = event;
+    setZoom(!zoomed, pointIn(picture, x, y), x, y);
+  });
+  zoom.addEventListener("click", () => {
+    const x = dialog.clientWidth / 2;
+    const y = dialog.clientHeight / 2;
+    setZoom(!zoomed, pointIn(picture, x, y), x, y);
+  });
+  close.addEventListener("click", () => dialog.close());
+  frame.addEventListener("click", (event) => {
+    if (event.target === frame) dialog.close();
+  });
+  window.addEventListener("resize", () => {
+    if (dialog.open) fitPicture();
   });
   dialog.addEventListener("close", () => {
-    dialog.removeAttribute("data-zoomed");
-    zoom.setAttribute("aria-pressed", "false");
-    frame.scrollTo(0, 0);
-    trigger?.focus();
+    picture.removeAttribute("src");
+    trigger.focus({ preventScroll: true });
   });
 }
+
+applyLanguage(detectInitialLanguage());
 
 // Only explicit, verified public release links are enabled. No requests to a third-party API.
 async function loadRelease() {
@@ -575,9 +753,8 @@ async function loadRelease() {
       if (link) link.href = release[platform];
     }
     currentReleaseVersion = release.version;
+    currentReleaseNotes = release.notes;
     updateReleaseTexts(currentLang);
-    const releasesLink = document.getElementById("releases-link");
-    if (releasesLink) releasesLink.href = release.notes;
   } catch {
     // The verified download links in HTML remain usable if JSON is unavailable.
   }

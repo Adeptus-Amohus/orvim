@@ -55,7 +55,8 @@ for (const match of css.matchAll(/url\(['"]?([^)'"\s]+)['"]?\)/g)) {
   await fs.access(path.join(root, match[1]));
   localFiles.add(match[1]);
 }
-await fs.access(path.join(root, "assets/OFL-Nunito.txt"));
+for (const font of ["Nunito", "Forum", "Cinzel"])
+  await fs.access(path.join(root, `assets/OFL-${font}.txt`));
 await fs.access(path.join(root, "LICENSE"));
 await fs.access(path.join(root, "NOTICE"));
 
@@ -65,6 +66,7 @@ async function render(
   locale = "ru-RU",
   query = "",
   mobile = false,
+  night = false,
 ) {
   const dom = new JSDOM(source, {
     url: `https://adeptus-amohus.github.io/orvim/${query}`,
@@ -79,14 +81,23 @@ async function render(
     configurable: true,
   });
   dom.window.matchMedia = (query) => ({
-    matches: mobile && query.includes("max-width"),
+    matches: query.includes("max-width")
+      ? mobile
+      : query.includes("min-width")
+        ? !mobile
+        : night && query.includes("prefers-color-scheme"),
     addEventListener() {},
   });
+  // jsdom has no modal dialogs
+  dom.window.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
   dom.window.fetch = async (url) => {
     assert.equal(url, "release.json", "Unexpected network request");
     if (rejects) throw new Error("Offline");
     return { ok: true, json: async () => release };
   };
+  dom.window.document.documentElement.dataset.theme = night ? "night" : "day";
   dom.window.eval(script);
   await new Promise((resolve) => setTimeout(resolve, 10));
   return dom;
@@ -136,27 +147,38 @@ assert.ok(
     .textContent.includes("Стабильный выпуск"),
 );
 const image = document.getElementById("tour-image");
-assert.match(image.src, /home-desktop\.webp$/);
+assert.match(image.src, /ru-day\/home-desktop-1240\.webp$/);
 const next = document.getElementById("tour-next");
 next.click();
-assert.match(image.src, /life-desktop\.webp$/);
+assert.match(image.src, /ru-day\/life-desktop-1240\.webp$/);
 next.dispatchEvent(
   new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }),
 );
-assert.match(image.src, /home-desktop\.webp$/);
+assert.match(image.src, /ru-day\/home-desktop-1240\.webp$/);
 document.getElementById("tour-prev").click();
-assert.match(image.src, /database-desktop\.webp$/);
+assert.match(image.src, /ru-day\/database-desktop-1240\.webp$/);
 assert.equal(
   document.getElementById("tour-status").textContent,
   "База данных · 5 / 5",
 );
 document.querySelector('input[value="mobile"]').click();
-assert.match(image.src, /database-mobile\.webp$/);
+assert.match(image.src, /ru-day\/database-phone-390\.webp$/);
 assert.match(
   document.getElementById("tour-enlarge").href,
-  /database-mobile-full\.webp$/,
+  /ru-day\/database-phone-1170\.webp$/,
 );
-assert.match(image.srcset, /database-mobile-full\.webp 1080w$/);
+assert.equal(
+  document.getElementById("tour-enlarge").contains(image),
+  true,
+  "The screenshot itself must open the enlarged view",
+);
+const themeToggle = document.getElementById("theme-toggle");
+themeToggle.click();
+assert.equal(document.documentElement.dataset.theme, "night");
+assert.match(image.src, /ru-night\/database-phone-390\.webp$/);
+themeToggle.click();
+assert.match(image.src, /ru-day\/database-phone-390\.webp$/);
+assert.equal(document.getElementById("releases-link").href, published.notes);
 
 // Verify manual language toggle (RU -> EN)
 const langToggle = document.getElementById("lang-toggle");
@@ -164,7 +186,25 @@ assert.equal(langToggle.textContent.trim(), "EN");
 langToggle.click();
 assert.equal(document.documentElement.lang, "en");
 assert.equal(langToggle.textContent.trim(), "RU");
-assert.match(image.src, /database-mobile-en\.webp$/);
+assert.match(image.src, /en-day\/database-phone-390\.webp$/);
+assert.ok(
+  document.getElementById("releases-link").href.endsWith("/test.en.md"),
+);
+// Nothing visible stays in Russian after the switch
+for (const node of document.querySelectorAll("body *")) {
+  if (node.closest("#lang-toggle, script")) continue;
+  const texts = [...node.childNodes]
+    .filter((child) => child.nodeType === 3)
+    .map((child) => child.data);
+  for (const name of ["alt", "aria-label", "title"])
+    texts.push(node.getAttribute(name) ?? "");
+  assert.doesNotMatch(texts.join(" "), /[А-Яа-яЁё]/, "Untranslated text");
+}
+await fs.access(
+  fileURLToPath(
+    new URL(`../docs/releases/${releaseVersion}.en.md`, import.meta.url),
+  ),
+);
 assert.equal(
   document.getElementById("tour-status").textContent,
   "Database · 5 / 5",
@@ -177,7 +217,7 @@ assert.ok(
 dom.window.close();
 
 // Verify automatic English detection on first visit
-const enDom = await render(published, false, "en-US", "", true);
+const enDom = await render(published, false, "en-US", "", true, true);
 assert.equal(enDom.window.document.documentElement.lang, "en");
 assert.ok(
   enDom.window.document
@@ -190,24 +230,25 @@ for (const screen of screens) {
   assert.ok(
     enDocument
       .getElementById("tour-image")
-      .src.endsWith(`/${screen}-mobile-en.webp`),
+      .src.endsWith(`/en-night/${screen}-phone-390.webp`),
   );
   enDocument.getElementById("tour-next").click();
-  for (const device of ["desktop", "mobile"]) {
-    for (const suffix of ["", "-en"]) {
-      for (const size of ["", "-full"]) {
+  for (const [kind, widths] of [
+    ["desktop", [1240, 1550, 1860, 2480]],
+    ["compact", [1010, 2020]],
+    ["phone", [390, 585, 780, 1170]],
+  ])
+    for (const folder of ["ru-day", "ru-night", "en-day", "en-night"])
+      for (const width of widths)
         await fs.access(
           path.join(
             root,
-            `assets/tour/${screen}-${device}${suffix}${size}.webp`,
+            `assets/tour/${folder}/${screen}-${kind}-${width}.webp`,
           ),
         );
-      }
-    }
-  }
 }
 assert.ok(
-  enDocument.getElementById("tour-image").src.endsWith("/home-mobile-en.webp"),
+  enDocument.getElementById("tour-image").src.endsWith("/en-night/home-phone-390.webp"),
 );
 enDom.window.close();
 
