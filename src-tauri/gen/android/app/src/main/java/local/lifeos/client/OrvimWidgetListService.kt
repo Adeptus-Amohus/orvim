@@ -75,7 +75,7 @@ class OrvimWidgetListService : RemoteViewsService() {
       val title=item.optString("title")
       val start=minute(item.optString("start")) ?: 0
       val end=OrvimWidgetSchedule.end(item,start)
-      val result=android.text.SpannableString(title+(if(withTime)(if(oneLine)" · " else "\n")+item.optString("start")+"–"+String.format(Locale.US,"%02d:%02d",end/60,end%60)else ""))
+      val result=android.text.SpannableString(title+(if(withTime)(if(oneLine)" · " else "\n")+OrvimTimeText.range(context,start,end)else ""))
       if(item.optBoolean("done"))result.setSpan(android.text.style.StrikethroughSpan(),0,title.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
       return result
     }
@@ -123,7 +123,7 @@ class OrvimWidgetListService : RemoteViewsService() {
       row.setOnClickFillInIntent(R.id.widget_schedule_date, Intent().putExtra("widgetSelectDate", date.toString()))
       for (at in range.start until range.end step 60) {
         val tick = RemoteViews(context.packageName,R.layout.widget_schedule_tick)
-        tick.setTextViewText(R.id.widget_hour_label,String.format(Locale.US,"%02d:00",at/60))
+        tick.setTextViewText(R.id.widget_hour_label,OrvimTimeText.hour(context,at))
         tick.setTextColor(R.id.widget_hour_label,theme.muted)
         // At the largest font sizes "09:00" would no longer fit its column.
         tick.setTextViewTextSize(R.id.widget_hour_label,TypedValue.COMPLEX_UNIT_PX,minOf(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,11f,context.resources.displayMetrics),dp(16).toFloat()))
@@ -157,7 +157,7 @@ class OrvimWidgetListService : RemoteViewsService() {
         val above = timeAbove(at,length)
         slot.setViewPadding(R.id.widget_schedule_position,dp(42),dp(if(above)minOf(at-18,length-20) else at),0,0)
         val line = RemoteViews(context.packageName,if(above)R.layout.widget_schedule_now_above else R.layout.widget_schedule_now)
-        line.setTextViewText(R.id.widget_now_time,now.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
+        line.setTextViewText(R.id.widget_now_time,OrvimTimeText.clock(context,at+range.start))
         line.setTextColor(R.id.widget_now_time,theme.accentText)
         line.setInt(R.id.widget_now_line,"setBackgroundColor",theme.accent)
         slot.addView(R.id.widget_schedule_slot,line);row.addView(R.id.widget_schedule_now,slot)
@@ -219,7 +219,7 @@ class OrvimWidgetListService : RemoteViewsService() {
       block.setInt(R.id.widget_hour_event,"setMaxLines",maxLines)
       // One line fits: put the time after the title instead of cutting it off.
       block.setTextViewText(R.id.widget_hour_event, if(primary)label(item,!cluster.shared,maxLines==1)else "")
-      block.setContentDescription(R.id.widget_hour_event, item.optString("title")+" · "+item.optString("start")+"–"+item.optString("end"))
+      block.setContentDescription(R.id.widget_hour_event, item.optString("title")+" · "+OrvimTimeText.range(context,start,OrvimWidgetSchedule.end(item,start)))
       // Three and more at once leave no room for checkboxes: the list has them.
       val tick=primary && !cluster.crowded
       block.setViewPadding(R.id.widget_hour_event,if(tick)0 else dp(10),top,dp(if(beside)46 else if(!narrow)8 else if(tick)2 else 4),bottom)

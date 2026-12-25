@@ -1,4 +1,5 @@
 import { withoutProject } from "./changes.js";
+import { clockText } from "./regional-format.js";
 import { searchable } from "./search-highlight.js";
 export function installAllTasks(ctx, ui) {
   const { make, action } = ctx,
@@ -85,7 +86,7 @@ export function installAllTasks(ctx, ui) {
           [
             item.context,
             item.date || "Без даты",
-            item.start || item.time || "Без времени",
+            clockText(item.start || item.time) || "Без времени",
             item.done ? "Готово" : "",
           ]
             .filter(Boolean)

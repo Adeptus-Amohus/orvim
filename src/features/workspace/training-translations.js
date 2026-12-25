@@ -119,7 +119,7 @@ export function installTrainingTranslations(ctx) {
       ],
     "Складываем записанные рабочие веса за период. Количество подходов не умножает килограммы.":
       [
-        "Recorded working weights are added for the period. The number of sets does not multiply kilograms.",
+        "Recorded working weights are added for the period. The number of sets does not multiply the weight.",
       ],
     "Складываем результаты выполненных занятий за период. Начальное значение добавляется один раз.":
       [
@@ -129,6 +129,7 @@ export function installTrainingTranslations(ctx) {
     "Сейчас · по желанию": ["Current result · optional"],
     "Хочу достичь · раз": ["Target · reps"],
     "Хочу достичь · кг": ["Target · kg"],
+    "Хочу достичь · lb": ["Target · lb"],
     "Хочу достичь · км": ["Target · km"],
     "Хочу достичь · мин": ["Target · min"],
     "Хочу достичь · тренировок": ["Target · workouts"],
@@ -137,10 +138,12 @@ export function installTrainingTranslations(ctx) {
     "В расписание": ["Schedule workout"],
     "План · раз": ["Plan · reps"],
     "План · кг": ["Plan · kg"],
+    "План · lb": ["Plan · lb"],
     "План · км": ["Plan · km"],
     "План · мин": ["Plan · min"],
     "Факт · раз": ["Actual · reps"],
     "Факт · кг": ["Actual · kg"],
+    "Факт · lb": ["Actual · lb"],
     "Факт · км": ["Actual · km"],
     "Факт · мин": ["Actual · min"],
     Факт: ["Actual"],
@@ -197,6 +200,7 @@ export function installTrainingTranslations(ctx) {
     "Что измеряем": ["What to measure"],
     "Повторы · раз": ["Repetitions · reps"],
     "Вес · кг": ["Weight · kg"],
+    "Вес · lb": ["Weight · lb"],
     "Расстояние · км": ["Distance · km"],
     "Время · мин": ["Time · min"],
     "Описание · по желанию": ["Description · optional"],

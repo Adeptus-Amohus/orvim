@@ -1,5 +1,11 @@
 import { installBackdropClose } from "./backdrop-close.js";
 import { dateFormat } from "./formatters.js";
+import {
+  clockText,
+  currentRegion,
+  weekDates,
+  weekOffset,
+} from "./regional-format.js";
 import { searchable } from "./search-highlight.js";
 
 // Keep the real form controls for validation and existing application handlers.
@@ -83,7 +89,7 @@ export function installRoundedControls(ctx) {
     if (!source.value)
       return source.type === "time" ? "—:—" : t("Выбрать", "Choose");
     if (source.type === "color") return source.value.toUpperCase();
-    if (source.type === "time") return source.value.slice(0, 5);
+    if (source.type === "time") return clockText(source.value.slice(0, 5));
     const date = new Date(
       source.value + (source.type === "month" ? "-01" : "") + "T12:00:00",
     );
@@ -339,17 +345,17 @@ export function installRoundedControls(ctx) {
       }).format(view);
       heading.hidden = monthOnly;
       if (!monthOnly) {
-        for (let day = 0; day < 7; day++) {
+        for (const date of weekDates()) {
           const label = make(
             "small",
             "rounded-weekday",
             dateFormat(ctx.displayLocale(), {
               weekday: "short",
-            }).format(new Date(2024, 0, 1 + day)),
+            }).format(date),
           );
           grid.append(label);
         }
-        const offset = (view.getDay() + 6) % 7;
+        const offset = weekOffset(view);
         for (let i = 0; i < offset; i++) grid.append(make("span"));
       }
       const count = monthOnly
@@ -430,7 +436,30 @@ export function installRoundedControls(ctx) {
     const row = make("div", "rounded-time-fields"),
       hour = make("input"),
       minute = make("input"),
-      parts = (source.value || "09:00").split(":");
+      parts = (source.value || "09:00").split(":"),
+      twelveHour = currentRegion().twelveHour,
+      halves = make("div", "rounded-time-halves");
+    let afternoon = Number(parts[0]) >= 12;
+    // A person used to 24 hours may still type 19: it means 7 PM.
+    const hourValue = () => {
+      const typed = Number(hour.value);
+      if (!twelveHour || typed === 0 || typed > 12) return typed;
+      return (typed % 12) + (afternoon ? 12 : 0);
+    };
+    function paintHalves() {
+      for (const node of halves.children)
+        node.setAttribute(
+          "aria-pressed",
+          String((node.textContent === "PM") === afternoon),
+        );
+    }
+    function settleHour() {
+      if (!twelveHour || !hour.value || !hour.checkValidity()) return;
+      const value = hourValue();
+      afternoon = value >= 12;
+      hour.value = String(value % 12 || 12);
+      paintHalves();
+    }
     for (const [input, label, max, value] of [
       [hour, t("Часы", "Hours"), 23, parts[0]],
       [minute, t("Минуты", "Minutes"), 59, parts[1]],
@@ -446,11 +475,30 @@ export function installRoundedControls(ctx) {
       wrapper.append(input);
       row.append(wrapper);
     }
+    if (twelveHour) {
+      settleHour();
+      listen(hour, "change", settleHour);
+      for (const name of ["AM", "PM"])
+        halves.append(
+          button(
+            name,
+            () => {
+              settleHour();
+              afternoon = name === "PM";
+              paintHalves();
+            },
+            "button",
+          ),
+        );
+      halves.setAttribute("role", "group");
+      paintHalves();
+      row.append(halves);
+    }
     body.append(
       row,
       footer(() =>
         hour.reportValidity() && minute.reportValidity()
-          ? String(Number(hour.value)).padStart(2, "0") +
+          ? String(hourValue()).padStart(2, "0") +
             ":" +
             String(Number(minute.value)).padStart(2, "0")
           : "",
@@ -735,7 +783,7 @@ export function installRoundedControls(ctx) {
       if (
         event.key === "Enter" &&
         !event.repeat &&
-        document.activeElement?.closest(".rounded-time-fields")
+        document.activeElement?.matches(".rounded-time-fields input")
       ) {
         event.preventDefault();
         event.stopImmediatePropagation();

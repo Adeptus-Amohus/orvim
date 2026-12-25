@@ -1,5 +1,6 @@
 import { createRatingPicker } from "./rating.js";
 import { wellbeingSlots } from "./wellbeing.js";
+import { hourText } from "./regional-format.js";
 import { installCustomFonts } from "./custom-fonts.js";
 
 export function installRefinements(ctx) {
@@ -115,16 +116,21 @@ export function installRefinements(ctx) {
   }
   const prefs = () => ctx.extraState.notificationSettings;
   function refreshCount() {
+    $("#wellbeing-default-hours").textContent = [9, 15, 21]
+      .map(hourText)
+      .join(" · ");
     const value = prefs().wellbeingCount;
     count.value = String(
       Number.isInteger(value) && value >= 1 && value <= 6 ? value : 3,
     );
     hint.textContent = wellbeingSlots(Number(count.value))
-      .map((s) => String(s.hour).padStart(2, "0") + ":00")
+      .map((s) => hourText(s.hour))
       .join(" · ");
   }
   refreshCount();
   $("#notifications-wellbeing").closest(".settings-card").after(countLabel);
+  for (const id of ["clock-format-select", "language-select"])
+    listen($("#" + id), "change", refreshCount);
   listen(count, "change", () => {
     prefs().wellbeingCount = Number(count.value);
     refreshCount();

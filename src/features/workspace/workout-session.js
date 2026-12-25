@@ -1,6 +1,7 @@
 import { setCompletionIcon } from "./completion-icon.js";
 import { entryMeasurement } from "./training-model.js";
 import { installRestTimer } from "./rest-timer.js";
+import { shownAmount, shownUnit, storedAmount } from "./regional-format.js";
 
 export function installWorkoutSession(ctx, changed) {
   const { make, action, listen } = ctx;
@@ -82,11 +83,15 @@ export function installWorkoutSession(ctx, changed) {
         make(
           "small",
           "training-previous",
-          t("Прошлый результат") + ": " + last.value + " " + entry.unit,
+          t("Прошлый результат") +
+            ": " +
+            shownAmount(last.value, entry.unit) +
+            " " +
+            shownUnit(entry.unit),
         ),
       );
       const input = row.querySelector(".training-inline-value");
-      input.placeholder = String(last.value);
+      input.placeholder = String(shownAmount(last.value, entry.unit));
       const use = action(
         "Повторить результат",
         () => {
@@ -135,12 +140,14 @@ export function installWorkoutSession(ctx, changed) {
         max: "100000",
         step: entry.unit === "раз" ? "1" : "0.1",
         inputMode: entry.unit === "раз" ? "numeric" : "decimal",
-        value: point?.value ?? "",
+        value: shownAmount(point?.value, entry.unit) ?? "",
         placeholder: String(
-          last?.setResults?.[index]?.value ??
-            entry.plannedValue ??
-            last?.value ??
-            "Факт",
+          shownAmount(
+            last?.setResults?.[index]?.value ??
+              entry.plannedValue ??
+              last?.value,
+            entry.unit,
+          ) ?? "Факт",
         ),
       });
       input.setAttribute(
@@ -151,7 +158,7 @@ export function installWorkoutSession(ctx, changed) {
           " " +
           (index + 1) +
           " · " +
-          entry.unit,
+          shownUnit(entry.unit),
       );
       const check = action(
         "",
@@ -170,7 +177,7 @@ export function installWorkoutSession(ctx, changed) {
                   selected.plannedValue ??
                   last?.value ??
                   null)
-                : Number(input.value);
+                : storedAmount(input.value, entry.unit, set.value);
             set.completedAt = Date.now();
           } else delete set.completedAt;
           if (set.done && set.value === null) {
@@ -206,7 +213,11 @@ export function installWorkoutSession(ctx, changed) {
         const { current, selected } = resolve(workout, entry);
         if (!selected) return;
         const sets = ensureSets(current, selected);
-        sets[index].value = input.value === "" ? null : Number(input.value);
+        sets[index].value = storedAmount(
+          input.value,
+          entry.unit,
+          sets[index].value,
+        );
         const undone = sets[index].value === null && sets[index].done;
         if (undone) {
           sets[index].done = false;

@@ -1,5 +1,6 @@
 import { errorText } from "./ui-language.js";
 import { renderAssistantMarkdown } from "./assistant.js";
+import { momentText } from "./regional-format.js";
 
 export function installUpdateSettings(ctx, panel) {
   (ctx.translations ||= {})["Проверить обновление"] = "Check for updates";
@@ -54,7 +55,7 @@ export function installUpdateSettings(ctx, panel) {
         if (disposed) return;
         versionLabel.textContent = "Установлена версия " + result.installed;
         checkedLabel.textContent = result.checkedAt
-          ? "Проверено: " + new Date(result.checkedAt).toLocaleString()
+          ? "Проверено: " + momentText(result.checkedAt)
           : "";
         status.textContent =
           result.message ||

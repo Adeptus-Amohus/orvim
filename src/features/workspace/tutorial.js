@@ -73,14 +73,14 @@ const tutorialSteps = [
       ["Добавляет задачу или мысль.", "Adds a task or a thought."],
       [
         "Пишите как говорите: «тренировка завтра в 19:00». Дата и время подставятся сами.",
-        "Write it the way you say it: “workout tomorrow at 19:00”. The date and time are filled in for you.",
+        "Write it the way you say it: “workout tomorrow at 7 PM”. The date and time are filled in for you.",
       ],
     ],
     pc: [
       ["Добавляет задачу или мысль.", "Adds a task or a thought."],
       [
         "Пишите как говорите: «тренировка завтра в 19:00». Дата и время подставятся сами.",
-        "Write it the way you say it: “workout tomorrow at 19:00”. The date and time are filled in for you.",
+        "Write it the way you say it: “workout tomorrow at 7 PM”. The date and time are filled in for you.",
       ],
       [
         "Enter сохраняет запись, мышь не нужна.",

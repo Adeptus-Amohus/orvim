@@ -275,7 +275,7 @@ export function installFinanceJournal(ctx, api) {
     const balances = allBalances;
     const hero = make("section", "finance-journal-hero");
     hero.append(
-      make("small", "aux-note", t("Всего на счетах", "Total in accounts")),
+      make("small", "aux-note", t("Всего на счетах", "Total balance")),
       make(
         "strong",
         "finance-journal-balance",

@@ -22,6 +22,16 @@ import { collectionSettings } from "./collection-settings.js";
 import { COVER_TOO_BIG, COVER_UNREADABLE, readCover } from "./cover-image.js";
 import { ceramicColors, ceramicMarkup } from "./ceramic-brand.js";
 import { dateFormat, numberFormat, countedWord } from "./formatters.js";
+import {
+  clockRange,
+  clockText,
+  hourText,
+  regionFor,
+  regionKey,
+  setRegion,
+  weekDates,
+  weekOffset,
+} from "./regional-format.js";
 
 import { installTraining } from "./training.js";
 import { validateTrainingData } from "./training-model.js";
@@ -430,6 +440,29 @@ export function mountWorkspace(root, initialDocument, services) {
   function dateFormatter(options) {
     return dateFormat(displayLocale(), options);
   }
+  /** Clock, first weekday and weight unit follow the language or the choice. */
+  function updateRegion() {
+    const language = effectiveLanguage();
+    setRegion(regionFor(language, extraState.uiPreferences));
+    const byLanguage = regionFor(language),
+      en = language === "en",
+      shown = {
+        "clock-format-select": byLanguage.twelveHour ? "9:30 PM" : "21:30",
+        "week-start-select": byLanguage.sundayFirst
+          ? en
+            ? "Sunday"
+            : "воскресенье"
+          : en
+            ? "Monday"
+            : "понедельник",
+        "weight-unit-select": byLanguage.pounds ? "lb" : en ? "kg" : "кг",
+      };
+    for (const [id, text] of Object.entries(shown)) {
+      const option = $("#" + id).options[0],
+        label = (en ? "By language · " : "По языку · ") + text;
+      if (option.textContent !== label) option.textContent = label;
+    }
+  }
   /** The built-in list is translated; the user's own names never are. */
   const projectLabel = (project) =>
     project.name === personalProject && effectiveLanguage() === "en"
@@ -454,7 +487,7 @@ export function mountWorkspace(root, initialDocument, services) {
         (Number(sleepCount[2]) === 1 ? " night" : " nights")
       );
     const rules = [
-      [/^Готово (\d+) из (\d+)$/, "Done $1 of $2"],
+      [/^Готово (\d+) из (\d+)$/, "$1 of $2 done"],
       [/^Энергия · (.+)$/, "Energy · $1"],
       [/^Стресс · (.+)$/, "Stress · $1"],
       [/^(\d+) отметок$/, "$1 check-ins"],
@@ -591,7 +624,7 @@ export function mountWorkspace(root, initialDocument, services) {
   }
   function startOfWeek(key) {
     const date = parseDate(key);
-    date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+    date.setDate(date.getDate() - weekOffset(date));
     return dateKey(date);
   }
   function shiftMonth(key, amount) {
@@ -686,6 +719,12 @@ export function mountWorkspace(root, initialDocument, services) {
       jsonEndpoint: "",
     },
   };
+  // Settings that override what the language says; kept on this device only.
+  const regionSelects = [
+    ["clock-format-select", "clockFormat"],
+    ["week-start-select", "weekStart"],
+    ["weight-unit-select", "weightUnit"],
+  ];
   const checkins = [],
     sleepLogs = [],
     foodLogs = [],
@@ -1076,6 +1115,9 @@ export function mountWorkspace(root, initialDocument, services) {
     $("#custom-color").value = customColor;
     $("#font-select").value = fontMode;
     $("#language-select").value = languageMode;
+    for (const [id, key] of regionSelects)
+      $("#" + id).value = extraState.uiPreferences[key] || "";
+    updateRegion();
     if (workspaceReady) renderDate();
     // After thoughts are restored, so their links follow the converted record.
     convertWidgetTimedTasks();
@@ -1226,6 +1268,7 @@ export function mountWorkspace(root, initialDocument, services) {
   }
   const initialState = initialDocument.data;
   restoreState(initialState);
+  updateRegion();
   // A saved browsing date is not the date to show when reopening the app.
   selectedDate = todayKey;
   manualWindow = false;
@@ -1246,7 +1289,7 @@ export function mountWorkspace(root, initialDocument, services) {
   listen(root, "change", (event) => {
     if (
       event.target.matches(
-        "#window-range,#calendar-date,#mood-month,#life-day-date,#sleep-month,#food-day,#food-target,#training-month,#custom-color,#language-select,#font-select",
+        "#window-range,#calendar-date,#mood-month,#life-day-date,#sleep-month,#food-day,#food-target,#training-month,#custom-color,#language-select,#font-select,#clock-format-select,#week-start-select,#weight-unit-select",
       )
     )
       schedulePersist();
@@ -1269,7 +1312,14 @@ export function mountWorkspace(root, initialDocument, services) {
       .replace(/^./, (letter) => letter.toUpperCase());
     const hours = String(now.getHours()).padStart(2, "0"),
       minutes = String(now.getMinutes()).padStart(2, "0");
-    $("#local-time").textContent = hours + ":" + minutes;
+    const [digits, half] = clockText(hours + ":" + minutes).split("\u00a0");
+    $("#local-time").textContent = digits;
+    if (half) {
+      const suffix = document.createElement("span");
+      suffix.className = "clock-half";
+      suffix.textContent = "\u00a0" + half;
+      $("#local-time").append(suffix);
+    }
     $("#local-time").dateTime = hours + ":" + minutes;
   }
   renderDate();
@@ -2477,9 +2527,7 @@ export function mountWorkspace(root, initialDocument, services) {
     );
     drag.preview.dataset.overlap = String(overlaps.length > 0);
     const label =
-        clockLabel(drag.start / 60) +
-        "–" +
-        clockLabel(drag.end / 60) +
+        clockRange(clockLabel(drag.start / 60), clockLabel(drag.end / 60)) +
         (overlaps.length ? " · пересечение" : ""),
       changed = drag.preview.textContent !== label;
     drag.preview.textContent = label;
@@ -2586,15 +2634,18 @@ export function mountWorkspace(root, initialDocument, services) {
     renderProjects();
     if (drag.item.workoutId) training?.render();
     $("#calendar-drag-status").textContent =
-      "В расписании: " + drag.item.title + " · " + start + "–" + end;
+      "В расписании: " + drag.item.title + " · " + clockRange(start, end);
     persistState();
-    usability?.notify(shortDate(drag.date) + " · " + start + "–" + end, () => {
-      revert();
-      renderTasks();
-      renderCalendar();
-      renderProjects();
-      if (drag.item.workoutId) training?.render();
-    });
+    usability?.notify(
+      shortDate(drag.date) + " · " + clockRange(start, end),
+      () => {
+        revert();
+        renderTasks();
+        renderCalendar();
+        renderProjects();
+        if (drag.item.workoutId) training?.render();
+      },
+    );
   }
   /** A task that became an event keeps its thoughts, and the other way round. */
   function moveThoughtLinks(kind, id, nextKind, nextLinked) {
@@ -3322,15 +3373,13 @@ export function mountWorkspace(root, initialDocument, services) {
   function monthGrid(host, month, levelForDay, onDay) {
     host.replaceChildren();
     const first = parseDate(month + "-01"),
-      offset = (first.getDay() + 6) % 7,
+      offset = weekOffset(first),
       days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    for (let index = 0; index < 7; index++) {
+    for (const date of weekDates()) {
       const head = make(
         "span",
         "life-weekday",
-        dateFormatter({ weekday: "short" }).format(
-          new Date(2024, 0, 1 + index),
-        ),
+        dateFormatter({ weekday: "short" }).format(date),
       );
       head.setAttribute("aria-hidden", "true");
       host.append(head);
@@ -3784,10 +3833,7 @@ export function mountWorkspace(root, initialDocument, services) {
         );
         row.type = "button";
         row.dataset.checkinAt = String(item.at);
-        const time = dateFormatter({
-            hour: "2-digit",
-            minute: "2-digit",
-          }).format(new Date(item.at)),
+        const time = momentClock(item.at),
           top = make("span", "life-entry-heading");
         top.append(
           make("time", "", time),
@@ -4355,7 +4401,7 @@ export function mountWorkspace(root, initialDocument, services) {
           "project-action-meta",
           shortDate(item.date) +
             " · " +
-            item.time +
+            clockText(item.time) +
             " · " +
             (item.focus && item.focus !== item.name ? item.focus + " · " : "") +
             (item.result ? " · " + item.result : ""),
@@ -5182,7 +5228,7 @@ export function mountWorkspace(root, initialDocument, services) {
             "small",
             "project-card-meta",
             (item.date ? datedLabel(item.date) : "Без даты") +
-              (item.start ? " · " + item.start : ""),
+              (item.start ? " · " + clockText(item.start) : ""),
           ),
         );
         const footer = make("div", "project-card-footer"),
@@ -5466,7 +5512,7 @@ export function mountWorkspace(root, initialDocument, services) {
           "small",
           "",
           (drag.item.date ? shortDate(drag.item.date) : "Без даты") +
-            (drag.item.start ? " · " + drag.item.start : ""),
+            (drag.item.start ? " · " + clockText(drag.item.start) : ""),
         ),
       );
       drag.ghost.setAttribute("aria-hidden", "true");
@@ -6846,6 +6892,11 @@ export function mountWorkspace(root, initialDocument, services) {
       String(total % 60).padStart(2, "0")
     );
   }
+  /** The clock time of a moment, the way this person reads the clock. */
+  function momentClock(at) {
+    const date = new Date(at);
+    return clockText(clockLabel(date.getHours() + date.getMinutes() / 60));
+  }
   function hoursLabel(total) {
     return (
       numberFormat(displayLocale(), { maximumFractionDigits: 1 }).format(
@@ -6881,7 +6932,7 @@ export function mountWorkspace(root, initialDocument, services) {
       range === "six"
         ? calendarWindowLabel()
         : range === "day"
-          ? "00:00–24:00"
+          ? clockRange("00:00", "24:00")
           : effectiveLanguage() === "en"
             ? "Planned time"
             : "Занятое время";
@@ -6918,9 +6969,7 @@ export function mountWorkspace(root, initialDocument, services) {
       hours = calendarHours(),
       end = (start + hours) % 24;
     return (
-      clockLabel(start) +
-      "–" +
-      clockLabel(end) +
+      clockRange(clockLabel(start), clockLabel(end)) +
       // "24 дек." moves to the next line as a whole.
       (windowStart >= 0 && start + hours >= 24
         ? "\u00a0· " +
@@ -7085,12 +7134,13 @@ export function mountWorkspace(root, initialDocument, services) {
     } else {
       const weekdays = document.createElement("div");
       weekdays.className = "month-weekdays";
-      (effectiveLanguage() === "en"
-        ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-        : ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-      ).forEach((label) => {
+      const names =
+        effectiveLanguage() === "en"
+          ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+          : ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+      weekDates().forEach((date) => {
         const cell = document.createElement("span");
-        cell.textContent = label;
+        cell.textContent = names[date.getDay()];
         weekdays.append(cell);
       });
       chart.append(weekdays);
@@ -7099,7 +7149,7 @@ export function mountWorkspace(root, initialDocument, services) {
       const gridStart = startOfWeek(start),
         endDate = parseDate(end);
       let day = gridStart;
-      while (parseDate(day) < endDate || parseDate(day).getDay() !== 1) {
+      while (parseDate(day) < endDate || weekOffset(parseDate(day)) !== 0) {
         const date = parseDate(day),
           inside = day >= start && day < end,
           dayItems = (inside ? items : events).filter(
@@ -7213,6 +7263,7 @@ export function mountWorkspace(root, initialDocument, services) {
       calendarHourHeight(),
       calendarHours(),
       phoneCalendar.matches,
+      regionKey(),
       selectedDate,
       range,
       dateKey(new Date()),
@@ -7265,7 +7316,7 @@ export function mountWorkspace(root, initialDocument, services) {
       const row = document.createElement("div");
       row.className = "hour";
       row.style.height = calendarHourHeight() + "px";
-      row.textContent = String(h % 24).padStart(2, "0") + ":00";
+      row.textContent = hourText(h % 24);
       if (h % 24 === 0) {
         row.dataset.midnight = "true";
         const label = make(
@@ -7359,13 +7410,11 @@ export function mountWorkspace(root, initialDocument, services) {
             "Изменить событие: " +
               event.title +
               ", " +
-              event.start +
-              "–" +
-              event.end,
+              clockRange(event.start, event.end),
           );
           block.setAttribute(
             "data-tooltip",
-            event.title + " · " + event.start + "–" + event.end,
+            event.title + " · " + clockRange(event.start, event.end),
           );
           const title = action(
             event.title,
@@ -7378,7 +7427,7 @@ export function mountWorkspace(root, initialDocument, services) {
           const label = make("span", "event-label");
           label.append(
             make("span", "event-name", event.title),
-            make("span", "event-time", event.start + "–" + event.end),
+            make("span", "event-time", clockRange(event.start, event.end)),
           );
           title.replaceChildren(label);
           const completion = make(
@@ -7421,17 +7470,13 @@ export function mountWorkspace(root, initialDocument, services) {
             "Изменить событие: " +
               event.title +
               ", " +
-              event.start +
-              "–" +
-              event.end,
+              clockRange(event.start, event.end),
           );
           title.setAttribute(
             "data-tooltip",
             event.title +
               " · " +
-              event.start +
-              "–" +
-              event.end +
+              clockRange(event.start, event.end) +
               (event.description ? " · " + event.description : ""),
           );
           const grip = action(
@@ -7583,9 +7628,7 @@ export function mountWorkspace(root, initialDocument, services) {
         make(
           "small",
           "",
-          item.start +
-            "–" +
-            item.end +
+          clockRange(item.start, item.end) +
             (withoutProject(item.context) ? "" : " · " + item.context),
         ),
       );
@@ -8424,10 +8467,7 @@ export function mountWorkspace(root, initialDocument, services) {
       ? "Самочувствие · " +
         shortDate(dateKey(new Date(entry.at))) +
         " · " +
-        dateFormatter({
-          hour: "2-digit",
-          minute: "2-digit",
-        }).format(new Date(entry.at))
+        momentClock(entry.at)
       : "Как вы сейчас?";
     $("#checkin-note").value = entry?.note || "";
     experience?.openCheckin(entry);
@@ -8686,8 +8726,8 @@ export function mountWorkspace(root, initialDocument, services) {
     );
     drawCeramicEmblem();
   });
-  listen($("#language-select"), "change", (event) => {
-    languageMode = event.target.value;
+  function redrawEverything() {
+    updateRegion();
     renderDate();
     renderTasks();
     renderCalendar();
@@ -8695,7 +8735,19 @@ export function mountWorkspace(root, initialDocument, services) {
     renderLife();
     renderArchive();
     showPage(activePage);
+  }
+  listen($("#language-select"), "change", (event) => {
+    languageMode = event.target.value;
+    redrawEverything();
   });
+  for (const [id, key] of regionSelects)
+    listen($("#" + id), "change", (event) => {
+      // Without a choice the language decides, so an empty one is not kept.
+      if (event.target.value)
+        extraState.uiPreferences[key] = event.target.value;
+      else delete extraState.uiPreferences[key];
+      redrawEverything();
+    });
   listen($("#font-select"), "change", (event) => {
     if (event.target.value === "add-custom-font") return;
     fontMode = event.target.value;

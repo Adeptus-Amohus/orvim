@@ -10,6 +10,7 @@ import {
 import { PROJECT_MATERIAL_CATEGORY } from "./database.js";
 import { highlightText, searchable } from "./search-highlight.js";
 import { parseTaskInput } from "./quick-parse.js";
+import { clockText } from "./regional-format.js";
 import { revealInDialog, isTextEntry } from "./interactions.js";
 import {
   lifeSettings,
@@ -267,7 +268,10 @@ export function installUsability(ctx) {
       if (!timeManual) $("#capture-time").value = proposal.time || originalTime;
       proposalText.textContent =
         t("Распознано: ", "Recognized: ") +
-        [proposal.date && ctx.datedLabel(proposal.date), proposal.time]
+        [
+          proposal.date && ctx.datedLabel(proposal.date),
+          clockText(proposal.time),
+        ]
           .filter(Boolean)
           .join(" · ");
     } else {
@@ -1346,7 +1350,7 @@ export function installUsability(ctx) {
     "Удалить коллекцию": "Delete collection",
     "БЖУ · по желанию": "Macros · optional",
     "Например: тренировка завтра в 19:00":
-      "For example: workout tomorrow at 19:00",
+      "For example: workout tomorrow at 7 PM",
     "Не распознавать дату и время": "Ignore recognized date and time",
   });
   applyLifeLayout();

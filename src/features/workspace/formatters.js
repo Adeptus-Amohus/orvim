@@ -18,12 +18,28 @@ export function numberFormat(locale, options) {
   return cachedFormatter(numberFormatCache, Intl.NumberFormat, locale, options);
 }
 
+/** Offered in every list of currencies; an account may use any other code. */
+export const currencyCodes = [
+  "KZT",
+  "RUB",
+  "UAH",
+  "USD",
+  "EUR",
+  "GBP",
+  "JPY",
+  "CNY",
+  "CHF",
+  "CAD",
+];
+// "$" stays the US dollar and "¥" the yen: CA$, A$ and CN¥ are other money.
+const sharedSigns = new Set(["CAD", "AUD", "CNY", "SGD"]);
+
 /** Money as people write it: the currency sign, and tiyns only when present. */
 export const moneyText = (value, currency, locale) =>
   numberFormat(locale, {
     style: "currency",
     currency,
-    currencyDisplay: "narrowSymbol",
+    currencyDisplay: sharedSigns.has(currency) ? "symbol" : "narrowSymbol",
     trailingZeroDisplay: "stripIfInteger",
   }).format(value);
 

@@ -1,6 +1,7 @@
 import { installBackdropClose } from "./backdrop-close.js";
 import { installProjectWorkflow } from "./project-workflow.js";
-import { dateFormat, moneyText } from "./formatters.js";
+import { currencyCodes, dateFormat, moneyText } from "./formatters.js";
+import { clockText, localClock } from "./regional-format.js";
 import { ledgerError, migrateFinance } from "./finance-ledger.js";
 import { revealInDialog } from "./interactions.js";
 import { inFinancePeriod } from "./finance-period.js";
@@ -519,13 +520,7 @@ export function installExperience(ctx) {
     const add = (time, name, note, run, label = false, checkinAt = null) =>
       rows.push({ time, name, note, run, label, checkinAt });
     const clock = (at) =>
-      ctx.dateKey(new Date(at)) === day
-        ? dateFormat(ctx.displayLocale(), {
-            hour: "2-digit",
-            minute: "2-digit",
-            hourCycle: "h23",
-          }).format(new Date(at))
-        : "—";
+      ctx.dateKey(new Date(at)) === day ? localClock(at) : "—";
     for (const sleep of data.sleepLogs.filter(
       (item) => ctx.lifeDay(item, "sleepLogs") === day,
     ))
@@ -592,7 +587,7 @@ export function installExperience(ctx) {
       add(
         item.start,
         item.title,
-        item.end +
+        clockText(item.end) +
           (item.done ? " · " + ctx.translate("Выполнено", "Completed") : ""),
         () => ctx.openEvent(item),
       );
@@ -613,7 +608,7 @@ export function installExperience(ctx) {
         row.classList.add("life-checkin-entry");
       }
       row.append(
-        make("time", "", item.time),
+        make("time", "", clockText(item.time)),
         user(make("strong", "", item.label ? t(item.name) : item.name)),
         user(make("small", "aux-note", item.note)),
       );
@@ -824,8 +819,7 @@ export function installExperience(ctx) {
   accountCurrency.setAttribute("list", "account-currencies");
   const currencySuggestions = make("datalist");
   currencySuggestions.id = "account-currencies";
-  for (const code of ["KZT", "RUB", "USD", "EUR", "GBP", "UAH", "CNY"])
-    option(currencySuggestions, code, code);
+  for (const code of currencyCodes) option(currencySuggestions, code, code);
   accountForm.append(
     currencySuggestions,
     make(

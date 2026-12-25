@@ -305,7 +305,7 @@ export const englishExtraLabels = {
   "На эту дату задач нет. Добавьте первую кнопкой «+» в расписании.":
     "No tasks for this date. Add one with the + button in the schedule.",
   "Укажите название, дату и время раньше 23:59.":
-    "Enter a title, date and time before 23:59.",
+    "Enter a title, date and time before 11:59 PM.",
   "Проекты и области": "Projects and areas",
   "Событий пока нет.": "No events yet.",
   "Проверьте название, дату и время.": "Check the title, date and time.",
@@ -353,7 +353,7 @@ export const englishExtraLabels = {
     "A project with this name already exists.",
   "Выберите существующий проект.": "Choose an existing project.",
   "Для времени укажите дату.": "Choose a date before setting the time.",
-  "Укажите время раньше 23:59.": "Choose a time before 23:59.",
+  "Укажите время раньше 23:59.": "Choose a time before 11:59 PM.",
   "Проект создан": "Project created",
   "Задача создана": "Task created",
   "В проекте уже есть задачи. Удалить его можно в Проектах.":

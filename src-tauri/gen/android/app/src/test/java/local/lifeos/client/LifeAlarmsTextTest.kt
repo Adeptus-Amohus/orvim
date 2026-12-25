@@ -24,7 +24,8 @@ class LifeAlarmsTextTest {
   @Test fun startedEventSaysWhen() {
     assertEquals("Началось в 22:00",left(0))
     assertEquals("Началось в 22:00",left(-1200))
-    assertEquals("Started at 22:00",left(-60,false))
+    assertEquals("Started at 10:00\u00a0PM",left(-60,false))
+    assertEquals("Started at 22:00",LifeAlarms.eventText(start,start+60_000,false,false))
   }
 
   @Test fun russianCountsAreCorrect() {

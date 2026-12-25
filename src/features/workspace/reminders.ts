@@ -1,4 +1,5 @@
 import type { WorkspaceSnapshot } from "./runtime";
+import { regionFor } from "./regional-format.js";
 import { nextWellbeingReminder, wellbeingSlots } from "./wellbeing.js";
 export interface ReminderPlan {
   enabled: boolean;
@@ -9,6 +10,7 @@ export interface ReminderPlan {
   wellbeingSlots: { hour: number; start: number }[];
   lastCheckinAt: number;
   language: string;
+  twelveHour: boolean;
   items: {
     id: string;
     at: number;
@@ -82,6 +84,10 @@ export function reminderPlan(
     wellbeingSlots: wellbeingSlots(Number(settings?.wellbeingCount ?? 3)),
     lastCheckinAt: latest,
     language,
+    twelveHour: regionFor(
+      language,
+      data.uiPreferences as Record<string, unknown> | undefined,
+    ).twelveHour,
     items,
   };
 }

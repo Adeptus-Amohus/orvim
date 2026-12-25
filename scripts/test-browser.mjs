@@ -58,6 +58,8 @@ try {
     "restored-data-browser",
     "overdue-browser",
     "unsaved-changes-browser",
+    "regional-formats-browser",
+    "currencies-browser",
     "window-forms-browser",
     "covers-browser",
     "file-window-browser",

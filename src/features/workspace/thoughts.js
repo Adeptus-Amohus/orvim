@@ -918,7 +918,7 @@ export function installThoughtFeed(ctx) {
             fail(
               t(
                 "Укажите время раньше 23:59.",
-                "Choose a time earlier than 23:59.",
+                "Choose a time earlier than 11:59 PM.",
               ),
             );
             return;

@@ -2,6 +2,12 @@ import { errorText } from "./ui-language.js";
 import { collectionSettings } from "./collection-settings.js";
 import { countedWord, moneyText, numberFormat } from "./formatters.js";
 import {
+  clockText,
+  momentText,
+  shownAmount,
+  shownUnit,
+} from "./regional-format.js";
+import {
   proposedSnapshot,
   editableCollections,
   localDay,
@@ -596,6 +602,12 @@ export function installAssistant(ctx, ui) {
     if (key === "date") return value === "" ? "без даты" : dayName(value);
     if (key === "amount" && record.currency)
       return moneyText(value, record.currency, ctx.displayLocale());
+    if (["time", "start", "end"].includes(key)) return clockText(value);
+    if (change.collection === "trainingGoals") {
+      if (["baseline", "current", "target"].includes(key))
+        return plainNumber(shownAmount(value, record.unit));
+      if (key === "unit") return shownUnit(value);
+    }
     if (typeof value === "number") return plainNumber(value);
     if (key === "status" && change.collection === "archiveItems") {
       const stage = collectionSettings(data, record.category).statuses.find(
@@ -964,7 +976,7 @@ export function installAssistant(ctx, ui) {
               : (row.name ||
                   row.title ||
                   row.date ||
-                  new Date(row.at).toLocaleString(ctx.displayLocale())) +
+                  momentText(row.at, ctx.displayLocale())) +
                 (kind === "projectTasks" ? " + задачи" : ""),
         });
       }
@@ -1020,7 +1032,7 @@ export function installAssistant(ctx, ui) {
             row.name ||
               row.title ||
               row.date ||
-              new Date(row.at).toLocaleString(ctx.displayLocale()),
+              momentText(row.at, ctx.displayLocale()),
           ),
         );
         for (const [key, label] of Object.entries(fieldNames))
@@ -1138,7 +1150,7 @@ export function installAssistant(ctx, ui) {
           : [
               item.category || item.context,
               item.date,
-              item.time || item.start,
+              clockText(item.time || item.start),
               kind === "archiveItems" && item.rating != null
                 ? "★ " + item.rating
                 : "",
@@ -1150,7 +1162,7 @@ export function installAssistant(ctx, ui) {
         item.name ||
           item.title ||
           item.date ||
-          new Date(item.at).toLocaleString(ctx.displayLocale()),
+          momentText(item.at, ctx.displayLocale()),
         subtitle,
       );
     }
@@ -1529,8 +1541,8 @@ export function installAssistant(ctx, ui) {
             dayName(food.date) || "Дата не указана",
             moment.time
               ? moment.date === food.date
-                ? ` ${moment.time}`
-                : ` · ${dayName(moment.date)} ${moment.time}`
+                ? ` ${clockText(moment.time)}`
+                : ` · ${dayName(moment.date)} ${clockText(moment.time)}`
               : "",
             " · ",
             foodAmounts(food),

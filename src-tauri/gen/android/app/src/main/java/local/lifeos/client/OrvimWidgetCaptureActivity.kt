@@ -138,9 +138,10 @@ open class OrvimWidgetCaptureActivity:AppCompatActivity(){
       // A day that has passed since then gives way to the day of the widget.
       (state?.getString("taskDate") ?: draft?.optString("date")?.takeIf{it>=LocalDate.now().toString()})?.let{selectedDate=LocalDate.parse(it)}
       selectedTime=state?.getString("taskTime") ?: draft?.optString("time") ?: ""
-      val date=button(OrvimWidgetLanguage.date(this,selectedDate));val time=button(selectedTime.ifEmpty{t("Без времени","No time")})
+      val date=button(OrvimWidgetLanguage.date(this,selectedDate));fun timeLabel()=OrvimWidgetSchedule.minute(selectedTime)?.let{OrvimTimeText.clock(this,it)} ?: t("Без времени","No time")
+      val time=button(timeLabel())
       date.setOnClickListener{OrvimPickers.date(this,selectedDate){selectedDate=it;date.text=OrvimWidgetLanguage.date(this,it)}.show()}
-      time.setOnClickListener{OrvimPickers.time(this,LocalDateTime.now().hour,0){h,m->selectedTime=String.format(Locale.US,"%02d:%02d",h,m);time.text=selectedTime}.show()}
+      time.setOnClickListener{OrvimPickers.time(this,LocalDateTime.now().hour,0){h,m->selectedTime=String.format(Locale.US,"%02d:%02d",h,m);time.text=timeLabel()}.show()}
       controls.addView(date,LinearLayout.LayoutParams(0,-2,1f));controls.addView(time,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(8)})
       content.addView(controls,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(8)})
     }

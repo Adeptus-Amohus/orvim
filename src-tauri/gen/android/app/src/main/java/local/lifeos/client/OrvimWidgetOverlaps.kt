@@ -26,11 +26,10 @@ internal class OrvimWidgetOverlaps(private val activity:Activity,private val con
       Toast.makeText(activity,t("Записи уже недоступны. Обновите виджет.","Records unavailable. Refresh the widget."),Toast.LENGTH_LONG).show();activity.finish()
     }else{
       val end=records.maxOf{OrvimWidgetSchedule.end(it.item,it.start)}
-      title.text=date.format(DateTimeFormatter.ofPattern("d MMM",if(en)Locale.ENGLISH else Locale.forLanguageTag("ru")))+", "+clock(records.first().start)+"–"+clock(end)
+      title.text=date.format(DateTimeFormatter.ofPattern("d MMM",if(en)Locale.ENGLISH else Locale.forLanguageTag("ru")))+", "+OrvimTimeText.range(activity,records.first().start,end)
       for(record in records)content.addView(row(record.item,record.start,date),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
     }
   }
-  private fun clock(minute:Int)=String.format(Locale.US,"%02d:%02d",minute/60,minute%60)
   private fun reference(item:JSONObject)=JSONObject().put("id",item.optLong("id")).put("kind",item.optString("kind")).also{
     if(item.has("operation"))it.put("targetOperation",item.optString("operation"))
   }
@@ -63,7 +62,7 @@ internal class OrvimWidgetOverlaps(private val activity:Activity,private val con
     val text=LinearLayout(activity).apply{
       orientation=LinearLayout.VERTICAL;setPadding(0,dp(8),dp(12),dp(8));gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(56)
       addView(name)
-      addView(TextView(activity).apply{text=item.optString("start")+"–"+clock(OrvimWidgetSchedule.end(item,start));textSize=13f;setTextColor(theme.muted)})
+      addView(TextView(activity).apply{text=OrvimTimeText.range(activity,start,OrvimWidgetSchedule.end(item,start));textSize=13f;setTextColor(theme.muted)})
       contentDescription=t("Изменить: ","Edit: ")+item.optString("title")
       setOnClickListener{edit(reference(item).toString())}
     }

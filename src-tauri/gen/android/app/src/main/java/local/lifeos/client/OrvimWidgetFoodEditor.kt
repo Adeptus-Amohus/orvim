@@ -79,7 +79,7 @@ class OrvimWidgetFoodEditor(private val activity:Activity,private val content:Li
     Thread{try{val data=OrvimWidgets.read(activity);activity.runOnUiThread{if(alive()){projection=data;renderChoices()}}}catch(cause:Exception){activity.runOnUiThread{if(alive()){renderChoices();status.text=t("Не удалось прочитать блюда. Повторите.","Couldn't load meals. Try again.")}}}}.start()
   }
   private fun showMoment(){
-    date.text=OrvimWidgetLanguage.date(activity,selectedMoment.toLocalDate());time.text=selectedMoment.toLocalTime().toString()
+    date.text=OrvimWidgetLanguage.date(activity,selectedMoment.toLocalDate());time.text=OrvimTimeText.clock(activity,selectedMoment.hour*60+selectedMoment.minute)
   }
   /** Everything typed here, as it is: Android may stop Orvim behind another app. Null while nothing is typed. */
   fun draft():String?{

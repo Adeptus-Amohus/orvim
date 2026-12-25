@@ -1,4 +1,5 @@
 // @ts-check
+import { weekOffset } from "./regional-format.js";
 /** @typedef {{from: string, until: string}} StatsRange */
 const monthNames = [
   "январ[ья]|january",
@@ -236,13 +237,13 @@ export function analyzeLifePeriod(prompt, now = new Date()) {
   if (relatives.length)
     return combine(relatives.map((day) => ({ from: day, until: day })));
   if (/недел|week|апта/iu.test(text)) {
-    const monday = statsShift(today, -((now.getDay() + 6) % 7));
+    const thisWeek = statsShift(today, -weekOffset(now));
     const previous = /прошл|предыдущ|last|previous|өткен/iu.test(text);
-    const from = statsShift(monday, previous ? -7 : 0);
+    const from = statsShift(thisWeek, previous ? -7 : 0);
     if (comparing && previous && /(?:эту|текущ|this|current)/iu.test(text))
       return combine([
         { from, until: statsShift(from, 6) },
-        { from: monday, until: statsShift(monday, 6) },
+        { from: thisWeek, until: statsShift(thisWeek, 6) },
       ]);
     return range(from, statsShift(from, 6));
   }

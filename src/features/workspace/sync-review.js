@@ -1,3 +1,5 @@
+import { clockText } from "./regional-format.js";
+
 const collections = [
   "projects",
   "tasks",
@@ -110,7 +112,9 @@ export function syncConflictValue(conflict, value) {
     if (conflict.uid === "lifePreferences" && typeof value === "object")
       return (
         "Начало дня: " +
-        (value.personalDay?.enabled ? value.personalDay.start : "00:00") +
+        clockText(
+          value.personalDay?.enabled ? value.personalDay.start : "00:00",
+        ) +
         " · Вода: " +
         (value.nutrition?.water === false ? "выкл." : "вкл.") +
         " · Калории: " +

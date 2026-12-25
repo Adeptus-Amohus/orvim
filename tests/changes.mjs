@@ -17,6 +17,11 @@ const module = ts
   .outputText.replace(
     "./wellbeing.js",
     pathToFileURL(process.cwd() + "/src/features/workspace/wellbeing.js").href,
+  )
+  .replace(
+    "./regional-format.js",
+    pathToFileURL(process.cwd() + "/src/features/workspace/regional-format.js")
+      .href,
   );
 const { reminderPlan } = await import(
   "data:text/javascript;base64," + Buffer.from(module).toString("base64")

@@ -88,6 +88,19 @@
     opacity: 0;
     pointer-events: none;
   }
+  /* The hidden handle leaves no cell: the name takes the free column, not 24 px. */
+  #life-os-workspace
+    .training-inline-entry
+    > .exercise-order-handle:not(:focus-visible)
+    ~ .training-exercise-check {
+    grid-column: 1;
+  }
+  #life-os-workspace
+    .training-inline-entry
+    > .exercise-order-handle:not(:focus-visible)
+    ~ .training-inline-name {
+    grid-column: 2 / 4;
+  }
   #life-os-workspace
     :is(
       .task,

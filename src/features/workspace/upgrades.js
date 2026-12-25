@@ -1,7 +1,7 @@
 import { errorText } from "./ui-language.js";
 import { financeCategoryType } from "./experience-model.js";
 import { installBackdropClose } from "./backdrop-close.js";
-import { moneyText, numberFormat } from "./formatters.js";
+import { currencyCodes, moneyText, numberFormat } from "./formatters.js";
 import { plainAmount } from "./amount.js";
 import {
   financialSummary,
@@ -167,7 +167,7 @@ export function installUpgrades(ctx) {
     return moneyText(value, currency, ctx.displayLocale());
   }
   function currencyOptions(select) {
-    for (const code of ["KZT", "RUB", "USD", "EUR", "GBP", "UAH", "CNY"]) {
+    for (const code of currencyCodes) {
       const option = make("option", "", code);
       option.value = code;
       select.append(option);
@@ -219,7 +219,7 @@ export function installUpgrades(ctx) {
     "Изменить операцию": "Edit transaction",
     "Расходы по категориям": "Spending by category",
     "Доходы и расходы месяца": "Monthly income and spending",
-    "Всего на счетах": "Total in accounts",
+    "Всего на счетах": "Total balance",
     "Все операции": "All transactions",
     "Нет расходов": "No spending",
     "Доля расходов": "Share of spending",
@@ -1842,7 +1842,7 @@ export function installUpgrades(ctx) {
   });
   notificationRow.innerHTML = `
     <label class="settings-card notification-choice"><input type="checkbox" id="notifications-enabled"><span class="settings-card-copy"><strong>Все уведомления</strong><span class="aux-note">Расписание и самочувствие</span></span></label>
-    <div class="settings-card notification-choice"><label class="notification-toggle"><input type="checkbox" id="notifications-wellbeing"><span class="settings-card-copy"><strong>Самочувствие · 3 раза в день</strong><span class="aux-note">09:00 · 15:00 · 21:00</span></span></label><button type="button" class="text-button" id="notifications-preview-wellbeing">Прослушать</button></div>
+    <div class="settings-card notification-choice"><label class="notification-toggle"><input type="checkbox" id="notifications-wellbeing"><span class="settings-card-copy"><strong>Самочувствие · 3 раза в день</strong><span class="aux-note" id="wellbeing-default-hours"></span></span></label><button type="button" class="text-button" id="notifications-preview-wellbeing">Прослушать</button></div>
     <div class="settings-card notification-choice"><label class="notification-toggle"><input type="checkbox" id="notifications-schedule"><span class="settings-card-copy"><strong>Расписание · за 5 минут</strong><span class="aux-note">Warm · 1,9 сек.</span></span></label><button type="button" class="text-button" id="notifications-preview-schedule">Прослушать</button></div>
     <label class="settings-card notification-choice"><input type="checkbox" id="notifications-sound"><span class="settings-card-copy"><strong>Звук уведомлений</strong><span class="aux-note">Выключите для тихих уведомлений</span></span></label>
     <button type="button" class="text-button" id="notifications-permission">Разрешить уведомления</button><p id="notification-status" class="aux-note" role="status"></p>`;

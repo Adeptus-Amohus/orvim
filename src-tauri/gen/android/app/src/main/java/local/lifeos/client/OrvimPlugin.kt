@@ -441,16 +441,16 @@ object LifeAlarms {
     val pi=PendingIntent.getActivity(context,item.optString("id").hashCode(),click,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val builder=if(Build.VERSION.SDK_INT>=26)Notification.Builder(context,channelId)else Notification.Builder(context)
     if(Build.VERSION.SDK_INT<26)builder.setSound(sound)
-    val body=if(wellbeing){if(russian)"Время отметить самочувствие" else "Time for a wellbeing check-in"}else eventText(startsAt,System.currentTimeMillis(),russian)
+    val body=if(wellbeing){if(russian)"Время отметить самочувствие" else "Time for a wellbeing check-in"}else eventText(startsAt,System.currentTimeMillis(),russian,plan.optBoolean("twelveHour",!russian))
     val notification=builder.setSmallIcon(R.drawable.ic_notification).setContentTitle(item.optString("title")).setContentText(body).setContentIntent(pi).setAutoCancel(true).build()
     manager.notify("life-"+kind,item.optString("id").hashCode(),notification)
   }
   /** The system may deliver late, so the text states the time that is really left. */
-  internal fun eventText(startsAt:Long,now:Long,russian:Boolean):String {
+  internal fun eventText(startsAt:Long,now:Long,russian:Boolean,twelveHour:Boolean=!russian):String {
     val left=Math.floorDiv(startsAt-now+59_999L,60_000L)
     if(left<=0) {
       val time=java.time.Instant.ofEpochMilli(startsAt).atZone(ZoneId.systemDefault()).toLocalTime()
-      val text=String.format(java.util.Locale.ROOT,"%02d:%02d",time.hour,time.minute)
+      val text=OrvimTimeText.clock(time.hour*60+time.minute,twelveHour)
       return if(russian)"Началось в $text" else "Started at $text"
     }
     if(!russian)return if(left==1L)"Starts in 1 minute" else "Starts in $left minutes"

@@ -51,7 +51,10 @@ object OrvimWidgets {
     require(bytes.size<=2_000_000 && data.optInt("version")==1){"Некорректные данные виджета"}
     val cipher=Cipher.getInstance("AES/GCM/NoPadding").apply{init(Cipher.ENCRYPT_MODE,key())}
     val encoded=Base64.encodeToString(cipher.iv,Base64.NO_WRAP)+":"+Base64.encodeToString(cipher.doFinal(bytes),Base64.NO_WRAP)
-    check(preferences(context).edit().putString("projection",encoded).putString("language",data.optString("language","ru"))
+    val english=data.optString("language")=="en"
+    check(preferences(context).edit().putString("projection",encoded)
+      .putBoolean("twelveHour",data.optBoolean("twelveHour",english)).putBoolean("sundayFirst",data.optBoolean("sundayFirst",english))
+      .putString("language",data.optString("language","ru"))
       .putString("appearance",data.optString("appearance","system")).putString("palette",data.optString("palette","sun"))
       .putString("customColor",data.optString("customColor","#8c6ad8")).commit())
     }

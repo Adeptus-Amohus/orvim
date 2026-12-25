@@ -7,6 +7,8 @@ export function widgetSnapshot(
   version: number;
   updatedAt: number;
   language: string;
+  twelveHour: boolean;
+  sundayFirst: boolean;
   appearance: string;
   dayStartMinutes: number;
   ai: { provider: string; model: string };

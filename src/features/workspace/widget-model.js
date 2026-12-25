@@ -1,6 +1,7 @@
 import { homeItems, taskDay } from "./changes.js";
 import { lifeRecordDay, lifeDayStart } from "./life-tracking-model.js";
 import { statsDay, statsShift } from "./life-period.js";
+import { regionFor } from "./regional-format.js";
 
 /**
  * The launcher refuses more than 2 MB. The days around today always stay, then
@@ -80,10 +81,14 @@ export function widgetSnapshot(snapshot, now = Date.now(), locale = "ru") {
   }
   const requested =
     data.languageMode === "system" ? locale : data.languageMode || locale;
+  const language = String(requested).startsWith("en") ? "en" : "ru",
+    region = regionFor(language, data.uiPreferences);
   const result = {
     version: 1,
     updatedAt: now,
-    language: String(requested).startsWith("en") ? "en" : "ru",
+    language,
+    twelveHour: region.twelveHour,
+    sundayFirst: region.sundayFirst,
     appearance: ["light", "dark"].includes(data.appearance)
       ? data.appearance
       : "system",

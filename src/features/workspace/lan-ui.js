@@ -4,6 +4,7 @@ import {
   syncConflictValue,
 } from "./sync-review.js";
 import { parsePairingLink } from "./pairing.js";
+import { localClock } from "./regional-format.js";
 export function installLanSettings(ctx, panel, ui) {
   const { make, listen, action, services } = ctx;
   Object.assign(ctx.translations, {
@@ -360,10 +361,7 @@ export function installLanSettings(ctx, panel, ui) {
             : "Синхронизация выключена";
     lastSync.textContent = "";
     if (available && state.lastSync) {
-      const time = new Date(state.lastSync).toLocaleTimeString(
-        ctx.root.lang || "ru",
-        { hour: "2-digit", minute: "2-digit" },
-      );
+      const time = localClock(state.lastSync);
       lastSync.append(
         make("span", "", "Последний обмен"),
         document.createTextNode(" · " + time),

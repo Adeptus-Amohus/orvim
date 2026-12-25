@@ -38,7 +38,7 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
       var selectedTime=runCatching{LocalTime.parse(item.optString("start"))}.getOrDefault(LocalTime.now().withMinute(0).withSecond(0).withNano(0))
       val title=field(item.optString("title"));title.hint=t("Название","Title");title.setHintTextColor(theme.muted);content.addView(title)
       fun dateLabel()=t("Дата · ","Date · ")+OrvimWidgetLanguage.date(activity,selectedDate)
-      val date=button(dateLabel());val time=button(selectedTime.toString());val endTime=button("")
+      val date=button(dateLabel());val time=button(OrvimTimeText.clock(activity,selectedTime.toSecondOfDay()/60));val endTime=button("")
       content.addView(date,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12);bottomMargin=dp(12)})
       val timeRow=LinearLayout(activity);timeRow.addView(time,LinearLayout.LayoutParams(0,-2,1f));timeRow.addView(endTime,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(12)});content.addView(timeRow,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(12)})
       // Without a time only the length counts: late in the evening midnight must not cut it.
@@ -51,8 +51,8 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
       lateinit var grid:OrvimScheduleTimeGrid
       fun synchronize(start:Int,length:Int){
         selectedTime=LocalTime.of(start/60,start%60)
-        time.text=t("Начало ","Start ")+selectedTime.toString()
-        endTime.text=t("Конец ","End ")+String.format(java.util.Locale.US,"%02d:%02d",(start+length)/60,(start+length)%60)
+        time.text=t("Начало ","Start ")+OrvimTimeText.clock(activity,start)
+        endTime.text=t("Конец ","End ")+OrvimTimeText.clock(activity,start+length)
         if(duration.text.toString()!=length.toString()){synchronizing=true;duration.setText(length.toString());synchronizing=false}
       }
       grid=OrvimScheduleTimeGrid(activity,theme,item){start,length->synchronize(start,length)}
@@ -69,7 +69,7 @@ class OrvimWidgetScheduleEditor(val activity:Activity,val content:LinearLayout,v
       endTime.setOnClickListener{val end=grid.start+grid.duration;OrvimPickers.time(activity,end/60%24,end%60){h,m->val minute=if(h==0&&m==0)1440 else h*60+m;if(minute>grid.start)applyRange(grid.start,minute-grid.start)else Toast.makeText(activity,t("Конец должен быть позже начала","End must follow start"),Toast.LENGTH_SHORT).show()}.show()}
       duration.addTextChangedListener(object:TextWatcher{
         override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
-        override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){if(synchronizing)return;val length=s.toString().toIntOrNull() ?: return;if(length in 1..grid.maximumDuration()){grid.updateRange(grid.start,length);time.text=t("Начало ","Start ")+selectedTime.toString();endTime.text=t("Конец ","End ")+String.format(java.util.Locale.US,"%02d:%02d",(grid.start+length)/60,(grid.start+length)%60)}}
+        override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){if(synchronizing)return;val length=s.toString().toIntOrNull() ?: return;if(length in 1..grid.maximumDuration()){grid.updateRange(grid.start,length);time.text=t("Начало ","Start ")+OrvimTimeText.clock(activity,grid.start);endTime.text=t("Конец ","End ")+OrvimTimeText.clock(activity,grid.start+length)}}
         override fun afterTextChanged(s:Editable?){}
       })
       applyRange(at,minutes.coerceAtLeast(1));showTime();updateDay();grid.scrollToTask()

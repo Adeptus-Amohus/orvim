@@ -4,6 +4,7 @@ module.exports = function fixture() {
     "backdrop-close",
     "project-workflow",
     "formatters",
+    "regional-format",
     "amount",
     "english-extra-labels",
     "english-labels",

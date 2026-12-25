@@ -1,5 +1,11 @@
 import { countedWord, numberFormat } from "./formatters.js";
 import {
+  clockText,
+  shownAmount,
+  shownUnit,
+  storedAmount,
+} from "./regional-format.js";
+import {
   lifeSettings,
   personalDay,
   lifeDayStart,
@@ -18,7 +24,9 @@ export function installLifeTracking(ctx) {
     kilos = (value) =>
       numberFormat(ctx.displayLocale(), { maximumFractionDigits: 2 }).format(
         value,
-      );
+      ),
+    /** Stored kilograms in the unit of this person: "81.7 кг" or "180.1 lb". */
+    weightText = (value) => kilos(shownAmount(value)) + " " + shownUnit("кг");
   const overlays = [];
   function dialog(id, title) {
     const overlay = make("div", "overlay");
@@ -218,13 +226,18 @@ export function installLifeTracking(ctx) {
   weightDialog.append(weightPeriod, weightChart);
   const weightDate = field(weightDialog, "День", "body-weight-date", "date"),
     kg = field(weightDialog, "Вес, кг", "body-weight-kg", "number");
-  Object.assign(kg, {
-    min: "1",
-    max: "1000",
-    step: "0.01",
-    inputMode: "decimal",
-    required: true,
-  });
+  Object.assign(kg, { inputMode: "decimal", required: true });
+  /** 1–1000 kg, or as many pounds. */
+  function setWeightUnit() {
+    const pounds = shownUnit("кг") === "lb";
+    Object.assign(
+      kg,
+      pounds
+        ? { min: "2.3", max: "2204", step: "0.1" }
+        : { min: "1", max: "1000", step: "0.01" },
+    );
+    kg.closest("label").firstChild.textContent = "Вес, " + shownUnit("кг");
+  }
   weightDate.required = true;
   save(weightDialog);
   weightDialog.append(weightList);
@@ -236,13 +249,17 @@ export function installLifeTracking(ctx) {
     if (row)
       Object.assign(row, {
         date: weightDate.value,
-        kg: Number(kg.value),
+        kg: storedAmount(kg.value, "кг", row.kg),
         personalDate: true,
       });
     else
       data().weightLogs.push(
         stampLifeRecord(
-          { id: ctx.createId(), date: weightDate.value, kg: Number(kg.value) },
+          {
+            id: ctx.createId(),
+            date: weightDate.value,
+            kg: storedAmount(kg.value),
+          },
           data(),
           "weightLogs",
         ),
@@ -260,6 +277,7 @@ export function installLifeTracking(ctx) {
       days ? statsShift(today(), 1 - days) : null,
       today(),
     );
+    setWeightUnit();
     weightChart.replaceChildren();
     weightPeriod
       .querySelectorAll("button")
@@ -273,28 +291,33 @@ export function installLifeTracking(ctx) {
       make(
         "p",
         "life-tracking-value",
-        series.last === null ? "Пока нет записей" : kilos(series.last) + " кг",
+        series.last === null ? "Пока нет записей" : weightText(series.last),
       ),
     );
-    if (series.change !== null)
+    if (series.change !== null) {
+      // From the shown values, or rounding would leave them not adding up.
+      const change =
+        shownAmount(series.last) - shownAmount(series.points[0].kg);
       weightChart.append(
         make(
           "small",
           "aux-note",
-          (series.change > 0 ? "+" : series.change < 0 ? "−" : "") +
-            kilos(Math.abs(series.change)) +
-            " кг за выбранный период",
+          (change > 0 ? "+" : change < 0 ? "−" : "") +
+            kilos(Math.abs(change)) +
+            " " +
+            shownUnit("кг") +
+            " за выбранный период",
         ),
         make(
           "small",
           "aux-note",
           "Самый низкий " +
-            kilos(Math.min(...series.points.map((p) => p.kg))) +
-            " кг · самый высокий " +
-            kilos(Math.max(...series.points.map((p) => p.kg))) +
-            " кг",
+            weightText(Math.min(...series.points.map((p) => p.kg))) +
+            " · самый высокий " +
+            weightText(Math.max(...series.points.map((p) => p.kg))),
         ),
       );
+    }
     if (series.points.length > 1) {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"),
         path = document.createElementNS(svg.namespaceURI, "path");
@@ -304,7 +327,7 @@ export function installLifeTracking(ctx) {
         "aria-label",
         "Изменение веса: " +
           series.points
-            .map((p) => p.date + " — " + kilos(p.kg) + " кг")
+            .map((p) => p.date + " — " + weightText(p.kg))
             .join(", "),
       );
       const min = series.points.reduce((n, p) => Math.min(n, p.kg), Infinity),
@@ -339,11 +362,11 @@ export function installLifeTracking(ctx) {
     for (const row of recent.slice(0, 60)) {
       const line = make("div", "life-tracking-row"),
         edit = action(
-          ctx.shortDate(row.date) + " · " + kilos(row.kg) + " кг",
+          ctx.shortDate(row.date) + " · " + weightText(row.kg),
           () => {
             editingWeight = row.id;
             weightDate.value = row.date;
-            kg.value = row.kg;
+            kg.value = shownAmount(row.kg);
             kg.focus();
           },
           "text-button",
@@ -595,7 +618,7 @@ export function installLifeTracking(ctx) {
       day = $("#food-day").value || today();
     dayDescription.textContent =
       "Начало дня в " +
-      (p.personalDay.enabled ? p.personalDay.start : "00:00") +
+      clockText(p.personalDay.enabled ? p.personalDay.start : "00:00") +
       " · питание, сон, шаги и тренировки";
     weightCard.hidden = !p.weight;
     const latestWeight = weightSeries(data(), null, today());
@@ -603,7 +626,7 @@ export function installLifeTracking(ctx) {
       "Вес · " +
       (latestWeight.last === null
         ? "добавить запись"
-        : kilos(latestWeight.last) + " кг · график и записи");
+        : weightText(latestWeight.last) + " · график и записи");
     renderHome();
     nutritionNotice.hidden = !illnessOnDay(data().illnessLogs, day, today());
     nutritionNotice.textContent =

@@ -1,4 +1,5 @@
 import { errorText } from "./ui-language.js";
+import { momentText } from "./regional-format.js";
 export function installBackupSettings(ctx, panel, ui) {
   const { make, action, services } = ctx;
   Object.assign(ctx.translations, {
@@ -144,7 +145,7 @@ export function installBackupSettings(ctx, panel, ui) {
         ". " +
         (result.copies[0]
           ? "Последняя копия: " +
-            new Date(result.copies[0].at).toLocaleString(ctx.displayLocale())
+            momentText(result.copies[0].at, ctx.displayLocale())
           : "Копий пока нет.") +
         (services.mobile
           ? external.configured
@@ -172,7 +173,7 @@ export function installBackupSettings(ctx, panel, ui) {
           make(
             "span",
             "",
-            new Date(item.at).toLocaleString(ctx.displayLocale()) +
+            momentText(item.at, ctx.displayLocale()) +
               " · " +
               Math.ceil(item.bytes / 1024) +
               " КБ",
@@ -180,7 +181,7 @@ export function installBackupSettings(ctx, panel, ui) {
           action("Восстановить", () =>
             confirmation(
               "Текущие записи будут заменены копией от " +
-                new Date(item.at).toLocaleString(ctx.displayLocale()) +
+                momentText(item.at, ctx.displayLocale()) +
                 ". Перед заменой сохранится новая копия.",
               async () => {
                 await services.flush();

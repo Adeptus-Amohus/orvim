@@ -30,10 +30,10 @@ internal class OrvimScheduleTimeGrid(
   private var mode=0;private var initialY=0f;private var initialStart=0;private var initialDuration=0;private var rawY=0f
   init{tag="orvim-schedule-time-grid";isFocusable=true;minimumWidth=dp(200f).toInt();setWillNotDraw(false)}
   fun maximumDuration(at:Int=start)=minOf(1440-at,if(item.optString("kind")=="task")1439 else 1440)
-  fun updateRange(at:Int,length:Int){start=at.coerceIn(0,1439);duration=length.coerceIn(1,maximumDuration());contentDescription=(if(OrvimWidgetLanguage.english(context))"Time grid · " else "Временная сетка · ")+clock(start)+"–"+clock(start+duration);invalidate()}
+  fun updateRange(at:Int,length:Int){start=at.coerceIn(0,1439);duration=length.coerceIn(1,maximumDuration());contentDescription=(if(OrvimWidgetLanguage.english(context))"Time grid · " else "Временная сетка · ")+OrvimTimeText.range(context,start,start+duration);invalidate()}
   fun scrollToTask(){(parent as? ScrollView)?.post{(parent as? ScrollView)?.scrollTo(0,((start-60).coerceAtLeast(0)*perMinute).toInt())}}
   override fun onMeasure(widthSpec:Int,heightSpec:Int){setMeasuredDimension(MeasureSpec.getSize(widthSpec),(1440*perMinute+dp(90f)).toInt())}
-  private fun clock(value:Int)="%02d:%02d".format(java.util.Locale.US,value/60,value%60)
+  private val twelveHour=OrvimTimeText.twelveHour(context)
   private fun title(canvas:Canvas,text:String,rect:RectF,color:Int,beside:Float=46f){
     ink.color=color;ink.textSize=sp(14f)
     val layout=StaticLayout.Builder.obtain(text,0,text.length,ink,(rect.width()-dp(beside)).toInt().coerceAtLeast(20))
@@ -57,7 +57,7 @@ internal class OrvimScheduleTimeGrid(
   }
   override fun onDraw(canvas:Canvas){
     super.onDraw(canvas);canvas.drawColor(theme.surface)
-    for(hour in 0..24){val y=hour*60*perMinute;paint.color=theme.line;paint.strokeWidth=dp(1f);canvas.drawLine(dp(42f),y,width.toFloat(),y,paint);paint.color=theme.muted;paint.textSize=sp(11f);canvas.drawText(clock(hour*60),0f,y+dp(13f),paint)}
+    for(hour in 0..24){val y=hour*60*perMinute;paint.color=theme.line;paint.strokeWidth=dp(1f);canvas.drawLine(dp(42f),y,width.toFloat(),y,paint);paint.color=theme.muted;paint.textSize=sp(11f);canvas.drawText(OrvimTimeText.hour(hour*60,twelveHour),0f,y+dp(13f),paint)}
     val overlap=neighbors.any{val s=OrvimWidgetSchedule.minute(it.optString("start")) ?: -1;s>=0&&s<start+duration&&OrvimWidgetSchedule.end(it,s)>start}
     val selectedRight=if(overlap)(width+dp(42f))/2-dp(3f) else width.toFloat()
     for(cluster in OrvimWidgetSchedule.clusters(neighbors)){
@@ -75,7 +75,7 @@ internal class OrvimScheduleTimeGrid(
     paint.color=theme.soft;paint.style=Paint.Style.FILL;canvas.drawRoundRect(rect,dp(12f),dp(12f),paint)
     paint.color=theme.accentText;paint.style=Paint.Style.STROKE;paint.strokeWidth=dp(2f);canvas.drawRoundRect(rect,dp(12f),dp(12f),paint);paint.style=Paint.Style.FILL
     title(canvas,item.optString("title"),rect,theme.ink)
-    paint.color=theme.muted;paint.textSize=sp(12f);canvas.drawText(clock(start)+"–"+clock(start+duration),rect.left+dp(10f),rect.bottom-dp(22f),paint)
+    paint.color=theme.muted;paint.textSize=sp(12f);canvas.drawText(OrvimTimeText.range(start,start+duration,twelveHour),rect.left+dp(10f),rect.bottom-dp(22f),paint)
     paint.color=theme.accentText
     for(x in 0..1)for(y in 0..2)canvas.drawCircle(rect.right-dp(15f)+x*dp(5f),rect.top+dp(14f)+y*dp(5f),dp(1.6f),paint)
     canvas.drawRoundRect(rect.centerX()-dp(12f),rect.bottom-dp(9f),rect.centerX()+dp(12f),rect.bottom-dp(6f),dp(2f),dp(2f),paint)

@@ -2,6 +2,7 @@
 // line in the task list that opens the same window at any time.
 import { overdueItems, withoutProject } from "./changes.js";
 import { isTextEntry } from "./interactions.js";
+import { clockText } from "./regional-format.js";
 import { lifeDayStart, personalDay } from "./life-tracking-model.js";
 
 const overdueOfferKey = "orvim-overdue-offered";
@@ -126,7 +127,7 @@ export function installOverdue(ctx, { isBlocked }) {
         details.dataset.userContent = "";
         details.textContent = [
           ctx.shortDate(row.day),
-          item.start,
+          clockText(item.start),
           withoutProject(item.context) ? "" : item.context,
         ]
           .filter(Boolean)

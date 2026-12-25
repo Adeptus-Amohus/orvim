@@ -2,6 +2,13 @@ import { errorText } from "./ui-language.js";
 import { installBackdropClose } from "./backdrop-close.js";
 import { countedWord, dateFormat, numberFormat } from "./formatters.js";
 import {
+  clockText,
+  momentText,
+  shownAmount,
+  shownUnit,
+  storedAmount,
+} from "./regional-format.js";
+import {
   activeGoals,
   dailySteps,
   goalState,
@@ -109,10 +116,22 @@ export function installTraining(ctx) {
   const workoutLine = (workout, note) => {
     const line = make("span"),
       name = user(make("b", "", workout.name));
-    line.append(ctx.shortDate(workout.date), ` · ${workout.time} · `, name);
+    line.append(
+      ctx.shortDate(workout.date),
+      ` · ${clockText(workout.time)} · `,
+      name,
+    );
     if (note) line.append(" · ", note);
     return line;
   };
+  /** A unit in a text the translator leaves alone, such as an option. */
+  const unitName = (unit) =>
+    ctx.translate(
+      shownUnit(unit),
+      ctx.translations[shownUnit(unit)] || shownUnit(unit),
+    );
+  const amountText = (value, unit) =>
+    shownAmount(value, unit) + " " + shownUnit(unit);
   const calculationLabel = (goal) =>
     goal.kind === "count"
       ? "Количество тренировок"
@@ -933,6 +952,8 @@ export function installTraining(ctx) {
             }
           : null;
     $("#exercise-new-name").value = exercise?.name || "";
+    $('#exercise-new-unit option[value="кг"]').textContent =
+      "Вес · " + shownUnit("кг");
     $("#exercise-new-unit").value = exercise?.unit || "раз";
     $("#exercise-new-description").value = exercise?.description || "";
     // Units cannot change under existing measurements or goal links.
@@ -962,7 +983,7 @@ export function installTraining(ctx) {
       const copy = make("div");
       copy.append(
         user(make("strong", "", exercise.name)),
-        make("small", "aux-note", exercise.unit),
+        make("small", "aux-note", shownUnit(exercise.unit)),
         user(make("p", "aux-note", exercise.description || "")),
       );
       row.append(
@@ -1237,7 +1258,7 @@ export function installTraining(ctx) {
     picker.firstChild.value = "";
     for (const exercise of snapshot().exercises) {
       const option = user(
-        make("option", "", exercise.name + " · " + exercise.unit),
+        make("option", "", exercise.name + " · " + unitName(exercise.unit)),
       );
       option.value = exercise.exerciseKey;
       picker.append(option);
@@ -1387,7 +1408,10 @@ export function installTraining(ctx) {
                 (entry) =>
                   entry.name +
                   (entry.plannedValue !== null
-                    ? " · " + entry.plannedValue + " " + entry.unit
+                    ? " · " +
+                      shownAmount(entry.plannedValue, entry.unit) +
+                      " " +
+                      unitName(entry.unit)
                     : "") +
                   (entry.sets > 1 ? " × " + entry.sets : ""),
               )
@@ -1481,7 +1505,7 @@ export function installTraining(ctx) {
           ? "План · раз за подход"
           : entry.unit === "мин"
             ? "План · мин за подход"
-            : "План · " + entry.unit,
+            : "План · " + shownUnit(entry.unit),
         "entry-plan-" + entry.exerciseKey,
         0,
         100000,
@@ -1489,11 +1513,14 @@ export function installTraining(ctx) {
       );
       const plannedInput = planned.querySelector("input");
       plannedInput.required = false;
-      plannedInput.value = entry.plannedValue ?? "";
+      plannedInput.value = shownAmount(entry.plannedValue, entry.unit) ?? "";
       plannedInput.placeholder = "Сколько выполнить";
       listen(plannedInput, "input", () => {
-        entry.plannedValue =
-          plannedInput.value === "" ? null : Number(plannedInput.value);
+        entry.plannedValue = storedAmount(
+          plannedInput.value,
+          entry.unit,
+          entry.plannedValue,
+        );
       });
       values.append(planned);
       const result = numeric(
@@ -1501,7 +1528,7 @@ export function installTraining(ctx) {
           ? "Факт · раз за подход"
           : entry.unit === "мин"
             ? "Факт · мин за подход"
-            : "Факт · " + entry.unit,
+            : "Факт · " + shownUnit(entry.unit),
         "entry-value-" + entry.exerciseKey,
         0,
         100000,
@@ -1512,10 +1539,10 @@ export function installTraining(ctx) {
       input.value =
         entry.value === null || entry.value === undefined
           ? ""
-          : String(entry.value);
+          : String(shownAmount(entry.value, entry.unit));
       input.placeholder = "После тренировки";
       listen(input, "input", () => {
-        entry.value = input.value === "" ? null : Number(input.value);
+        entry.value = storedAmount(input.value, entry.unit, entry.value);
       });
       const actual = make("div", "workout-actual-result");
       actual.append(result);
@@ -1773,7 +1800,7 @@ export function installTraining(ctx) {
       openExercise(null, (exercise) => {
         if (exercise) {
           const option = user(
-            make("option", "", exercise.name + " · " + exercise.unit),
+            make("option", "", exercise.name + " · " + unitName(exercise.unit)),
           );
           option.value = exercise.exerciseKey;
           $("#training-goal-exercise").append(option);
@@ -1853,7 +1880,7 @@ export function installTraining(ctx) {
     $("#training-goal-target").step = whole ? "1" : "0.1";
     $("#training-goal-target").min = whole ? "1" : "0.1";
     $("#training-goal-target").inputMode = whole ? "numeric" : "decimal";
-    targetCaption.textContent = "Хочу достичь · " + unit;
+    targetCaption.textContent = "Хочу достичь · " + shownUnit(unit);
     $("#training-goal-target").placeholder =
       unit === "раз" ? "Например, 20" : "Введите число";
     goalExplanation.textContent = count
@@ -1873,8 +1900,12 @@ export function installTraining(ctx) {
     $("#training-goal-kind").value = goal?.kind || "result";
     $("#training-goal-calculation").value = goal?.calculation || "latest";
     $("#training-goal-kind").disabled = Boolean(goal?.kind);
-    $("#training-goal-baseline").value = String(goal?.baseline || 0);
-    $("#training-goal-target").value = goal ? String(goal.target) : "";
+    $("#training-goal-baseline").value = String(
+      shownAmount(goal?.baseline || 0, goal?.unit),
+    );
+    $("#training-goal-target").value = goal
+      ? String(shownAmount(goal.target, goal.unit))
+      : "";
     $("#training-goal-from").value = goal?.from || today();
     $("#training-goal-until").value = goal?.until || "";
     const picker = $("#training-goal-exercise");
@@ -1882,7 +1913,7 @@ export function installTraining(ctx) {
     picker.firstChild.value = "";
     for (const exercise of snapshot().exercises) {
       const option = user(
-        make("option", "", exercise.name + " · " + exercise.unit),
+        make("option", "", exercise.name + " · " + unitName(exercise.unit)),
       );
       option.value = exercise.exerciseKey;
       picker.append(option);
@@ -1893,7 +1924,9 @@ export function installTraining(ctx) {
         (exercise) => exercise.exerciseKey === goal.exerciseKey,
       )
     ) {
-      const option = user(make("option", "", goal.focus + " · " + goal.unit));
+      const option = user(
+        make("option", "", goal.focus + " · " + unitName(goal.unit)),
+      );
       option.value = goal.exerciseKey;
       picker.append(option);
     }
@@ -1928,9 +1961,20 @@ export function installTraining(ctx) {
         name: editingGoal.focus,
         unit: editingGoal.unit,
       };
+    const unit = kind === "count" ? "" : exercise?.unit;
     const baseline =
-      kind === "count" ? 0 : Number($("#training-goal-baseline").value);
-    const target = Number($("#training-goal-target").value);
+      kind === "count"
+        ? 0
+        : storedAmount(
+            $("#training-goal-baseline").value || "0",
+            unit,
+            editingGoal?.baseline,
+          );
+    const target = storedAmount(
+      $("#training-goal-target").value,
+      unit,
+      editingGoal?.target,
+    );
     const from = $("#training-goal-from").value,
       until = $("#training-goal-until").value;
     if (
@@ -1961,7 +2005,11 @@ export function installTraining(ctx) {
           ? target +
             " " +
             countedWord(target, "тренировка", "тренировки", "тренировок")
-          : exercise.name + " · " + target + " " + exercise.unit),
+          : exercise.name +
+            " · " +
+            shownAmount(target, exercise.unit) +
+            " " +
+            unitName(exercise.unit)),
       kind,
       calculation:
         kind === "count" ? "latest" : $("#training-goal-calculation").value,
@@ -2006,11 +2054,9 @@ export function installTraining(ctx) {
     const value = make(
       "p",
       "training-goal-detail-value",
-      state.current +
+      shownAmount(state.current, goal.unit) +
         " / " +
-        goal.target +
-        " " +
-        goal.unit +
+        amountText(goal.target, goal.unit) +
         " · " +
         state.percent +
         "%",
@@ -2055,10 +2101,12 @@ export function installTraining(ctx) {
     if (goal.kind !== "count" && !goal.exerciseKey) {
       const manual = make("div", "training-manual-result");
       const measure = numeric(
-        "Записать результат отдельно · " + goal.unit,
+        "Записать результат отдельно · " + shownUnit(goal.unit),
         "goal-manual-value",
       );
-      measure.querySelector("input").value = String(state.current);
+      measure.querySelector("input").value = String(
+        shownAmount(state.current, goal.unit),
+      );
       manual.append(
         measure,
         action(
@@ -2066,7 +2114,7 @@ export function installTraining(ctx) {
           () => {
             const input = $("#goal-manual-value");
             if (!input.reportValidity()) return;
-            goal.current = Number(input.value);
+            goal.current = storedAmount(input.value, goal.unit, state.current);
             goal.history.push({ at: Date.now(), value: goal.current });
             refresh();
             openGoalDetail(goal);
@@ -2098,7 +2146,7 @@ export function installTraining(ctx) {
           "strong",
           "",
           (totalsGoal(goal) ? "+" : "") +
-            point.value +
+            shownAmount(point.value, goal.unit) +
             " " +
             (goal.kind === "count"
               ? ctx.translate(
@@ -2110,7 +2158,7 @@ export function installTraining(ctx) {
                   ),
                   point.value === 1 ? "workout" : "workouts",
                 )
-              : goal.unit),
+              : shownUnit(goal.unit)),
         ),
       );
       if (totalsGoal(goal) && goal.unit === "раз" && point.sets > 1)
@@ -2187,7 +2235,9 @@ export function installTraining(ctx) {
         make(
           "small",
           "aux-note",
-          state.current + " / " + goal.target + " " + goal.unit,
+          shownAmount(state.current, goal.unit) +
+            " / " +
+            amountText(goal.target, goal.unit),
         ),
         make("small", "aux-note", calculationLabel(goal)),
       );
@@ -2341,7 +2391,7 @@ export function installTraining(ctx) {
           "aux-note",
           ctx.shortDate(workout.date) +
             " · " +
-            workout.time +
+            clockText(workout.time) +
             " · " +
             workout.duration +
             " мин",
@@ -2393,7 +2443,8 @@ export function installTraining(ctx) {
           "Best set. Edit individual values in the sets below.",
         )
       : "";
-    if (document.activeElement !== input) input.value = entry.value ?? "";
+    if (document.activeElement !== input)
+      input.value = shownAmount(entry.value, entry.unit) ?? "";
     const goals = activeGoals(snapshot().trainingGoals, workout.date, [
       entry,
     ]).filter((goal) => goal.kind !== "count");
@@ -2430,12 +2481,10 @@ export function installTraining(ctx) {
           "span",
           "",
           value === null
-            ? "Цель: " + goal.target + " " + goal.unit
-            : value +
+            ? "Цель: " + amountText(goal.target, goal.unit)
+            : shownAmount(value, goal.unit) +
                 " / " +
-                goal.target +
-                " " +
-                goal.unit +
+                amountText(goal.target, goal.unit) +
                 " · " +
                 percent +
                 "%",
@@ -2524,12 +2573,18 @@ export function installTraining(ctx) {
       const name = user(make("span", "training-inline-name", entry.name));
       const plan = [];
       if (Number.isFinite(entry.plannedValue))
-        plan.push("План: " + entry.plannedValue + " " + entry.unit);
+        plan.push(
+          ctx.translate("План: ", "Plan: ") +
+            amountText(entry.plannedValue, entry.unit),
+        );
       if (entry.sets > 1)
         plan.push(
           entry.sets +
             " " +
-            countedWord(entry.sets, "подход", "подхода", "подходов"),
+            ctx.translate(
+              countedWord(entry.sets, "подход", "подхода", "подходов"),
+              entry.sets === 1 ? "set" : "sets",
+            ),
         );
       if (plan.length) name.append(make("small", "aux-note", plan.join(" · ")));
       const label = make("label", "training-inline-measure");
@@ -2541,11 +2596,11 @@ export function installTraining(ctx) {
         step: entry.unit === "раз" ? "1" : "0.1",
         inputMode: entry.unit === "раз" ? "numeric" : "decimal",
         placeholder: "Факт",
-        value: entry.value ?? "",
+        value: shownAmount(entry.value, entry.unit) ?? "",
       });
       input.setAttribute(
         "aria-label",
-        "Результат: " + entry.name + " · " + entry.unit,
+        "Результат: " + entry.name + " · " + shownUnit(entry.unit),
       );
       const commit = () => {
         if (input.validity.badInput || !input.checkValidity()) return;
@@ -2556,7 +2611,7 @@ export function installTraining(ctx) {
           (item) => item.exerciseKey === entry.exerciseKey,
         );
         if (!selected) return;
-        const value = input.value === "" ? null : Number(input.value);
+        const value = storedAmount(input.value, entry.unit, selected.value);
         if (selected.value === value) return;
         selected.value = value;
         if (selected.setResults) {
@@ -2595,7 +2650,7 @@ export function installTraining(ctx) {
           "aux-note",
           ["раз", "мин"].includes(entry.unit) && entry.sets > 1
             ? entry.unit + "/подход"
-            : entry.unit,
+            : shownUnit(entry.unit),
         ),
       );
       const progress = make("small", "training-entry-progress");
@@ -2747,7 +2802,8 @@ export function installTraining(ctx) {
             make(
               "small",
               "aux-note",
-              "Цели: " + linked.map((g) => g.name).join(", "),
+              ctx.translate("Цели: ", "Goals: ") +
+                linked.map((g) => g.name).join(", "),
             ),
           ),
         );
@@ -3254,7 +3310,7 @@ export function installTraining(ctx) {
       (w) => w !== workout && w.date === workout.date && !w.healthSource,
     )) {
       const option = user(
-        make("option", "", target.time + " · " + target.name),
+        make("option", "", clockText(target.time) + " · " + target.name),
       );
       option.value = target.trainingKey;
       picker.append(option);
@@ -3549,7 +3605,7 @@ export function installTraining(ctx) {
           : "Автоматический импорт выключен");
     healthTime.textContent = settings.lastSync
       ? "Последнее обновление: " +
-        new Date(settings.lastSync).toLocaleString(ctx.displayLocale())
+        momentText(settings.lastSync, ctx.displayLocale())
       : "";
     refreshIcons();
     ctx.fitDialog();

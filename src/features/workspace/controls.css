@@ -277,6 +277,17 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+#life-os-workspace .rounded-time-halves {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+#life-os-workspace .rounded-time-halves [aria-pressed="true"] {
+  background: var(--lo-accent-soft);
+  color: var(--lo-accent-text);
+  border-color: currentColor;
+}
 #life-os-workspace .rounded-color-preview {
   height: 54px;
   border-radius: 13px;

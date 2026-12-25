@@ -24,6 +24,7 @@ export const englishLabels = {
   "Белки, жиры и углеводы": "Protein, fat and carbohydrates",
   "Вес тела": "Body weight",
   "Вес, кг": "Weight, kg",
+  "Вес, lb": "Weight, lb",
   "Вес · добавить запись": "Weight · add entry",
   "Цель и статистика питания": "Nutrition target and statistics",
   "Болезнь и восстановление": "Illness and recovery",
@@ -150,6 +151,13 @@ export const englishLabels = {
   "Следующий период": "Next period",
   "Шаги по периодам": "Steps by period",
   "Шрифт интерфейса": "Interface font",
+  "Формат времени": "Time format",
+  "Начало недели": "Week starts on",
+  "Единица веса": "Weight unit",
+  Килограммы: "Kilograms",
+  Фунты: "Pounds",
+  Понедельник: "Monday",
+  Воскресенье: "Sunday",
   "Язык интерфейса": "Interface language",
   "Удалить свой шрифт": "Remove custom font",
   Название: "Name",
@@ -692,7 +700,13 @@ export function translateAdditionalLabel(value, translate) {
       "Day starts at $1 · nutrition, sleep, steps and workouts",
     ],
     [/^Вес · (.+) кг · график и записи$/, "Weight · $1 kg · chart and entries"],
+    [/^Вес · (.+ lb) · график и записи$/, "Weight · $1 · chart and entries"],
     [/^([+−]?[\d,.]+) кг за выбранный период$/, "$1 kg over this period"],
+    [/^([+−]?[\d,.]+ lb) за выбранный период$/, "$1 over this period"],
+    [
+      /^Самый низкий (.+ lb) · самый высокий (.+ lb)$/,
+      "Lowest $1 · highest $2",
+    ],
     [
       /^Самый низкий (.+) кг · самый высокий (.+) кг$/,
       "Lowest $1 kg · highest $2 kg",
@@ -819,7 +833,7 @@ Object.assign(englishLabels, {
 });
 Object.assign(englishLabels, {
   "День начинается в полночь. Можно выбрать своё время, например 22:00.":
-    "Your day starts at midnight. Choose another time if you prefer, for example 22:00.",
+    "Your day starts at midnight. Choose another time if you prefer, for example 10 PM.",
   "Среднее вне болезни": "Average excluding illness",
   "+ Бег": "+ Running",
   "+ Подтягивания": "+ Pull-ups",

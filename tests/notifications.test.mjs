@@ -11,6 +11,11 @@ let source = ts
   .outputText.replace(
     "./wellbeing.js",
     pathToFileURL(process.cwd() + "/src/features/workspace/wellbeing.js").href,
+  )
+  .replace(
+    "./regional-format.js",
+    pathToFileURL(process.cwd() + "/src/features/workspace/regional-format.js")
+      .href,
   );
 const { reminderPlan } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
@@ -142,7 +147,9 @@ for (const [production, candidate, raw, duration] of [
 ]) {
   const wav = fs.readFileSync(`public/sounds/notifications/${production}.wav`);
   check(
-    wav.equals(fs.readFileSync(`assets-source/sounds/candidates/v4/${candidate}.wav`)),
+    wav.equals(
+      fs.readFileSync(`assets-source/sounds/candidates/v4/${candidate}.wav`),
+    ),
     `${production}: exact selected candidate`,
   );
   check(
