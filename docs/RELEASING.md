@@ -1,10 +1,10 @@
 # Подготовка выпуска
 
-Текущий выпуск: [0.4.60](releases/0.4.60.md), [установка и обновление](INSTALLATION.md). Постоянный Android release-ключ создан с разрешения владельца; не создавайте новый при следующем выпуске. Основной проект, исходники, сайт и выпуски находятся в Adeptus-Amohus/orvim; life-os сохраняет прежнюю приватную историю. Существующий публичный тег v0.4.46 фиксирует прежние материалы распространения и не перемещается. Для исходников снимка 0.4.46 используется source-v0.4.46; при дальнейших выпусках tag и исходный commit приложения явно записываются в manifest/build-info. Для v0.4.60 опубликован подписанный манифест в GitHub Release.
+Текущий выпуск: [0.4.61](releases/0.4.61.md), [установка и обновление](INSTALLATION.md). Постоянный Android release-ключ создан с разрешения владельца; не создавайте новый при следующем выпуске. Основной проект, исходники, сайт и выпуски находятся в Adeptus-Amohus/orvim; life-os сохраняет прежнюю приватную историю. Существующий публичный тег v0.4.46 фиксирует прежние материалы распространения и не перемещается. Для исходников снимка 0.4.46 используется source-v0.4.46; при дальнейших выпусках tag и исходный commit приложения явно записываются в manifest/build-info. Для v0.4.61 опубликован подписанный манифест в GitHub Release.
 
 ## Исходники и версия
 
-Работайте с согласованным коммитом и чистым рабочим деревом. Обновляйте версию согласованно в package.json/package-lock.json, src-tauri/Cargo.toml/Cargo.lock и tauri.conf.json. Android получает versionName/versionCode через Tauri; проверьте значения в готовом APK. Для выпуска 0.4.60 подтверждён код 4060; для следующих обновлений увеличивайте его. Имя файла не подтверждает содержимое.
+Работайте с согласованным коммитом и чистым рабочим деревом. Обновляйте версию согласованно в package.json/package-lock.json, src-tauri/Cargo.toml/Cargo.lock и tauri.conf.json. Android получает versionName/versionCode через Tauri; проверьте значения в готовом APK. Для выпуска 0.4.61 подтверждён код 4061; для следующих обновлений увеличивайте его. Имя файла не подтверждает содержимое.
 
 Сохраняйте local.lifeos.client и постоянный сертификат для обновлений release-установок. Переход с прежнего тестового сертификата на постоянный ключ 0.4.46 требует проверенной внешней копии и переустановки: [ANDROID_SIGNING.md](ANDROID_SIGNING.md). Для нового orvim.exe проверьте обновление прежних ярлыков life-os.exe и сохранность базы. Изменения после упаковки требуют новой сборки; ранее проверенный APK не подтверждает новые исходники.
 
@@ -55,7 +55,7 @@ npm run android:build -- --apk --target aarch64 --ci
 Комплект для GitHub Release собирает `scripts/prepare-release.ps1` из чистой рабочей копии на коммите выпуска. Он проверяет версию в package.json, подпись и versionCode APK, выравнивание, собирает архив документации, build-info.json, подписанный манифест обновлений и SHA256SUMS.txt:
 
 ```powershell
-powershell -File scripts/prepare-release.ps1 -Version 0.4.60 -Packages <папка с APK и установщиком> -Notes <папка с Verification.md и Release-notes.md> -ThirdPartySources <third-party-sources.zip> -Stage <пустая папка>
+powershell -File scripts/prepare-release.ps1 -Version 0.4.61 -Packages <папка с APK и установщиком> -Notes <папка с Verification.md и Release-notes.md> -ThirdPartySources <third-party-sources.zip> -Stage <пустая папка>
 ```
 
 Ключ манифеста берётся из `ORVIM_UPDATE_PRIVATE_KEY_FILE` или `~/.orvim-keys/update-private.pem` и не выводится.

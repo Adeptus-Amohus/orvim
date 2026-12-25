@@ -21,11 +21,11 @@
 </p>
 
 <p align="center">
-  <strong>Orvim 0.4.60</strong><br />
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Orvim-0.4.60-Windows-x64-setup.exe"><strong>Скачать Windows EXE</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Orvim-0.4.60-Android-arm64.apk"><strong>Скачать Android APK</strong></a><br />
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.60">Релиз</a> &nbsp; / &nbsp;
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/SHA256SUMS.txt">SHA-256</a> &nbsp; / &nbsp;
+  <strong>Orvim 0.4.61</strong><br />
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Orvim-0.4.61-Windows-x64-setup.exe"><strong>Скачать Windows EXE</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Orvim-0.4.61-Android-arm64.apk"><strong>Скачать Android APK</strong></a><br />
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.61">Релиз</a> &nbsp; / &nbsp;
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/SHA256SUMS.txt">SHA-256</a> &nbsp; / &nbsp;
   <a href="docs/INSTALLATION.md">Установка и первый запуск</a> &nbsp; / &nbsp;
   <a href="https://adeptus-amohus.github.io/orvim/?lang=ru">Сайт Orvim</a> &nbsp; / &nbsp;
   <a href="#интерфейс">Интерфейс</a> &nbsp; / &nbsp;
@@ -67,7 +67,7 @@
 
 [Листать экраны на сайте Orvim](https://adeptus-amohus.github.io/orvim/?lang=ru#tour)
 
-<sub>Снимки Orvim 0.4.49 на Windows и в Android-эмуляторе с демонстрационными записями.</sub>
+<sub>Снимки интерфейса Orvim 0.4.61 в браузере с демонстрационными записями.</sub>
 
 ## Возможности
 
@@ -83,18 +83,18 @@
 
 Аккаунт Orvim не требуется. Подключённые сервисы могут требовать свои аккаунты, ключи, разрешения и оплату. Данные, отправленные сервису, обрабатываются по его условиям. [Данные и приватность](docs/PRIVACY.md).
 
-Изменения и проверки текущего выпуска описаны в [заметках Orvim 0.4.60](docs/releases/0.4.60.md).
+Изменения и проверки текущего выпуска описаны в [заметках Orvim 0.4.61](docs/releases/0.4.61.md).
 
 ## Установка и сохранность данных
 
-В версии **0.4.60** исправлено повторное сохранение копии после отмены отпечатка, длина пароля копии считается в символах, ошибка отпечатка переведена на английский, состав копии пишется с правильными окончаниями; добавлены новые автоматические проверки. [Заметки выпуска](docs/releases/0.4.60.md) · [Установка и обновление](docs/INSTALLATION.md).
+В версии **0.4.61** появились обучение при первом запуске, перенос невыполненных дел, защита набранного текста и быстрый ввод дат словами; напоминания Android приходят в срок, виджеты переработаны, база, восстановление и обмен между устройствами стали надёжнее. [Заметки выпуска](docs/releases/0.4.61.md) · [Установка и обновление](docs/INSTALLATION.md).
 
-Скачивание и инструкции доступны без аккаунта GitHub. Среда разработки для установки не нужна. Файлы находятся в [выпуске v0.4.60](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.60):
+Скачивание и инструкции доступны без аккаунта GitHub. Среда разработки для установки не нужна. Файлы находятся в [выпуске v0.4.61](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.61):
 
 | Файл                                                                                                                        | Назначение                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [Скачать Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Orvim-0.4.60-Windows-x64-setup.exe) | Установщик Windows 10/11 x64; нужен WebView2. При отсутствии runtime установщик скачивает его через интернет. |
-| [Скачать Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Orvim-0.4.60-Android-arm64.apk)     | Android 7.0/API 24+, ARM64, актуальный Android WebView. Отдельных x86 и 32-битных ARM APK нет.                |
+| [Скачать Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Orvim-0.4.61-Windows-x64-setup.exe) | Установщик Windows 10/11 x64; нужен WebView2. При отсутствии runtime установщик скачивает его через интернет. |
+| [Скачать Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Orvim-0.4.61-Android-arm64.apk)     | Android 7.0/API 24+, ARM64, актуальный Android WebView. Отдельных x86 и 32-битных ARM APK нет.                |
 
 Точный исходный commit APK и EXE указан в `build-info.json` рядом со сборками. Сведения о проверках и SHA-256 входят в выпуск.
 
@@ -158,9 +158,9 @@ npm run tauri -- build --bundles nsis
 npm run android:build -- --apk --target aarch64 --ci
 ```
 
-`desktop:build` создаёт EXE без установщика. Android release APK подписывается постоянным ключом. Подробности проверки файлов доступны в [отчёте выпуска](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Verification.md) и [GitHub CI](https://github.com/Adeptus-Amohus/orvim/actions). [Разработка](docs/DEVELOPMENT.md), [порядок выпуска](docs/RELEASING.md).
+`desktop:build` создаёт EXE без установщика. Android release APK подписывается постоянным ключом. Подробности проверки файлов доступны в [отчёте выпуска](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Verification.md) и [GitHub CI](https://github.com/Adeptus-Amohus/orvim/actions). [Разработка](docs/DEVELOPMENT.md), [порядок выпуска](docs/RELEASING.md).
 
-DOM-тесты используют синтетические сервисы. Обновление проверено на Motorola moto g84 5G. Все OEM-лаунчеры, чистая Windows без WebView2 и внешние интеграции отдельно не проверялись. См. [заметки выпуска 0.4.60](docs/releases/0.4.60.md).
+DOM-тесты используют синтетические сервисы. Обновление проверено на Motorola moto g84 5G. Все OEM-лаунчеры, чистая Windows без WebView2 и внешние интеграции отдельно не проверялись. См. [заметки выпуска 0.4.61](docs/releases/0.4.61.md).
 
 </details>
 

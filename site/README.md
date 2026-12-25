@@ -2,7 +2,7 @@
 
 Сайт: https://adeptus-amohus.github.io/orvim/
 
-Статический сайт для знакомства с Orvim, скачивания публичного выпуска и обратной связи. Проверенный адрес сайта и файлов распространения — `Adeptus-Amohus/orvim`. Текущий выпуск Orvim 0.4.60 включает установщик Windows x64 и APK для Android ARM64. Сайт находится в site/ основного репозитория Orvim рядом с приложением и документацией. Адрес сайта сохраняется.
+Статический сайт для знакомства с Orvim, скачивания публичного выпуска и обратной связи. Проверенный адрес сайта и файлов распространения — `Adeptus-Amohus/orvim`. Текущий выпуск Orvim 0.4.61 включает установщик Windows x64 и APK для Android ARM64. Сайт находится в site/ основного репозитория Orvim рядом с приложением и документацией. Адрес сайта сохраняется.
 
 ## Публикация
 
@@ -12,11 +12,11 @@ Workflow `.github/workflows/pages.yml` проверяет ссылки и пуб
 
 ## Сборки приложения
 
-[Стабильный Orvim 0.4.60](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.60): [Android ARM64 APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Orvim-0.4.60-Android-arm64.apk), [Windows x64 EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/Orvim-0.4.60-Windows-x64-setup.exe), [инструкции](https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.md), [SHA-256](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.60/SHA256SUMS.txt). Скачивание без авторизации.
+[Стабильный Orvim 0.4.61](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.61): [Android ARM64 APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Orvim-0.4.61-Android-arm64.apk), [Windows x64 EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/Orvim-0.4.61-Windows-x64-setup.exe), [инструкции](https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.md), [SHA-256](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.61/SHA256SUMS.txt). Скачивание без авторизации.
 
-Исходники 0.4.60 зафиксированы в [коммите 134b78a](https://github.com/Adeptus-Amohus/orvim/commit/134b78a2a1c2b0e65c455823ff9fde5d0d27f87b). [Заметки и проверки выпуска](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.60).
+Исходники 0.4.61 зафиксированы в [коммите 3766fef](https://github.com/Adeptus-Amohus/orvim/commit/3766fefd1669658e9d3200081ff27b8d810a339e). [Заметки и проверки выпуска](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.61).
 
-`release.json` содержит ссылки на проверенные публичные файлы в Releases этого репозитория. Для 0.4.60 прямые ссылки также записаны в HTML: скачивание работает без JavaScript и при недоступности JSON. Короткие инструкции остаются рядом с кнопками, помощь и перенос данных вынесены в [help.html](help.html).
+`release.json` содержит ссылки на проверенные публичные файлы в Releases этого репозитория. Для 0.4.61 прямые ссылки также записаны в HTML: скачивание работает без JavaScript и при недоступности JSON. Короткие инструкции остаются рядом с кнопками, помощь и перенос данных вынесены в [help.html](help.html).
 
 После публикации APK/EXE укажите `version`, `windows`, `android`, `notes` и при необходимости `notice`. Windows — установщик x64, Android — APK ARM64. Не указывайте ссылки на приватный репозиторий: посетитель не сможет скачать файл. Версия исходников не является подтверждением версии установщика.
 
@@ -30,7 +30,7 @@ Workflow `.github/workflows/pages.yml` проверяет ссылки и пуб
 
 ## Материалы
 
-Снимки интерфейса: Orvim 0.4.46, 11 ноября 2026 года. Реальный интерфейс в браузерном стенде, вымышленные данные. Мобильная компоновка — 390 px, не снимок установленного APK. Готовые `home-desktop.jpg`, `home-mobile.jpg`, `projects-desktop.jpg` скопированы из `materials/design/github-refresh/` после появления `HANDOFF.md`; исходная папка не изменялась. Прозрачный знак `orvim.png` совпадает с переданным ресурсом и сохранён без изменений.
+Снимки в `assets/tour/`: Orvim 0.4.61, 25 декабря 2026 года, интерфейс в браузере с вымышленными данными, мобильная компоновка 360 px. Прежние снимки `home-*.jpg` и `projects-desktop.jpg`: Orvim 0.4.46, 11 ноября 2026 года. Реальный интерфейс в браузерном стенде, вымышленные данные. Мобильная компоновка — 390 px, не снимок установленного APK. Готовые `home-desktop.jpg`, `home-mobile.jpg`, `projects-desktop.jpg` скопированы из `materials/design/github-refresh/` после появления `HANDOFF.md`; исходная папка не изменялась. Прозрачный знак `orvim.png` совпадает с переданным ресурсом и сохранён без изменений.
 
 На первом экране показаны керамический знак, название Orvim и его расшифровка. Снимки находятся в разделе «Внутри Orvim». Первая вкладка переключает кадр на ширине 600 px. Увеличение открывает полное изображение выбранного варианта.
 
