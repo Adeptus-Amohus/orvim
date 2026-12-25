@@ -29,11 +29,10 @@ try {
     .locator(".rounded-option")
     .filter({ hasText: "В работе", exact: true })
     .click();
-  assert.ok(
-    await page
-      .locator('.project-property-tag[data-value="active"]')
-      .isVisible(),
-  );
+  // The list is redrawn a moment after the choice, so wait for the result.
+  await page
+    .locator('.project-property-tag[data-value="active"]')
+    .waitFor({ state: "visible" });
   const row = page.locator(".project-board-card").filter({
     has: page
       .locator(".project-item-name")
@@ -45,9 +44,9 @@ try {
     .filter({ hasText: "Высокий", exact: true })
     .click();
   await row.locator(".task-check").click();
-  assert.equal(await row.getAttribute("data-done"), "true");
+  await row.and(page.locator('[data-done="true"]')).waitFor();
   await row.locator(".task-check").click();
-  assert.equal(await row.getAttribute("data-done"), "false");
+  await row.and(page.locator('[data-done="false"]')).waitFor();
   await page.reload();
   await page.locator(".project-table").waitFor();
   const saved = await page.evaluate(() => window.testRuntime.snapshot());
@@ -64,9 +63,9 @@ try {
     .locator("#project-section-tabs button")
     .filter({ hasText: "Файлы", exact: true })
     .click();
-  assert.ok(await page.locator(".project-material-empty").isVisible());
+  await page.locator(".project-material-empty").waitFor();
   await page.locator(".project-material-add").click();
-  assert.ok(await page.locator("#archive-item-review").isVisible());
+  await page.locator("#archive-item-review").waitFor();
   await page.locator("#archive-item-dialog [data-close]").first().click();
   await page
     .locator("#project-section-tabs button")
