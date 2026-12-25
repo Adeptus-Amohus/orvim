@@ -465,8 +465,7 @@ h2 {
   text-decoration: underline;
 }
 
-/* Светлые залы стоят между двух колонн. Колонна ростом с окно: она держится
-   на месте, пока страница идёт между ними, и уходит вместе с фундаментом. */
+/* Мягкая тень от тёмной шапки */
 .portico {
   position: relative;
 }
@@ -481,56 +480,38 @@ h2 {
   pointer-events: none;
 }
 
+/* Две колонны стоят в зале со снимками от пола до потолка и движутся
+   вместе с ним, как часть здания. */
 .column {
   display: none;
 }
 
-@media (min-width: 1500px) {
+@media (min-width: 1680px) {
   .column {
-    --side: calc(50vw - 620px);
-    --width: min(14.25vh, var(--side) - 28px);
-    --gap: clamp(14px, calc((var(--side) - var(--width)) * 0.38), 104px);
+    --gap: clamp(24px, calc((50% - 807px) * 0.42), 124px);
     display: block;
     position: absolute;
-    z-index: 1;
     inset-block: 0;
-    width: var(--width);
+    aspect-ratio: 371 / 2600;
+    background: center / 100% 100% no-repeat;
+    filter: brightness(var(--column-light))
+      drop-shadow(14px 10px 18px #06120d59);
     pointer-events: none;
   }
 
   .column.left {
     right: calc(50% + 620px + var(--gap));
+    background-image: url("assets/column-left-2x.webp");
   }
 
   .column.right {
     left: calc(50% + 620px + var(--gap));
+    background-image: url("assets/column-right-2x.webp");
   }
 
-  .column::before {
-    content: "";
-    position: sticky;
-    top: 0;
-    display: block;
-    height: 100vh;
-    background: center / 100% 100% no-repeat;
-    filter: brightness(var(--column-light))
-      drop-shadow(14px 10px 18px #06120d59);
-  }
-
-  .column.left::before {
-    background-image: url("assets/column-left.webp");
-    background-image: image-set(
-      url("assets/column-left.webp") 1x,
-      url("assets/column-left-2x.webp") 2x
-    );
-  }
-
-  .column.right::before {
-    background-image: url("assets/column-right.webp");
-    background-image: image-set(
-      url("assets/column-right.webp") 1x,
-      url("assets/column-right-2x.webp") 2x
-    );
+  /* Зал одной высоты для компьютера и телефона */
+  .tour-panel[data-device="mobile"] {
+    min-height: 916px;
   }
 }
 
@@ -577,6 +558,8 @@ h2 {
 
 /* Зал со снимками: тёмный от края до края */
 .tour {
+  position: relative;
+  overflow: clip;
   color: var(--light);
   background:
     radial-gradient(ellipse 70% 46% at 50% 34%, #1c4333 0, transparent 100%),
@@ -658,6 +641,7 @@ h2 {
 }
 
 .tour-text p {
+  min-height: 3.3em;
   max-width: 64ch;
   color: var(--light-muted);
   font-size: 0.98rem;
@@ -776,6 +760,18 @@ h2 {
 
   [data-device="mobile"] .tour-controls {
     justify-content: start;
+  }
+}
+
+/* На телефоне снимок не прыгает при листании: заголовок в одну строку,
+   под описание всегда три. */
+@media (max-width: 740px) {
+  .tour-text h3 {
+    font-size: min(1.6rem, 5.8vw);
+  }
+
+  .tour-text p {
+    min-height: 4.95em;
   }
 }
 

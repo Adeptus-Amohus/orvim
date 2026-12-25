@@ -515,7 +515,7 @@ if (tour) {
       "aria-label",
       `${currentLang === "en" ? "Enlarge" : "Увеличить снимок"}: ${alt}`,
     );
-    currentShot = { ...shot, alt, file };
+    currentShot = { ...shot, id: slide.id, alt, file };
     devices.querySelector(`input[value="${device}"]`).checked = true;
   };
 
@@ -545,6 +545,15 @@ if (tour) {
     if (manualDevice) return;
     device = event.matches ? "mobile" : "desktop";
     renderTour();
+  });
+  // Load the neighbouring screens in advance so that paging never blinks.
+  image.addEventListener("load", () => {
+    for (const step of [1, -1]) {
+      const count = TOUR_SLIDES.length;
+      const neighbour = TOUR_SLIDES[(index + step + count) % count].id;
+      const next = new Image();
+      next.src = image.getAttribute("src").replace(currentShot.id, neighbour);
+    }
   });
   // Another window size, browser zoom or monitor may need another file.
   window.addEventListener("resize", () => renderTour());
