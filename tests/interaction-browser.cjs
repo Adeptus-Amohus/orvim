@@ -282,6 +282,13 @@ const life = async (page, tab) => {
     await page.locator("#life-overview").isVisible(),
     "Android back uses the same screen history",
   );
+  // The new screen moves under the resting mouse; its late mouseover hides a hint.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
   await page.locator('.header-actions button[aria-label="Поиск"]').focus();
   check(
     await page
