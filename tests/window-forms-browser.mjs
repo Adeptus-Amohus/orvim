@@ -260,10 +260,11 @@ try {
   await openSaved(english);
   await setTime(english, "#event-end", "09:00");
   await english.locator('#event-form button[type="submit"]').click();
-  assert.equal(
-    await english.locator("#event-error").innerText(),
-    "The end must be later than the start.",
-  );
+  // Messages are translated right before the next frame is painted.
+  await english
+    .locator("#event-error")
+    .filter({ hasText: /^\s*The end must be later than the start\.\s*$/ })
+    .waitFor();
   assert.deepEqual(errors, []);
   console.log("window forms: ok");
 } finally {
