@@ -25,6 +25,8 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   if (!ready) throw new Error("Test server not ready");
+  // Every suite runs even after a failure, so that one CI run shows them all.
+  const failed = [];
   for (const name of [
     "browser-audit",
     "browser-english-audit",
@@ -107,8 +109,12 @@ try {
       );
       child.on("exit", resolve);
     });
-    if (code !== 0) throw new Error(`${name} failed (${code})`);
+    if (code !== 0) {
+      console.error(`${name} failed (${code})`);
+      failed.push(name);
+    }
   }
+  if (failed.length) throw new Error(`Failed suites: ${failed.join(", ")}`);
 } finally {
   server.kill();
 }

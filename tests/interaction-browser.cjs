@@ -598,6 +598,17 @@ const life = async (page, tab) => {
   await life(f, "finances");
   await f.getByRole("button", { name: "Расход", exact: true }).click();
   await f.setViewportSize({ width: 390, height: 380 });
+  // The page learns about the new size a moment later; a dialog that never
+  // shrinks still fails the check below.
+  await f
+    .waitForFunction(
+      () =>
+        document.querySelector("#finance-dialog").getBoundingClientRect()
+          .height <= 380,
+      null,
+      { timeout: 5000 },
+    )
+    .catch(() => {});
   const fallbackHeight = await f.locator("#finance-dialog").boundingBox();
   check(
     fallbackHeight.height <= 380,
