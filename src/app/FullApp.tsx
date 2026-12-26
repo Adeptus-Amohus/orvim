@@ -4,7 +4,6 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { createWindowCloser } from "./window-close";
-import StartupLoader from "./StartupLoader";
 import {
   interfaceLanguage,
   errorText,
@@ -79,7 +78,11 @@ function recoveryHint(content: string): string {
   }
 }
 
-export default function FullApp() {
+export default function FullApp({
+  onLoading,
+}: {
+  onLoading: (loading: boolean) => void;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<ReturnType<typeof mountWorkspace> | null>(null);
   const flushRef = useRef<(() => Promise<void>) | null>(null);
@@ -93,6 +96,8 @@ export default function FullApp() {
     // Scroll offsets set while the workspace is hidden are discarded by WebView.
     if (ready) runtimeRef.current?.refreshLayout();
   }, [ready]);
+  const loading = !ready && !error;
+  useLayoutEffect(() => onLoading(loading), [loading, onLoading]);
   useEffect(() => {
     let cancelled = false,
       dispose: (() => void) | undefined,
@@ -294,7 +299,6 @@ export default function FullApp() {
   const t = (ru: string, en: string) => (language === "en" ? en : ru);
   return (
     <>
-      {!ready && !error && <StartupLoader />}
       {!ready && error && (
         <div className="startup" lang={language}>
           <h1>Orvim</h1>

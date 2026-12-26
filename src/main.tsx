@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, type ReactNode } from "react";
 import ReactDOM from "react-dom/client";
 import StartupLoader from "./app/StartupLoader";
 import { startAppearance } from "./features/workspace/start-appearance.js";
@@ -15,14 +15,34 @@ document.documentElement.dataset.startup = appearance;
 document.documentElement.style.colorScheme = appearance;
 
 const application = ReactDOM.createRoot(root);
-application.render(<StartupLoader />);
+// One loading screen stays mounted until the workspace is ready: mounting it
+// again would restart the turn of the mark.
+function Root({
+  children,
+}: {
+  children?: (onLoading: (loading: boolean) => void) => ReactNode;
+}) {
+  const [loading, setLoading] = useState(true);
+  return (
+    <>
+      {loading && <StartupLoader />}
+      {children?.(setLoading)}
+    </>
+  );
+}
+
+application.render(<Root />);
 // Paint the small loading shell before parsing and mounting the workspace.
 void import("./app/FullApp").then(
   ({ default: App }) =>
     application.render(
-      <React.StrictMode>
-        <App />
-      </React.StrictMode>,
+      <Root>
+        {(onLoading) => (
+          <React.StrictMode>
+            <App onLoading={onLoading} />
+          </React.StrictMode>
+        )}
+      </Root>,
     ),
   () =>
     application.render(

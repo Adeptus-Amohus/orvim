@@ -35,32 +35,68 @@ const url = process.env.ORVIM_BENCH_URL || "http://127.0.0.1:5182";
       await page.goto(url, { waitUntil: "domcontentloaded" });
       await page.locator(".startup-emblem").waitFor();
       assert.equal(await page.locator(".startup").innerText(), "");
-      assert.equal(
-        await page
-          .locator(".startup-emblem")
-          .evaluate((e) => e.complete && e.naturalWidth > 0),
-        true,
-      );
-      // The emblem stays still; only the bar under it shows progress.
+      await page.waitForFunction(() => {
+        const emblem = document.querySelector(".startup-turn");
+        return emblem?.complete && emblem.naturalWidth > 0;
+      });
+      // Frames of the turn change inside a window that itself never moves.
       const transform = (selector) =>
         page.locator(selector).evaluate((e) => getComputedStyle(e).transform);
       const before = await transform(".startup-progress span");
-      await page.waitForTimeout(100);
-      assert.notEqual(await transform(".startup-progress span"), before);
+      // The first paint of a cold browser can take a few hundred milliseconds.
+      await page.waitForFunction(
+        (was) =>
+          getComputedStyle(document.querySelector(".startup-progress span"))
+            .transform !== was,
+        before,
+      );
       assert.equal(await transform(".startup-emblem"), "none");
+      const emblemMoves = async () => {
+        const first = await page.locator(".startup-emblem").screenshot();
+        await page.waitForTimeout(100);
+        return !first.equals(
+          await page.locator(".startup-emblem").screenshot(),
+        );
+      };
+      assert.equal(await emblemMoves(), true);
+      // A transform animation is what keeps running while the page is busy.
+      assert.deepEqual(
+        await page
+          .locator(".startup-turn")
+          .evaluate((e) =>
+            e.getAnimations().map((a) => [a.animationName, a.playState]),
+          ),
+        [["startup-spin", "running"]],
+      );
       await page.screenshot({
         path: `.artifacts/performance/loading-${name}.png`,
       });
       await page.emulateMedia({ reducedMotion: "reduce" });
+      // Without motion the first frame stays: the still mark.
+      assert.equal(await transform(".startup-turn"), "none");
+      assert.equal(await emblemMoves(), false);
       assert.equal(
         await page
           .locator(".startup-progress span")
           .evaluate((e) => getComputedStyle(e).animationName),
         "none",
       );
+      // The screen must stay one element until the workspace replaces it:
+      // a second one starts the turn over.
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.evaluate(() => {
+        window.loaders = [document.querySelector(".startup")];
+        new MutationObserver(() => {
+          const loader = document.querySelector(".startup");
+          if (loader && !window.loaders.includes(loader))
+            window.loaders.push(loader);
+        }).observe(document.body, { childList: true, subtree: true });
+      });
       release();
       console.log(name + ": loading verified, opening workspace");
       await page.locator("#life-os-workspace").waitFor({ state: "visible" });
+      assert.equal(await page.evaluate(() => window.loaders.length), 1);
+      assert.equal(await page.locator(".startup").count(), 0);
       await skipTutorial(page);
       for (const target of ["projects", "archive", "home"]) {
         console.log(name + ": " + target);

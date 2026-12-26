@@ -20,6 +20,23 @@ textarea {
 button {
   cursor: pointer;
 }
+@media (hover: hover) and (pointer: fine) {
+  /* The workspace styles arrive later and reserve a strip for the scroll bar.
+     Reserve it from the start, in the colour of the loading screen, so that
+     the screen neither jumps sideways nor shows a white edge. */
+  html {
+    scrollbar-gutter: stable;
+  }
+  html::-webkit-scrollbar {
+    width: 10px;
+  }
+  html:has(.startup) {
+    background: #f5f5f2;
+  }
+  html[data-startup="dark"]:has(.startup) {
+    background: #101317;
+  }
+}
 .startup {
   min-height: 100dvh;
   display: flex;
@@ -32,8 +49,23 @@ button {
   padding: 24px;
   box-sizing: border-box;
 }
+/* Outside the flow: the workspace measures itself before this screen goes. */
+.startup-loading {
+  position: fixed;
+  inset: 0;
+}
 .startup-emblem {
+  width: 112px;
+  height: 112px;
+  overflow: hidden;
+}
+.startup-emblem img {
   display: block;
+  max-width: none;
+}
+.startup-turn {
+  animation: startup-spin 3.6s step-end infinite;
+  will-change: transform;
 }
 .startup-progress {
   width: 160px;
@@ -67,6 +99,7 @@ button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .startup-turn,
   .startup-progress span {
     animation: none;
     will-change: auto;
