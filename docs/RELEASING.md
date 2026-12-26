@@ -1,10 +1,10 @@
 # Подготовка выпуска
 
-Текущий выпуск: [0.4.62](releases/0.4.62.md), [установка и обновление](INSTALLATION.md). Постоянный Android release-ключ создан с разрешения владельца; не создавайте новый при следующем выпуске. Основной проект, исходники, сайт и выпуски находятся в Adeptus-Amohus/orvim; life-os сохраняет прежнюю приватную историю. Существующий публичный тег v0.4.46 фиксирует прежние материалы распространения и не перемещается. Для исходников снимка 0.4.46 используется source-v0.4.46; при дальнейших выпусках tag и исходный commit приложения явно записываются в manifest/build-info. Для v0.4.62 опубликован подписанный манифест в GitHub Release.
+Текущий выпуск: [0.4.63](releases/0.4.63.md), [установка и обновление](INSTALLATION.md). Постоянный Android release-ключ создан с разрешения владельца; не создавайте новый при следующем выпуске. Основной проект, исходники, сайт и выпуски находятся в Adeptus-Amohus/orvim; life-os сохраняет прежнюю приватную историю. Существующий публичный тег v0.4.46 фиксирует прежние материалы распространения и не перемещается. Для исходников снимка 0.4.46 используется source-v0.4.46; при дальнейших выпусках tag и исходный commit приложения явно записываются в manifest/build-info. Для v0.4.63 опубликован подписанный манифест в GitHub Release.
 
 ## Исходники и версия
 
-Работайте с согласованным коммитом и чистым рабочим деревом. Обновляйте версию согласованно в package.json/package-lock.json, src-tauri/Cargo.toml/Cargo.lock и tauri.conf.json. Android получает versionName/versionCode через Tauri; проверьте значения в готовом APK. Для выпуска 0.4.62 подтверждён код 4062; для следующих обновлений увеличивайте его. Имя файла не подтверждает содержимое.
+Работайте с согласованным коммитом и чистым рабочим деревом. Обновляйте версию согласованно в package.json/package-lock.json, src-tauri/Cargo.toml/Cargo.lock и tauri.conf.json. Android получает versionName/versionCode через Tauri; проверьте значения в готовом APK. Для выпуска 0.4.63 подтверждён код 4063; для следующих обновлений увеличивайте его. Имя файла не подтверждает содержимое.
 
 Сохраняйте local.lifeos.client и постоянный сертификат для обновлений release-установок. Переход с прежнего тестового сертификата на постоянный ключ 0.4.46 требует проверенной внешней копии и переустановки: [ANDROID_SIGNING.md](ANDROID_SIGNING.md). Для нового orvim.exe проверьте обновление прежних ярлыков life-os.exe и сохранность базы. Изменения после упаковки требуют новой сборки; ранее проверенный APK не подтверждает новые исходники.
 
@@ -55,7 +55,7 @@ npm run android:build -- --apk --target aarch64 --ci
 Комплект для GitHub Release собирает `scripts/prepare-release.ps1` из чистой рабочей копии на коммите выпуска. Он проверяет версию в package.json, подпись и versionCode APK, выравнивание, собирает архив документации, build-info.json, подписанный манифест обновлений и SHA256SUMS.txt:
 
 ```powershell
-powershell -File scripts/prepare-release.ps1 -Version 0.4.62 -Packages <папка с APK и установщиком> -Notes <папка с Verification.md и Release-notes.md> -ThirdPartySources <third-party-sources.zip> -Stage <пустая папка>
+powershell -File scripts/prepare-release.ps1 -Version 0.4.63 -Packages <папка с APK и установщиком> -Notes <папка с Verification.md и Release-notes.md> -ThirdPartySources <third-party-sources.zip> -Stage <пустая папка>
 ```
 
 Ключ манифеста берётся из `ORVIM_UPDATE_PRIVATE_KEY_FILE` или `~/.orvim-keys/update-private.pem` и не выводится.
@@ -67,6 +67,7 @@ releases и .artifacts игнорируются Git. Git push сохраняет
 CI использует только постоянный release-ключ через secrets `ORVIM_ANDROID_KEYSTORE_BASE64`, `ORVIM_ANDROID_STORE_PASSWORD`, `ORVIM_ANDROID_KEY_PASSWORD`, `ORVIM_ANDROID_KEY_ALIAS` и проверяет закреплённый отпечаток. Прежние тестовые signing secrets больше не используются. Наличие локального keystore не означает, что эти secrets настроены в GitHub; автоматически загружать ключ в CI не требуется. Без них CI проверяет сборку и явно выдаёт unsigned artifact; в GitHub Release загружается отдельно проверенный подписанный APK.
 
 Для автоматического канала нужны опубликованные HTTPS-пакеты, открытый ключ в сборке и подписанный манифест. Закрытый ключ подписи и APK keystore — разные секреты, оба хранятся вне репозитория. [UPDATES.md](UPDATES.md).
+
 # Проверка актуальной рабочей копии
 
 Перед выпуском сопоставьте `git rev-parse HEAD`, `git status --short` и опубликованную main. Ветки разработки могут иметь более новую версию приложения, чем опубликованный сайт: `site/release.json` должен оставаться на доступном релизе до загрузки новых файлов. `scripts/verify-site.mjs` проверяет согласованность реального release.json со статическими ссылками.

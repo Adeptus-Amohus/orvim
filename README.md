@@ -23,13 +23,14 @@
 </p>
 
 <p align="center">
-  <strong>Orvim 0.4.62</strong><br />
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Windows-x64-setup.exe"><strong>Скачать Windows EXE</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Android-arm64.apk"><strong>Скачать Android APK</strong></a><br />
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.62">Релиз</a> &nbsp; / &nbsp;
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/SHA256SUMS.txt">SHA-256</a> &nbsp; / &nbsp;
+  <strong>Orvim 0.4.63</strong><br />
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Windows-x64-setup.exe"><strong>Скачать Windows EXE</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Android-arm64.apk"><strong>Скачать Android APK</strong></a><br />
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.63">Релиз</a> &nbsp; / &nbsp;
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/SHA256SUMS.txt">SHA-256</a> &nbsp; / &nbsp;
   <a href="docs/INSTALLATION.md">Установка и первый запуск</a> &nbsp; / &nbsp;
   <a href="https://adeptus-amohus.github.io/orvim/?lang=ru">Сайт Orvim</a> &nbsp; / &nbsp;
+  <a href="https://www.youtube.com/@orvimapp">YouTube</a> &nbsp; / &nbsp;
   <a href="#интерфейс">Интерфейс</a> &nbsp; / &nbsp;
   <a href="#возможности">Возможности</a> &nbsp; / &nbsp;
   <a href="#разработка">Запуск</a> &nbsp; / &nbsp;
@@ -69,7 +70,7 @@
 
 [Листать экраны на сайте Orvim](https://adeptus-amohus.github.io/orvim/?lang=ru#tour)
 
-<sub>Снимки интерфейса Orvim 0.4.62 в браузере с демонстрационными записями.</sub>
+<sub>Снимки интерфейса Orvim 0.4.63 в браузере с демонстрационными записями.</sub>
 
 ## Возможности
 
@@ -85,18 +86,18 @@
 
 Аккаунт Orvim не требуется. Подключённые сервисы могут требовать свои аккаунты, ключи, разрешения и оплату. Данные, отправленные сервису, обрабатываются по его условиям. [Данные и приватность](docs/PRIVACY.md).
 
-Изменения и проверки текущего выпуска описаны в [заметках Orvim 0.4.62](docs/releases/0.4.62.md).
+Изменения и проверки текущего выпуска описаны в [заметках Orvim 0.4.63](docs/releases/0.4.63.md).
 
 ## Установка и сохранность данных
 
-В версии **0.4.62** английская версия перешла на 12 часов с AM/PM, неделю с воскресенья и фунты; формат времени, начало недели и единицу веса можно выбрать в настройках; в финансах 10 валют. [Заметки выпуска](docs/releases/0.4.62.md) · [Установка и обновление](docs/INSTALLATION.md).
+В версии **0.4.63** новый знак на значках Windows и Android, загрузочном экране, в шапке приложения и уведомлениях; ночью плитка под знаком в шапке телефона тёмная. [Заметки выпуска](docs/releases/0.4.63.md) · [Установка и обновление](docs/INSTALLATION.md).
 
-Скачивание и инструкции доступны без аккаунта GitHub. Среда разработки для установки не нужна. Файлы находятся в [выпуске v0.4.62](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.62):
+Скачивание и инструкции доступны без аккаунта GitHub. Среда разработки для установки не нужна. Файлы находятся в [выпуске v0.4.63](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.63):
 
 | Файл                                                                                                                        | Назначение                                                                                                    |
 | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| [Скачать Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Windows-x64-setup.exe) | Установщик Windows 10/11 x64; нужен WebView2. При отсутствии runtime установщик скачивает его через интернет. |
-| [Скачать Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Android-arm64.apk)     | Android 7.0/API 24+, ARM64, актуальный Android WebView. Отдельных x86 и 32-битных ARM APK нет.                |
+| [Скачать Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Windows-x64-setup.exe) | Установщик Windows 10/11 x64; нужен WebView2. При отсутствии runtime установщик скачивает его через интернет. |
+| [Скачать Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Android-arm64.apk)     | Android 7.0/API 24+, ARM64, актуальный Android WebView. Отдельных x86 и 32-битных ARM APK нет.                |
 
 Точный исходный commit APK и EXE указан в `build-info.json` рядом со сборками. Сведения о проверках и SHA-256 входят в выпуск.
 
@@ -160,9 +161,9 @@ npm run tauri -- build --bundles nsis
 npm run android:build -- --apk --target aarch64 --ci
 ```
 
-`desktop:build` создаёт EXE без установщика. Android release APK подписывается постоянным ключом. Подробности проверки файлов доступны в [отчёте выпуска](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Verification.md) и [GitHub CI](https://github.com/Adeptus-Amohus/orvim/actions). [Разработка](docs/DEVELOPMENT.md), [порядок выпуска](docs/RELEASING.md).
+`desktop:build` создаёт EXE без установщика. Android release APK подписывается постоянным ключом. Подробности проверки файлов доступны в [отчёте выпуска](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Verification.md) и [GitHub CI](https://github.com/Adeptus-Amohus/orvim/actions). [Разработка](docs/DEVELOPMENT.md), [порядок выпуска](docs/RELEASING.md).
 
-DOM-тесты используют синтетические сервисы. Обновление на 0.4.61 проверено на Motorola moto g84 5G, 0.4.62 на телефоне не проверялась. Все OEM-лаунчеры, чистая Windows без WebView2 и внешние интеграции отдельно не проверялись. См. [заметки выпуска 0.4.62](docs/releases/0.4.62.md).
+DOM-тесты используют синтетические сервисы. Обновление на 0.4.61 проверено на Motorola moto g84 5G, 0.4.62 и 0.4.63 на телефоне не проверялись. Все OEM-лаунчеры, чистая Windows без WebView2 и внешние интеграции отдельно не проверялись. См. [заметки выпуска 0.4.63](docs/releases/0.4.63.md).
 
 </details>
 
@@ -237,13 +238,14 @@ third-party/                 сторонние лицензии и уведом
 </p>
 
 <p align="center">
-  <strong>Orvim 0.4.62</strong><br />
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Windows-x64-setup.exe"><strong>Download for Windows (EXE)</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Android-arm64.apk"><strong>Download for Android (APK)</strong></a><br />
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.62">Release</a> &nbsp; / &nbsp;
-  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp; / &nbsp;
+  <strong>Orvim 0.4.63</strong><br />
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Windows-x64-setup.exe"><strong>Download for Windows (EXE)</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Android-arm64.apk"><strong>Download for Android (APK)</strong></a><br />
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.63">Release</a> &nbsp; / &nbsp;
+  <a href="https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/SHA256SUMS.txt">SHA-256 checksums</a> &nbsp; / &nbsp;
   <a href="docs/INSTALLATION.en.md">Installation guide</a> &nbsp; / &nbsp;
   <a href="https://adeptus-amohus.github.io/orvim/?lang=en">Website</a> &nbsp; / &nbsp;
+  <a href="https://www.youtube.com/@orvimapp">YouTube</a> &nbsp; / &nbsp;
   <a href="#interface">Interface</a> &nbsp; / &nbsp;
   <a href="#features">Features</a> &nbsp; / &nbsp;
   <a href="#feedback">Feedback</a>
@@ -282,7 +284,7 @@ Your day at a glance. See your schedule and tasks together.
 
 [Open the interactive gallery on the Orvim website](https://adeptus-amohus.github.io/orvim/?lang=en#tour)
 
-<sub>Orvim 0.4.62 interface captured in a browser with sample records.</sub>
+<sub>Orvim 0.4.63 interface captured in a browser with sample records.</sub>
 
 ## Features
 
@@ -300,18 +302,18 @@ External services can require their own account, API key, permissions, or paymen
 
 ## Installation and backups
 
-In **0.4.62**, the English version uses a 12-hour clock, weeks that start on Sunday and pounds. You can choose the time format, first day of the week and weight unit in Settings. Finance now offers 10 currencies.
+In **0.4.63**, Orvim has a redrawn mark on the Windows and Android icons, loading screen, app header and notifications. In dark mode, the tile behind it in the phone header is dark too.
 
 You can download and install Orvim without a GitHub account or a development environment.
 
 | Download                                                                                                            | Requirements                                                                               |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| [Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Windows-x64-setup.exe) | Windows 10 or 11 (x64). If WebView2 is missing, the installer downloads it from Microsoft. |
-| [Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Android-arm64.apk)     | Android 7.0 (API 24) or later, an ARM64 device, and an up-to-date Android WebView.         |
+| [Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Windows-x64-setup.exe) | Windows 10 or 11 (x64). If WebView2 is missing, the installer downloads it from Microsoft. |
+| [Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Android-arm64.apk)     | Android 7.0 (API 24) or later, an ARM64 device, and an up-to-date Android WebView.         |
 
 Open the downloaded file and follow the installation prompts. Windows may show an unknown publisher warning because the EXE is unsigned. After installation, open **Home** to add your first task. [Installation and first launch](docs/INSTALLATION.en.md).
 
-**Updating?** Before installing a new version, create an encrypted backup outside the app folder and test that you can restore it. If **Check GitHub** returns a 404 in 0.4.46 or 0.4.47, install 0.4.62 manually over the current release. Android 0.4.49 also requires a one-time manual update. Starting with 0.4.48, the app checks the public repository and offers in-app installation for compatible packages from a verified, signed manifest. [Release notes](docs/releases/0.4.62.en.md) · [Backups and recovery](docs/BACKUPS.en.md).
+**Updating?** Before installing a new version, create an encrypted backup outside the app folder and test that you can restore it. If **Check GitHub** returns a 404 in 0.4.46 or 0.4.47, install 0.4.63 manually over the current release. Android 0.4.49 also requires a one-time manual update. Starting with 0.4.48, the app checks the public repository and offers in-app installation for compatible packages from a verified, signed manifest. [Release notes](docs/releases/0.4.63.en.md) · [Backups and recovery](docs/BACKUPS.en.md).
 
 **Coming from a test APK up to 0.4.45?** Android requires a reinstall because the release APK uses a different signing certificate. Before uninstalling, save a portable password-protected backup and confirm that it restores successfully on another device or installation. Automatic device-key backups and CSV exports cannot replace it. [Upgrade from an older test APK](docs/INSTALLATION.en.md#migrating-from-an-older-test-apk) · [Backups and recovery](docs/BACKUPS.en.md).
 
@@ -371,9 +373,9 @@ npm run tauri -- build --bundles nsis
 npm run android:build -- --apk --target aarch64 --ci
 ```
 
-`desktop:build` produces a standalone EXE. Release APKs use Orvim’s persistent Android signing key. See the [published verification report](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Verification.md), [GitHub CI](https://github.com/Adeptus-Amohus/orvim/actions), [development guide (Russian)](docs/DEVELOPMENT.md), and [release process (Russian)](docs/RELEASING.md).
+`desktop:build` produces a standalone EXE. Release APKs use Orvim’s persistent Android signing key. See the [published verification report](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Verification.md), [GitHub CI](https://github.com/Adeptus-Amohus/orvim/actions), [development guide (Russian)](docs/DEVELOPMENT.md), and [release process (Russian)](docs/RELEASING.md).
 
-DOM tests use simulated services. The 0.4.61 APK was tested on a Motorola moto g84 5G; 0.4.62 was not checked on a phone. Release testing did not cover every Android launcher, a clean Windows machine without WebView2, or live accounts for optional integrations. See the [0.4.62 release notes](docs/releases/0.4.62.en.md) and the verification report for the scope of the native checks.
+DOM tests use simulated services. The 0.4.61 APK was tested on a Motorola moto g84 5G; 0.4.62 and 0.4.63 were not checked on a phone. Release testing did not cover every Android launcher, a clean Windows machine without WebView2, or live accounts for optional integrations. See the [0.4.63 release notes](docs/releases/0.4.63.en.md) and the verification report for the scope of the native checks.
 
 </details>
 
@@ -409,7 +411,7 @@ The UI starts in `src/app/FullApp.tsx`. The app ID `local.lifeos.client` and som
 | [Data and privacy](docs/PRIVACY.en.md)                                                                      | [Android development (Russian)](docs/ANDROID.md)         |
 | [Backups and recovery](docs/BACKUPS.en.md)                                                                  | [Contributing](CONTRIBUTING.md#contributing-to-orvim)    |
 | [Sync and transfers](docs/SYNC_0_4.en.md) and [Health Connect](docs/HEALTH_CONNECT.en.md)                   | [Security policy](SECURITY.md#reporting-a-vulnerability) |
-| [Updates](docs/INSTALLATION.en.md#updates-and-verification) and [release notes](docs/releases/0.4.62.en.md) | [Changelog (Russian)](CHANGELOG.md)                      |
+| [Updates](docs/INSTALLATION.en.md#updates-and-verification) and [release notes](docs/releases/0.4.63.en.md) | [Changelog (Russian)](CHANGELOG.md)                      |
 
 [Browse the documentation](docs/README.en.md).
 

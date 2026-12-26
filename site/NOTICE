@@ -11,7 +11,8 @@ Upstream attribution and license: assets/OFL-Nunito.txt.
 It also includes Forum and Cinzel, both licensed under SIL Open Font License
 1.1. Attribution and licenses: assets/OFL-Forum.txt, assets/OFL-Cinzel.txt.
 
-The ceramic launcher artwork was prepared using image generation. The website
+The ceramic launcher artwork is rendered in Blender from calculated geometry,
+modelled on an earlier picture prepared using image generation. The website
 uses the existing Orvim artwork unchanged. Interface screenshots contain
 fictional demonstration records.
 

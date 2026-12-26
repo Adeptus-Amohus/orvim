@@ -159,6 +159,7 @@ const translations = {
     feedback_email_btn: 'Email about Orvim <span aria-hidden="true">↗</span>',
     feedback_github_btn:
       'Report a bug on GitHub <span aria-hidden="true">↗</span>',
+    feedback_youtube_btn: 'YouTube Channel <span aria-hidden="true">↗</span>',
     feedback_email_note:
       'Email for feedback and questions: <a href="mailto:a.baimurzinov1@gmail.com">a.baimurzinov1@gmail.com</a>',
     feedback_github_note:
@@ -255,7 +256,7 @@ for (const el of document.querySelectorAll("[data-i18n-alt]")) {
   ruCache.alt.set(el.dataset.i18nAlt, el.getAttribute("alt") || "");
 }
 
-let currentReleaseVersion = "0.4.62";
+let currentReleaseVersion = "0.4.63";
 let currentReleaseNotes;
 let currentLang = "ru";
 

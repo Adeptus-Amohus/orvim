@@ -2,7 +2,7 @@
 
 Сайт: https://adeptus-amohus.github.io/orvim/
 
-Статический сайт для знакомства с Orvim, скачивания публичного выпуска и обратной связи. Проверенный адрес сайта и файлов распространения — `Adeptus-Amohus/orvim`. Текущий выпуск Orvim 0.4.62 включает установщик Windows x64 и APK для Android ARM64. Сайт находится в site/ основного репозитория Orvim рядом с приложением и документацией. Адрес сайта сохраняется.
+Статический сайт для знакомства с Orvim, скачивания публичного выпуска и обратной связи. Проверенный адрес сайта и файлов распространения — `Adeptus-Amohus/orvim`. Текущий выпуск Orvim 0.4.63 включает установщик Windows x64 и APK для Android ARM64. Сайт находится в site/ основного репозитория Orvim рядом с приложением и документацией. Адрес сайта сохраняется.
 
 ## Публикация
 
@@ -12,11 +12,11 @@ Workflow `.github/workflows/pages.yml` проверяет ссылки и пуб
 
 ## Сборки приложения
 
-[Стабильный Orvim 0.4.62](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.62): [Android ARM64 APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Android-arm64.apk), [Windows x64 EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/Orvim-0.4.62-Windows-x64-setup.exe), [инструкции](https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.md), [SHA-256](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.62/SHA256SUMS.txt). Скачивание без авторизации.
+[Стабильный Orvim 0.4.63](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.63): [Android ARM64 APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Android-arm64.apk), [Windows x64 EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/Orvim-0.4.63-Windows-x64-setup.exe), [инструкции](https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.md), [SHA-256](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.63/SHA256SUMS.txt). Скачивание без авторизации.
 
-Исходники 0.4.62 зафиксированы в [коммите b335e48](https://github.com/Adeptus-Amohus/orvim/commit/b335e48062932948e934f45e2511a8b284ba1919). [Заметки и проверки выпуска](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.62).
+Исходники 0.4.63 зафиксированы в [коммите 0ee41b5](https://github.com/Adeptus-Amohus/orvim/commit/0ee41b5eb38891e6f138cd84c6185a22313c26dc). [Заметки и проверки выпуска](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.63).
 
-`release.json` содержит ссылки на проверенные публичные файлы в Releases этого репозитория. Для 0.4.62 прямые ссылки также записаны в HTML: скачивание работает без JavaScript и при недоступности JSON. Короткие инструкции остаются рядом с кнопками, помощь и перенос данных вынесены в [help.html](help.html).
+`release.json` содержит ссылки на проверенные публичные файлы в Releases этого репозитория. Для 0.4.63 прямые ссылки также записаны в HTML: скачивание работает без JavaScript и при недоступности JSON. Короткие инструкции остаются рядом с кнопками, помощь и перенос данных вынесены в [help.html](help.html).
 
 После публикации APK/EXE укажите `version`, `windows`, `android`, `notes` и при необходимости `notice`. Windows — установщик x64, Android — APK ARM64. Не указывайте ссылки на приватный репозиторий: посетитель не сможет скачать файл. Версия исходников не является подтверждением версии установщика.
 
@@ -30,11 +30,11 @@ Workflow `.github/workflows/pages.yml` проверяет ссылки и пуб
 
 ## Материалы
 
-Снимки в `assets/tour/{ru|en}-{day|night}/{экран}-{desktop|compact|phone}-{ширина}.webp`: Orvim 0.4.62, 25 декабря 2026 года, реальный интерфейс в браузере с вымышленными данными, сжатие без потерь. `desktop` — окно 1240×780, `compact` — 1010×780, `phone` — 390×780 (не снимок установленного APK). Число в имени — ширина файла в точках. На странице снимок стоит ровно в свою ширину, поэтому на обычном мониторе он виден точка в точку. Ширины перечислены в `TOUR_SHOTS` в `app.js`. Съёмка и сжатие: `materials/site/tour-shots/` в рабочей папке Orvim.
+Снимки в `assets/tour/{ru|en}-{day|night}/{экран}-{desktop|compact|phone}-{ширина}.webp`: Orvim 0.4.63 с новым знаком, 26 декабря 2026 года, реальный интерфейс в браузере с вымышленными данными, сжатие без потерь. `desktop` — окно 1240×780, `compact` — 1010×780, `phone` — 390×780 (не снимок установленного APK). Число в имени — ширина файла в точках. На странице снимок стоит ровно в свою ширину, поэтому на обычном мониторе он виден точка в точку. Ширины перечислены в `TOUR_SHOTS` в `app.js`. Съёмка и сжатие: `materials/site/tour-shots/` в рабочей папке Orvim.
 
-Прежние файлы прямо в `assets/tour/` использует README репозитория, сайт их не показывает. Прежние `home-*.jpg` и `projects-desktop*.jpg` сняты с Orvim 0.4.46 и сайтом тоже не используются. Знак `orvim.png` сохранён без изменений.
+Прежние файлы прямо в `assets/tour/` использует README репозитория, сайт их не показывает. Прежние `home-*.jpg` и `projects-desktop*.jpg` пересняты 26 декабря 2026 года с новым знаком и сайтом тоже не используются. Знак `orvim.png` — копия `src/assets/branding/ceramic-windows.png`.
 
-Колонны `column-*.webp` рассчитаны собственным генератором: `materials/design/site-columns/source/marble/`. Они стоят в зале со снимками и видны в окнах от 1680 px. `share.jpg` — картинка для ссылок в мессенджерах и соцсетях, без текста на русском или английском.
+Колонны `column-*.webp` рассчитаны собственным генератором: `materials/design/site-columns/source/marble/`. Они стоят в зале со снимками и видны в окнах от 1680 px. `share-2.jpg` — картинка для ссылок в мессенджерах и соцсетях, без текста на русском или английском.
 
 Ночной вид включается по теме системы, кнопка в шапке запоминает выбор в браузере (`orvim_site_theme`). Язык: параметр `?lang=`, затем прежний выбор, затем первый из русского и английского в списке языков браузера. Латинский девиз одинаков в обоих языках, перевод стоит под ним. Снимок увеличивается по нажатию на него.
 
