@@ -117,7 +117,7 @@ class OrvimWidgetFoodEditor(private val activity:Activity,private val content:Li
     if(rows!=null)for(i in 0 until rows.length()){
       val row=rows.getJSONObject(i);val name=row.optString("name")
       if(!name.contains(search.text.toString().trim(),ignoreCase=true))continue
-      val title=name+"\n"+format(row.optDouble("calories"))+t(" ккал"," kcal")
+      val title=name+"\n"+format(row.optDouble("calories"))+t(" ккал"," calories")
       choices.addView(button(title).apply{
         gravity=Gravity.START or Gravity.CENTER_VERTICAL;setTypeface(null,android.graphics.Typeface.NORMAL)
         val label=android.text.SpannableString(title)
@@ -141,7 +141,7 @@ class OrvimWidgetFoodEditor(private val activity:Activity,private val content:Li
     val remove=button("×").apply{contentDescription=t("Удалить блюдо","Remove meal")}
     head.addView(name,LinearLayout.LayoutParams(0,-2,1f));head.addView(remove,LinearLayout.LayoutParams(dp(48),dp(48)).apply{marginStart=dp(6)})
     card.addView(head)
-    val labels=linkedMapOf("calories" to t("Калории, ккал","Calories, kcal"),"protein" to t("Белки, г","Protein, g"),"fat" to t("Жиры, г","Fat, g"),"carbs" to t("Углеводы, г","Carbs, g"))
+    val labels=linkedMapOf("calories" to t("Калории, ккал","Calories"),"protein" to t("Белки, г","Protein, g"),"fat" to t("Жиры, г","Fat, g"),"carbs" to t("Углеводы, г","Carbs, g"))
     val fields=linkedMapOf<String,EditText>()
     for(pair in labels.entries.chunked(2)){
       val line=LinearLayout(activity)

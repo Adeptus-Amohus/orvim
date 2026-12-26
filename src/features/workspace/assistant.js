@@ -465,7 +465,7 @@ export function installAssistant(ctx, ui) {
     "Вода, мл": "Water, ml",
     "Начальное значение": "Starting value",
     "Вид операции": "Transaction type",
-    "ИИ помощник": "AI assistant",
+    "ИИ-помощник": "AI assistant",
     "Готовит ответ…": "Preparing a reply…",
     Повторить: "Retry",
     "Только ваше сообщение и предыдущая переписка. Записи Orvim не выбраны.":
@@ -638,7 +638,7 @@ export function installAssistant(ctx, ui) {
       snapshot.covers,
       snapshot.data.archiveCategories,
     ]);
-  const form = ui.dialog("ai-dialog", "ИИ помощник");
+  const form = ui.dialog("ai-dialog", "ИИ-помощник");
   form.classList.add("ai-dialog");
   form.classList.add("assistant-shell");
   form.insertAdjacentHTML(
@@ -919,7 +919,7 @@ export function installAssistant(ctx, ui) {
     });
   for (const button of form.querySelectorAll("[data-ai-prompt]"))
     listen(button, "click", () => {
-      $("#ai-prompt").value = button.dataset.aiPrompt;
+      $("#ai-prompt").value = ctx.appWords(button.dataset.aiPrompt);
       prefs().aiDraft = $("#ai-prompt").value;
       resizeComposer();
       $("#ai-prompt").focus();
@@ -1024,16 +1024,16 @@ export function installAssistant(ctx, ui) {
       preview.append(make("h4", "", labels[kind] + " · " + rows.length));
       for (const row of rows.slice(0, 30)) {
         const item = make("div", "ai-preview-record");
-        item.dataset.userContent = "true";
         item.append(
-          make(
-            "strong",
-            "",
-            row.name ||
-              row.title ||
-              row.date ||
-              momentText(row.at, ctx.displayLocale()),
-          ),
+          line("strong", "", [
+            own(
+              row.name ||
+                row.title ||
+                (row.date
+                  ? dayName(row.date)
+                  : momentText(row.at, ctx.displayLocale())),
+            ),
+          ]),
         );
         for (const [key, label] of Object.entries(fieldNames))
           if (
@@ -1042,7 +1042,7 @@ export function installAssistant(ctx, ui) {
             row[key] !== null &&
             row[key] !== ""
           )
-            item.append(make("small", "", label + ": " + String(row[key])));
+            item.append(line("small", "", [label, ": ", own(row[key])]));
         if (row.done !== undefined)
           item.append(
             make("small", "", row.done ? "Выполнено" : "Не выполнено"),
@@ -1250,7 +1250,7 @@ export function installAssistant(ctx, ui) {
     item.dataset.role = role;
     if (record.id) item.dataset.messageId = record.id;
     const header = make("div", "ai-message-header");
-    header.append(make("strong", "", role === "user" ? "Вы" : "ИИ помощник"));
+    header.append(make("strong", "", role === "user" ? "Вы" : "ИИ-помощник"));
     const copy = action(
       "",
       () => {
@@ -1313,7 +1313,7 @@ export function installAssistant(ctx, ui) {
     row.id = "ai-waiting";
     row.setAttribute("role", "status");
     row.append(
-      make("strong", "", "ИИ помощник"),
+      make("strong", "", "ИИ-помощник"),
       make(
         "span",
         "ai-waiting-label",
@@ -1354,8 +1354,8 @@ export function installAssistant(ctx, ui) {
     "button ai-open",
   );
   open.append(ui.icon("sparkles"));
-  open.setAttribute("aria-label", "ИИ помощник");
-  open.dataset.tooltip = "ИИ помощник";
+  open.setAttribute("aria-label", "ИИ-помощник");
+  open.dataset.tooltip = "ИИ-помощник";
   $(".header-actions").prepend(open);
   listen(form.querySelector(".close"), "click", () => {
     saveDraft();

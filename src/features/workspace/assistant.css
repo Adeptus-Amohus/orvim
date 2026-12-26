@@ -151,7 +151,7 @@
   text-align: center;
   padding: 20px 0;
   gap: 12px;
-  min-height: 0;
+  min-height: min-content;
 }
 #life-os-workspace #ai-dialog .ai-empty-symbol {
   display: grid;

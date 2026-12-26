@@ -1,0 +1,30 @@
+name: Помощь с установкой
+description: Если Orvim не установился или не обновился.
+title: "Установка: "
+body:
+  - type: markdown
+    attributes:
+      value: "Orvim доступен всем: [скачать](https://adeptus-amohus.github.io/orvim/), [инструкция](https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.md). Сообщение публичное: не указывайте почту, телефон, личные записи или ключи."
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Устройство
+      options:
+        - Windows
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Какую версию ставите и какая стояла раньше
+      placeholder: Например, 0.4.65 поверх 0.4.64
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Что происходит?
+      description: На каком шаге остановились и что написано на экране.
+    validations:
+      required: true

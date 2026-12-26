@@ -38,6 +38,7 @@ const view = installUpdateSettings(
       button.addEventListener("click", handler);
       return button;
     },
+    displayLocale: () => "ru-RU",
     services: {
       localSync: true,
       flush: async () => {},
@@ -98,6 +99,19 @@ assert.ok(
   buttons.every((button) => button.disabled),
   "Format 31 must not enable installation into a format 32 database",
 );
+// A release in two languages keeps both texts; the interface language shows one.
+response.checkedAt = "2026-12-27T09:12:34";
+response.releases[0].notes =
+  "English notes are below.\n\n## Новое\n\n- Правка\n\n## English\n\n### New\n\n- A fix\n- Another fix\n";
+await click(check);
+const [russian, english] = panel.querySelectorAll(".update-notes > [lang]");
+assert.deepEqual([russian.lang, english.lang], ["ru", "en"]);
+assert.match(russian.textContent, /Новое.*Правка/s);
+assert.doesNotMatch(russian.textContent, /A fix/);
+assert.equal(english.querySelectorAll("li").length, 2);
+assert.doesNotMatch(english.textContent, /[А-Яа-я]/);
+// The moment of the check is written to the minute, the month by name.
+assert.match(panel.textContent, /Проверено: 27 дек\. 2026 г\., 09:12(?!:)/);
 response.releases[0].workspace_max = 32;
 await click(check);
 buttons = [...panel.querySelectorAll(".update-release button")];

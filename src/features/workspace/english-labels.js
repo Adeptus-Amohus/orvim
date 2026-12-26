@@ -1,4 +1,10 @@
 import { englishExtraLabels } from "./english-extra-labels.js";
+/**
+ * "1 calorie", "1,008 calories": American readers do not count in "kcal".
+ * @param {string} amount
+ */
+export const caloriesText = (amount) =>
+  amount + (amount === "1" ? " calorie" : " calories");
 export const englishLabels = {
   ...englishExtraLabels,
   Зарплата: "Salary",
@@ -161,7 +167,7 @@ export const englishLabels = {
   "Язык интерфейса": "Interface language",
   "Удалить свой шрифт": "Remove custom font",
   Название: "Name",
-  "Этап прогресса": "Progress stage",
+  "Этап прогресса": "Progress phase",
   "Поиск всех задач": "Search all tasks",
   "Поиск по Orvim": "Search Orvim",
   "Поиск по задачам и проектам": "Search tasks and projects",
@@ -175,7 +181,7 @@ export const englishLabels = {
   Источник: "Source",
   "Источник контекста": "Context source",
   "Название набора контекста": "Context selection name",
-  "Название модели из вашего API": "Model name from your API",
+  "Название модели": "Model name",
   "Найти запись": "Find entry",
   "Данные ИИ: с даты": "AI data: from date",
   "Данные ИИ: по дату": "AI data: until date",
@@ -191,7 +197,7 @@ export const englishLabels = {
   "Установить речевой пакет": "Install speech language pack",
   "Аудиовход выбирает Android. Сначала речь распознаётся на устройстве. При разрешении облака Android может использовать свою системную службу. Orvim не отправляет аудио вашему ИИ: после нажатия отправки он получает только текст.":
     "Android selects the audio input. Speech is recognized on-device first. If cloud recognition is allowed, Android may use its system service. Orvim does not send audio to your AI provider: only text is sent when you press Send.",
-  "Нужен API ключ провайдера. Ключ остаётся на этом устройстве и не входит в резервную копию.":
+  "Нужен API-ключ провайдера. Ключ остаётся на этом устройстве и не входит в резервную копию.":
     "A provider API key is required. It stays on this device and is not included in backups.",
   "HTTPS адрес JSON API": "JSON API HTTPS address",
   "ID базы или источника данных Notion": "Notion database or data source ID",
@@ -201,10 +207,10 @@ export const englishLabels = {
   "Предпросмотр импорта": "Import preview",
   "В Notion откройте доступ к базе своей интеграции. Можно вставить ссылку на базу или data source ID. Повторный импорт обновляет записи; ваши изменённые записи сохраняются.":
     "Give your Notion integration access to the database. Paste a database link or data source ID. Reimporting updates records and preserves your local changes.",
-  "Сначала укажите адрес сервиса, затем сохраните ключ. Ключ привязывается к этому HTTPS серверу.":
+  "Сначала укажите адрес сервиса, затем сохраните ключ. Ключ привязывается к этому HTTPS-серверу.":
     "Enter the service address first, then save the key. The key is tied to that HTTPS server.",
   "Войти через Google": "Sign in with Google",
-  "Для ПК нужен OAuth клиент типа Desktop app с включённым Calendar API. Вход откроется в системном браузере.":
+  "Для ПК нужен OAuth-клиент типа Desktop app с включённым Calendar API. Вход откроется в системном браузере.":
     "Desktop requires a Desktop app OAuth client with the Calendar API enabled. Sign-in opens in your default browser.",
   "Календари Google из аккаунтов телефона синхронизируются через системный календарь Android.":
     "Google calendars on your phone are accessed through the Android system calendar.",
@@ -274,7 +280,7 @@ export const englishLabels = {
   "Разрешить доступ в Windows": "Allow access in Windows",
   "Поставить в расписание": "Schedule",
   "Перетащить в расписание": "Drag into schedule",
-  ккал: "kcal",
+  ккал: "calories",
   БЖУ: "P/F/C",
   изменить: "edit",
   ПК: "PC",
@@ -361,7 +367,21 @@ export const comparisonWords = {
   Ссылка: "Link",
   "Не задано": "No value",
   "Запись отсутствует": "No record",
+  "Дата создания": "Created",
+  "Начало дня": "Day starts at",
+  "вкл.": "on",
+  "выкл.": "off",
+  Витамины: "Vitamins",
+  Вес: "Weight",
+  "Целей веществ": "Nutrient goals",
 };
+/** "11.02.2026" inside a message as "Feb 11, 2026". @param {string} text */
+const americanDate = (text) =>
+  text.replace(
+    /^(\d\d)\.(\d\d)\.(\d{4})$/,
+    (_, day, month, year) =>
+      `${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[month - 1]} ${Number(day)}, ${year}`,
+  );
 export function translateAdditionalLabel(value, translate) {
   if (value.endsWith(":")) {
     const label = translate(value.slice(0, -1));
@@ -503,23 +523,31 @@ export function translateAdditionalLabel(value, translate) {
     ],
     [
       /^([\d\s.,]+) г · ([\d\s.,]+) ккал · Б (\S+) · Ж (\S+) · У (\S+)$/,
-      "$1 g · $2 kcal · P $3 · F $4 · C $5",
+      (_, grams, amount, protein, fat, carbs) =>
+        `${grams} g · ${caloriesText(amount)} · P ${protein} · F ${fat} · C ${carbs}`,
     ],
     [
       /^([\d\s.,]+) ккал · Б (\S+) · Ж (\S+) · У (\S+)$/,
-      "$1 kcal · P $2 · F $3 · C $4",
+      (_, amount, protein, fat, carbs) =>
+        `${caloriesText(amount)} · P ${protein} · F ${fat} · C ${carbs}`,
     ],
     [
       /^БЖУ дают примерно ([\d\s.,]+) ккал\. Значение заметно отличается — проверьте данные; округление и состав тоже влияют\.$/,
-      "Macros add up to about $1 kcal, which is noticeably different. Check the data; rounding and ingredients also matter.",
+      (_, amount) =>
+        `Macros add up to about ${caloriesText(amount)}, which is noticeably different. Check the data; rounding and ingredients also matter.`,
     ],
+    [
+      /^([\d\s.,]+) ккал в день$/,
+      (_, amount) => caloriesText(amount) + " per day",
+    ],
+    [/^([\d\s.,]+) мл в день$/, "$1 ml per day"],
     [/^(.+): (\d+)%\. Открыть цель$/, "$1: $2%. Open goal"],
     [
       /^К цели: (\+[\d.,]+ .+)$/,
       (_, rest) => "To goal: " + (translate(rest) || rest),
     ],
     [
-      /^Изменение веса: (\d{4}-\d\d-\d\d — .+)$/,
+      /^Изменение веса: (.+ — [\d\s.,]+ (?:кг|lb))$/,
       (_, points) => "Weight over time: " + points.replaceAll(" кг", " kg"),
     ],
     [
@@ -549,6 +577,10 @@ export function translateAdditionalLabel(value, translate) {
       "Installed version $1. The manifest signature is verified.",
     ],
     [/^Версия (\d+\.\d+\.\d+)$/, "Version $1"],
+    [
+      /^Доступна версия (\S+)\. Откройте страницу выпуска для ручной установки\. Автоматический канал ещё не подключён\.$/,
+      "Version $1 is available. Open the release page to install it yourself. Automatic installation is not set up yet.",
+    ],
     [/^Версия (\d\S*) · установлена$/, "Version $1 · installed"],
     [/^Загрузка (\d\S*) · (\d+)%$/, "Downloading $1 · $2%"],
     [
@@ -557,7 +589,7 @@ export function translateAdditionalLabel(value, translate) {
         `New records: ${added}. Updated: ${updated}` +
         (kept ? `. Manual entries kept: ${kept}` : "") +
         (warnings || "")
-          .split(/(?:^|\. )(?=Шаги |Сон |Тренировк)/)
+          .split(/(?:^|\. )(?=Шаги |Сон |Тренировк|Нет доступа: )/)
           .filter(Boolean)
           .map((text) => ". " + (translate(text) || text))
           .join(""),
@@ -604,7 +636,8 @@ export function translateAdditionalLabel(value, translate) {
     ],
     [
       /^На счёте «(.+)» не хватает (\S+ \S*) для операции от (\S+) на (\S+ \S*)\. Добавьте доход или исправьте эту операцию\.$/,
-      "“$1” is $2 short for the $3 transaction of $4. Add income or correct that transaction.",
+      (_, account, missing, day, amount) =>
+        `“${account}” is ${missing} short for the ${americanDate(day)} transaction of ${amount}. Add income or correct that transaction.`,
     ],
     [/^(\d+) → (\d+) упр\.$/, "$1 → $2 ex."],
     [
@@ -639,10 +672,6 @@ export function translateAdditionalLabel(value, translate) {
         ".",
     ],
     [
-      /^Коллекция «(.+)» и её записи будут удалены: (\d+)\. Удаление можно отменить\.$/,
-      "Collection “$1” and its $2 records will be deleted. You can undo deletion.",
-    ],
-    [
       /^Отмечено дней: (.+)\. К прошлому месяцу: (.+) балла из 5\. По записанным дням\.$/,
       "Days logged: $1. Compared with last month: $2 points out of 5. Based on logged days.",
     ],
@@ -667,7 +696,8 @@ export function translateAdditionalLabel(value, translate) {
     ],
     [
       /^Недостаточно средств на счёте «(.+)» на (\S+)\. Изменение не сохранено\.$/,
-      "Not enough money in “$1” on $2. The change was not saved.",
+      (_, account, day) =>
+        `Not enough money in “${account}” on ${americanDate(day)}. The change was not saved.`,
     ],
     [
       /^Набор не записан: (.+)$/,
@@ -721,12 +751,12 @@ export function translateAdditionalLabel(value, translate) {
     [/^(\d+) событи(?:е|я|й)$/, "$1 events"],
     [/^([\d.,]+) ч сна$/, "$1 h of sleep"],
     [
-      /^Все записи и изображения · с паролем · последняя на этом устройстве: (.+)$/,
-      "All records and images · password protected · last on this device: $1",
+      /^Все записи и изображения, с паролем\. Последняя копия на этом устройстве: (.+)$/,
+      "All records and images, password protected. Last backup on this device: $1",
     ],
     [
-      /^Все записи и изображения · с паролем · на этом устройстве ещё не создавалась$/,
-      "All records and images · password protected · none on this device yet",
+      /^Все записи и изображения, с паролем\. На этом устройстве копий ещё нет\.$/,
+      "All records and images, password protected. No backups on this device yet.",
     ],
     [/^(\d+) месяца?$/, "$1 months"],
     [/^(\d+) ч$/, "$1 h"],
@@ -797,7 +827,9 @@ export function translateAdditionalLabel(value, translate) {
     const next = value.replace(/\b(\d+(?:[.,]\d+)?)\s*мл\b/gu, "$1 ml");
     // Cyrillic units have no ASCII word boundary on the right.
     const units = next
-      .replace(/(\d(?:[\d\s.,]*\d)?)\s*ккал(?=\s|$|[.,/·])/gu, "$1 kcal")
+      .replace(/(\d(?:[\d\s.,]*\d)?)\s*ккал(?=\s|$|[.,/·])/gu, (_, amount) =>
+        caloriesText(amount),
+      )
       .replace(/(\d(?:[\d\s.,]*\d)?)\s*кг(?=\s|$|[.,/·])/gu, "$1 kg")
       .replace(/(\d(?:[\d\s.,]*\d)?)\s*г(?=\s|$|[.,/·])/gu, "$1 g")
       .replace(/(\d(?:[\d\s.,]*\d)?)\s*ч(?=\s|$|[.,/·])/gu, "$1 h")

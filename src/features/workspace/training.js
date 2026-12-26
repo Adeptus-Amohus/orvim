@@ -26,7 +26,11 @@ import {
 import { installTrainingTranslations } from "./training-translations.js";
 import { setCompletionIcon } from "./completion-icon.js";
 import { searchable } from "./search-highlight.js";
-import { installWorkoutSession } from "./workout-session.js";
+import {
+  installWorkoutSession,
+  measureText,
+  unitText,
+} from "./workout-session.js";
 import { installExerciseOrder } from "./exercise-order.js";
 import { installStepHistory } from "./step-history.js";
 import {
@@ -125,13 +129,12 @@ export function installTraining(ctx) {
     return line;
   };
   /** A unit in a text the translator leaves alone, such as an option. */
-  const unitName = (unit) =>
-    ctx.translate(
-      shownUnit(unit),
-      ctx.translations[shownUnit(unit)] || shownUnit(unit),
-    );
+  const unitName = (unit) => unitText(ctx, unit);
   const amountText = (value, unit) =>
-    shownAmount(value, unit) + " " + shownUnit(unit);
+    measureText(ctx, value, unit) + " " + shownUnit(unit);
+  /** The same beside the person's own words: "5 km", "1 rep". */
+  const planText = (value, unit) =>
+    measureText(ctx, value, unit) + " " + unitText(ctx, unit, value);
   const calculationLabel = (goal) =>
     goal.kind === "count"
       ? "Количество тренировок"
@@ -387,6 +390,10 @@ export function installTraining(ctx) {
           row = result.monthly.find((r) => r.month === key);
         points.push({
           key,
+          name: dateFormat(ctx.displayLocale(), {
+            month: "long",
+            year: "numeric",
+          }).format(new Date(key + "-01T12:00:00")),
           label: dateFormat(ctx.displayLocale(), {
             month: "short",
           }).format(new Date(key + "-01T12:00:00")),
@@ -401,6 +408,7 @@ export function installTraining(ctx) {
       )
         points.push({
           key: date,
+          name: ctx.shortDate(date),
           label: String(Number(date.slice(8))),
           count: result.daily.find((r) => r.date === date)?.count ?? null,
         });
@@ -423,7 +431,7 @@ export function installTraining(ctx) {
       );
       button.setAttribute(
         "aria-label",
-        point.key +
+        point.name +
           ": " +
           (point.count === null ? "Нет записи" : stepCount(point.count)),
       );
@@ -486,7 +494,7 @@ export function installTraining(ctx) {
   month.value = today().slice(0, 7);
   month.setAttribute("aria-label", "Месяц тренировок");
   const planCount = make("span", "aux-note");
-  planHead.append(make("h3", "", "План и результаты"), planCount, month);
+  planHead.append(make("h3", "", "План и результаты"), planCount);
   const filters = make("div", "training-filters");
   let filter = "all";
   for (const [value, title] of [
@@ -517,6 +525,7 @@ export function installTraining(ctx) {
     suppressDayClickUntil = 0,
     planAnimation = null;
   const dayNavigation = make("div", "training-day-navigation"),
+    dayControls = make("div", "training-day-controls"),
     dayDate = make("input"),
     dayStrip = make("div", "training-days");
   dayDate.type = "date";
@@ -535,7 +544,7 @@ export function installTraining(ctx) {
     },
     "button training-scope",
   );
-  dayNavigation.append(
+  dayControls.append(
     iconAction("chevron-left", "Предыдущий день", () =>
       selectTrainingDay(shift(trainingDay, -1)),
     ),
@@ -544,8 +553,8 @@ export function installTraining(ctx) {
     iconAction("chevron-right", "Следующий день", () =>
       selectTrainingDay(shift(trainingDay, 1)),
     ),
-    scopeButton,
   );
+  dayNavigation.append(dayControls, month, scopeButton);
   plan.append(planHead, dayNavigation, dayStrip, filters, planList);
   // Where the strip is gliding to by itself: the days it passes on the way
   // are not a choice, even when a busy phone draws them slowly.
@@ -578,10 +587,7 @@ export function installTraining(ctx) {
   function paintTrainingDays() {
     dayDate.value = trainingDay;
     month.hidden = planScope !== "month";
-    dayStrip.hidden = planScope !== "day";
-    dayNavigation.querySelectorAll("button,input").forEach((node) => {
-      if (node !== scopeButton) node.hidden = planScope !== "day";
-    });
+    dayStrip.hidden = dayControls.hidden = planScope !== "day";
     scopeButton.textContent = planScope === "day" ? "Месяц" : "День";
     const selectedIndex = [...dayStrip.children].findIndex(
       (button) => button.dataset.trainingDay === trainingDay,
@@ -1012,7 +1018,9 @@ export function installTraining(ctx) {
             "+ " + name,
             () => {
               openExercise(null, openLibrary);
-              $("#exercise-new-name").value = name;
+              $("#exercise-new-name").value = ctx
+                .appWords("+ " + name)
+                .slice(2);
               $("#exercise-new-unit").value = unit;
             },
             "button",
@@ -1409,7 +1417,7 @@ export function installTraining(ctx) {
                   entry.name +
                   (entry.plannedValue !== null
                     ? " · " +
-                      shownAmount(entry.plannedValue, entry.unit) +
+                      measureText(ctx, entry.plannedValue, entry.unit) +
                       " " +
                       unitName(entry.unit)
                     : "") +
@@ -2007,7 +2015,7 @@ export function installTraining(ctx) {
             countedWord(target, "тренировка", "тренировки", "тренировок")
           : exercise.name +
             " · " +
-            shownAmount(target, exercise.unit) +
+            measureText(ctx, target, exercise.unit) +
             " " +
             unitName(exercise.unit)),
       kind,
@@ -2054,7 +2062,7 @@ export function installTraining(ctx) {
     const value = make(
       "p",
       "training-goal-detail-value",
-      shownAmount(state.current, goal.unit) +
+      measureText(ctx, state.current, goal.unit) +
         " / " +
         amountText(goal.target, goal.unit) +
         " · " +
@@ -2141,12 +2149,14 @@ export function installTraining(ctx) {
       const row = make("div", "training-goal-history-row");
       row.append(
         make("span", "", ctx.shortDate(point.date)),
-        user(make("span", "", point.name || "Ручная запись")),
+        point.name
+          ? user(make("span", "", point.name))
+          : make("span", "", "Ручная запись"),
         make(
           "strong",
           "",
           (totalsGoal(goal) ? "+" : "") +
-            shownAmount(point.value, goal.unit) +
+            measureText(ctx, point.value, goal.unit) +
             " " +
             (goal.kind === "count"
               ? ctx.translate(
@@ -2198,14 +2208,19 @@ export function installTraining(ctx) {
         : 0;
     goalRing.textContent = states.length ? percent + "%" : "—";
     goalRing.style.setProperty("--progress", percent + "%");
-    goalSummaryNote.textContent = states.length
-      ? (
-          ctx.translate("Среднее по целям: ", "Average across goals: ") +
-          states.length +
-          " · " +
-          ctx.translate("Достигнуто: ", "Achieved: ") +
-          states.filter((state) => state.percent === 100).length
-        ).replaceAll(": ", ":\u00a0")
+    const count = states.length,
+      achieved = states.filter((state) => state.percent === 100).length;
+    goalSummaryNote.textContent = count
+      ? ctx.translate(
+          `${
+            count === 1
+              ? "1\u00a0цель"
+              : `Среднее по\u00a0${count}\u00a0${
+                  count % 10 === 1 && count % 100 !== 11 ? "цели" : "целям"
+                }`
+          }, достигнуто\u00a0${achieved}`,
+          `${count === 1 ? "1\u00a0goal" : `Average of ${count}\u00a0goals`}, ${achieved}\u00a0achieved`,
+        )
       : ctx.translate("Добавьте свою первую цель", "Add your first goal");
     goalList.hidden = !goalsExpanded;
     for (const [index, goal] of data.trainingGoals.entries())
@@ -2235,7 +2250,7 @@ export function installTraining(ctx) {
         make(
           "small",
           "aux-note",
-          shownAmount(state.current, goal.unit) +
+          measureText(ctx, state.current, goal.unit) +
             " / " +
             amountText(goal.target, goal.unit),
         ),
@@ -2482,7 +2497,7 @@ export function installTraining(ctx) {
           "",
           value === null
             ? "Цель: " + amountText(goal.target, goal.unit)
-            : shownAmount(value, goal.unit) +
+            : measureText(ctx, value, goal.unit) +
                 " / " +
                 amountText(goal.target, goal.unit) +
                 " · " +
@@ -2575,7 +2590,7 @@ export function installTraining(ctx) {
       if (Number.isFinite(entry.plannedValue))
         plan.push(
           ctx.translate("План: ", "Plan: ") +
-            amountText(entry.plannedValue, entry.unit),
+            planText(entry.plannedValue, entry.unit),
         );
       if (entry.sets > 1)
         plan.push(
@@ -2778,15 +2793,17 @@ export function installTraining(ctx) {
         workout.done ? "Вернуть тренировку в план" : "Завершить тренировку",
       );
       const copy = make("div", "training-workout-copy");
-      if (!workout.done && ctx.isIllDay(ctx.lifeDay(workout, "workouts")))
-        copy.append(
-          make(
-            "small",
-            "illness-note",
-            "Пропуск по болезни · не снижает выполнение плана",
-          ),
-        );
       const disclosure = mountCompactResults(copy, workout, true);
+      if (!workout.done && ctx.isIllDay(ctx.lifeDay(workout, "workouts")))
+        disclosure.details
+          .querySelector(".training-workout-summary-copy")
+          .append(
+            make(
+              "small",
+              "aux-note illness-note",
+              "Пропуск по болезни не снижает выполнение плана",
+            ),
+          );
       session.appendEffort(copy, workout);
       const entries = make("div", "training-workout-results");
       if (workout.steps !== null && workout.steps !== undefined)
@@ -3564,7 +3581,7 @@ export function installTraining(ctx) {
     make(
       "small",
       "aux-note",
-      "Health Connect: шаги, сон и тренировки · Android",
+      "Health Connect на Android: шаги, сон и тренировки",
     ),
   );
   settingsCard.append(icon("heart"), settingsCopy, icon("chevron-right"));

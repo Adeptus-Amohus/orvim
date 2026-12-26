@@ -9,11 +9,11 @@ Start with the [Orvim overview](../README.md) or the [installation guide](INSTAL
 | Guide                                                                   | What it covers                                                                                    |
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | [Install or update Orvim](INSTALLATION.en.md)                           | Windows and Android requirements, verified downloads, upgrading from test APKs, and first launch. |
-| [Backups and recovery](BACKUPS.en.md)                                   | Portable encrypted backups, restore checks, snapshots, and exports.                               |
+| [Backups and recovery](BACKUPS.en.md)                                   | Portable encrypted backups, restore checks, snapshots, and the export for AI.                     |
 | [Data and privacy](PRIVACY.en.md)                                       | Local storage, credentials, permissions, and data sent to optional services.                      |
 | [Feedback and bug reports](../CONTRIBUTING.md#feedback-and-bug-reports) | Asking a question by email or reporting a reproducible issue.                                     |
 | [Release notes](releases/0.4.64.en.md)                                  | The mark turns on the loading screen as a 3D shape.                                               |
-| [Sync and transfers](SYNC_0_4.en.md)                                    | LAN, file transfers, pairing, and conflicts.                                                      |
+| [Sync between your devices](SYNC_0_4.en.md)                             | Local network, pairing, and conflicts.                                                            |
 | [Health Connect](HEALTH_CONNECT.en.md)                                  | Steps, sleep, workouts, and permissions.                                                          |
 | [OpenAI setup](OPENAI_CONNECTION.en.md)                                 | API key, model selection, and connection errors.                                                  |
 | [Materials and collections](DATABASE_MATERIALS.en.md)                   | Collections, project materials, and sound history.                                                |

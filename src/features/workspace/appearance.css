@@ -241,6 +241,10 @@
 #life-os-workspace[data-rendered-appearance="dark"] .dialog {
   box-shadow: 0 16px 48px #0007;
 }
+/* Dark letters on white look thinner than white ones on dark. */
+#life-os-workspace[data-rendered-appearance="dark"] .button-primary {
+  font-weight: 700;
+}
 #life-os-workspace[data-rendered-appearance="dark"] .error {
   color: #ff9ca1;
 }

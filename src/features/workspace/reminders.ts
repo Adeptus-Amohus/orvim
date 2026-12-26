@@ -1,4 +1,5 @@
 import type { WorkspaceSnapshot } from "./runtime";
+import { systemLanguage } from "./interface-language.js";
 import { regionFor } from "./regional-format.js";
 import { nextWellbeingReminder, wellbeingSlots } from "./wellbeing.js";
 export interface ReminderPlan {
@@ -41,7 +42,7 @@ export function reminderPlan(
   );
   const requestedLanguage =
     data.languageMode === "system"
-      ? navigator.language
+      ? systemLanguage()
       : String(data.languageMode || "ru");
   const language = requestedLanguage.toLowerCase().startsWith("en")
     ? "en"

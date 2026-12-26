@@ -82,7 +82,7 @@ class OrvimPlugin(private var activity: Activity): Plugin(activity) {
         "scanPairingCode" -> activity.runOnUiThread {
           try {
             val options=ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-              .setPrompt("Наведите камеру на QR-код Orvim на ПК")
+              .setPrompt(if(OrvimWidgetLanguage.english(activity))"Point the camera at the Orvim QR code on the PC" else "Наведите камеру на QR-код Orvim на ПК")
               .setOrientationLocked(false).setBeepEnabled(false)
             startActivityForResult(invoke,options.createScanIntent(activity),"pairingScanResult")
           } catch(error:Exception) {invoke.reject(error.message ?: "Камера недоступна. Введите адрес ПК и код вручную.")}

@@ -56,6 +56,8 @@ const texts = {
     schedule: "Расписание",
     now: "Сейчас",
     date: "24 дек.",
+    hours: ["10:00", "11:00", "12:00"],
+    times: ["10:00–11:00", "12:00–13:00", "11:20"],
     call: "Созвон с командой",
     lunch: "Обед с другом",
     tasks: "Задачи без времени · 2",
@@ -71,16 +73,18 @@ const texts = {
   en: {
     schedule: "Schedule",
     now: "Now",
-    date: "24 Dec",
+    date: "Dec 24",
+    hours: ["10 AM", "11 AM", "12 PM"],
+    times: ["10–11 AM", "12–1 PM", "11:20 AM"],
     call: "Call with the team",
     lunch: "Lunch with a friend",
     tasks: "Tasks without time · 2",
-    list: ["Buy presents", "Pay for the internet"],
+    list: ["Buy gifts", "Pay the internet bill"],
     task: "+ Task",
     thought: "+ Thought",
     food: "Nutrition",
     calories: "1,330",
-    unit: "kcal",
+    unit: "calories",
     left: "770 left",
     write: "Write a thought",
   },
@@ -96,10 +100,10 @@ const widgets = {
     size: [280, 430],
     html: (t, c) => `<div class="day">
       <div class="head"><b>${t.schedule}</b><i class="pill">${t.now}</i><span>${t.date} ▾</span></div>
-      <div class="hours">${[10, 11, 12].map((hour) => `<p>${hour}:00</p>`).join("")}
-        ${card(0, 60, c.call, t.call, "10:00–11:00", c.ink, c.muted)}
-        ${card(120, 60, c.lunch, t.lunch, "12:00–13:00", c.ink, c.muted)}
-        <div class="now"><small>11:20</small></div></div>
+      <div class="hours">${t.hours.map((hour) => `<p>${hour}</p>`).join("")}
+        ${card(0, 60, c.call, t.call, t.times[0], c.ink, c.muted)}
+        ${card(120, 60, c.lunch, t.lunch, t.times[1], c.ink, c.muted)}
+        <div class="now"><small>${t.times[2]}</small></div></div>
       <b class="tasks">${t.tasks}</b>
       ${t.list.map((name) => `<div class="task">${box(c.muted)}${name}</div>`).join("")}
       <div class="buttons"><i>${t.task}</i><i>${t.thought}</i></div></div>`,
@@ -133,7 +137,7 @@ const style = (c) => `${fonts}
   .buttons{display:flex;gap:8px;margin-top:8px}.buttons i{flex:1;font-size:13px;line-height:44px}
   .food{position:relative;width:176px;height:76px;padding:7px 8px 0 14px;border-radius:24px;background:${c.surface}}
   .food b{display:block;line-height:14px}.food span{display:block;font-size:10px;line-height:14px;color:${c.muted}}
-  .calories{height:24px;font-size:24px;line-height:24px}.calories small{font-size:11px;line-height:1;color:${c.muted}}
+  .calories{width:max-content;height:24px;font-size:24px;line-height:24px}.calories small{font-size:11px;line-height:1;color:${c.muted}}
   .bar{height:3px;margin:3px 6px 0 0;border-radius:2px;background:linear-gradient(90deg,${c.accent} 63%,${c.line} 63%)}
   .food i{position:absolute;right:8px;top:12px;width:44px;height:44px;font-size:28px;line-height:42px}
   .thought{width:184px;height:48px;display:flex;align-items:center;gap:6px;padding-left:9px;border-radius:24px;border:1px solid ${c.accent};background:${c.soft};font-size:13px}
@@ -155,6 +159,12 @@ for (const [language, t] of Object.entries(texts))
       await page.setViewportSize({ width: size[0], height: size[1] });
       await page.setContent(`<style>${style(c)}</style>${html(t, c)}`);
       await page.evaluate(() => document.fonts.ready);
+      // As in the widget: a long line grows smaller until it clears the button.
+      await page.evaluate(() => {
+        const line = document.querySelector(".calories");
+        for (let size = 24; line && line.scrollWidth > 106 && size > 16;)
+          line.style.fontSize = --size + "px";
+      });
       await page.screenshot({
         path: path.join(folder, `widget_preview_${name}.png`),
         omitBackground: true,

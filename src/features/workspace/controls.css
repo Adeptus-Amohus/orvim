@@ -94,6 +94,23 @@
   opacity: 0.45;
   cursor: default;
 }
+/* A colour is shown, not only named by its code. */
+#life-os-workspace .control-color-trigger {
+  justify-content: flex-start;
+  gap: 10px;
+}
+#life-os-workspace .control-color-trigger::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--workflow-swatch);
+  box-shadow: inset 0 0 0 1px #0002;
+}
+#life-os-workspace .control-color-trigger > .control-chevron {
+  margin-left: auto;
+}
 #life-os-workspace .control-chevron {
   flex: none;
   position: relative;
@@ -231,12 +248,42 @@
   justify-content: space-between;
   margin-bottom: 12px;
 }
+/* The arrows are drawn: as letters of the font they were specks. */
+#life-os-workspace .rounded-date-step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+}
+#life-os-workspace .rounded-date-step::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: translateX(-2px) rotate(-45deg);
+}
+#life-os-workspace .rounded-date-step[data-step="-1"]::before {
+  transform: translateX(2px) rotate(135deg);
+}
+/* The year is typed or changed with the arrow keys; the grey steppers of the
+   system stood out on a white square. */
+#life-os-workspace .rounded-date-navigation input {
+  appearance: textfield;
+  text-align: center;
+}
+#life-os-workspace .rounded-date-navigation input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
 #life-os-workspace .rounded-date-navigation strong {
   text-transform: capitalize;
   font-size: 13px;
 }
 #life-os-workspace .rounded-date-navigation input {
-  width: 80px;
+  width: 72px;
   min-width: 0;
   padding: 8px;
   border: 1px solid var(--lo-line);
@@ -303,9 +350,6 @@
 #life-os-workspace .rounded-color-range input {
   width: 100%;
   accent-color: var(--lo-accent);
-}
-#life-os-workspace .life-checkin-entry {
-  border-radius: 12px;
 }
 #life-os-workspace .thought-swipe-row .thought-swipe-delete {
   border-radius: 0 14px 14px 0;

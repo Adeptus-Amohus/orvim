@@ -1,6 +1,7 @@
 import React, { useState, type ReactNode } from "react";
 import ReactDOM from "react-dom/client";
 import StartupLoader from "./app/StartupLoader";
+import { interfaceLanguage } from "./features/workspace/interface-language.js";
 import { startAppearance } from "./features/workspace/start-appearance.js";
 import "./styles/application.css";
 
@@ -48,12 +49,12 @@ void import("./app/FullApp").then(
     application.render(
       <div className="startup">
         <p>
-          {navigator.language.startsWith("en")
+          {interfaceLanguage() === "en"
             ? "Could not open Orvim."
             : "Не удалось открыть Orvim."}
         </p>
         <button onClick={() => location.reload()}>
-          {navigator.language.startsWith("en") ? "Retry" : "Повторить"}
+          {interfaceLanguage() === "en" ? "Retry" : "Повторить"}
         </button>
       </div>,
     ),

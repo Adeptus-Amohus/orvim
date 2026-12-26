@@ -1,0 +1,30 @@
+name: Installation help
+description: Orvim did not install or update.
+title: "Installation: "
+body:
+  - type: markdown
+    attributes:
+      value: "Orvim is available to everyone: [download](https://adeptus-amohus.github.io/orvim/?lang=en), [guide](https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.en.md). This report is public. Leave out your email, phone number, personal records, and keys."
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Device
+      options:
+        - Windows
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: The version you are installing and the one you had before
+      placeholder: For example, 0.4.65 over 0.4.64
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens?
+      description: The step where you got stuck and what the screen says.
+    validations:
+      required: true

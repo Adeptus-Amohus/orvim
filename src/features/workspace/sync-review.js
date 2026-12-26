@@ -1,3 +1,4 @@
+import { comparisonWords } from "./english-labels.js";
 import { clockText } from "./regional-format.js";
 
 const collections = [
@@ -94,6 +95,8 @@ const fieldLabels = {
   goalKeys: "Связанные цели",
   tone: "Цвет",
   url: "Ссылка",
+  createdDate: "Дата создания",
+  workflowStatus: "Этап",
 };
 const settingLabels = {
   foodTarget: "Дневная цель калорий",
@@ -141,30 +144,48 @@ export function syncConflictValue(conflict, value) {
     500,
   );
 }
-function readable(row, change) {
+/** The app's own words among the person's: the translator skips such texts. */
+export function syncWords(ctx, text) {
+  return ctx.translate(
+    text,
+    text
+      .split(/( · |: )/)
+      .map((part, index) =>
+        index % 2 ? part : comparisonWords[part] || ctx.appWords(part),
+      )
+      .join(""),
+  );
+}
+function readable(ctx, row, change) {
   if (change.collection === "@settings")
-    return syncConflictValue(
-      {
-        collection: change.collection,
-        uid: change.key.slice("@settings/".length),
-      },
-      row.value,
+    return syncWords(
+      ctx,
+      syncConflictValue(
+        {
+          collection: change.collection,
+          uid: change.key.slice("@settings/".length),
+        },
+        row.value,
+      ),
     );
   return Object.entries(clean(row))
     .map(
       ([key, value]) =>
-        (fieldLabels[key] || key) +
+        syncWords(ctx, fieldLabels[key] || key) +
         ": " +
         (typeof value === "boolean"
-          ? value
-            ? "Да"
-            : "Нет"
+          ? syncWords(ctx, value ? "Да" : "Нет")
           : typeof value === "object"
             ? JSON.stringify(value)
             : String(value ?? "—")),
     )
     .join("\n");
 }
+/** A setting is told in the app's words, a value of a record stays as typed. */
+export const conflictText = (ctx, conflict, value) =>
+  conflict.collection === "@settings" || value == null
+    ? syncWords(ctx, syncConflictValue(conflict, value))
+    : syncConflictValue(conflict, value);
 export function syncDifferences(local, incoming, conflicts = []) {
   const changes = [],
     conflictsOf = new Map();
@@ -334,7 +355,13 @@ export function installSyncReview(ctx, ui) {
         heading = make(
           "h3",
           "",
-          change.type + " · " + change.label + " · " + change.title,
+          change.type +
+            " · " +
+            change.label +
+            " · " +
+            (change.collection === "@settings"
+              ? syncWords(ctx, change.title)
+              : change.title),
         ),
         choice = make("label", "sync-review-choice"),
         checkbox = make("input");
@@ -430,7 +457,9 @@ export function installSyncReview(ctx, ui) {
           text = make(
             "pre",
             "",
-            row ? readable(row, change) : "Запись отсутствует",
+            row
+              ? readable(ctx, row, change)
+              : syncWords(ctx, "Запись отсутствует"),
           );
         text.dataset.userContent = "true";
         column.append(make("strong", "", title), text);
@@ -456,7 +485,7 @@ export function installSyncReview(ctx, ui) {
           [true, conflict.alternative],
         ]) {
           const choice = make("div", "lan-conflict-choice"),
-            preview = make("span", "", syncConflictValue(conflict, value));
+            preview = make("span", "", conflictText(ctx, conflict, value));
           preview.dataset.userContent = "true";
           choice.append(
             preview,

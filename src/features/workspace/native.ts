@@ -10,7 +10,7 @@ import {
 import type { WorkspaceDocument, WorkspaceSnapshot } from "./runtime";
 import { createPersistence as queuePersistence } from "./persistence";
 import { reminderPlan } from "./reminders";
-import { errorText, interfaceLanguage } from "./ui-language.js";
+import { errorText, interfaceLanguage, systemLanguage } from "./ui-language.js";
 import { widgetSnapshot } from "./widget-model.js";
 
 const collections = [
@@ -141,7 +141,7 @@ export function createPersistence(
   function syncWidgets(snapshot: WorkspaceSnapshot): Promise<void> {
     if (!isTauri() || !/Android/i.test(navigator.userAgent))
       return Promise.resolve();
-    const projection = widgetSnapshot(snapshot, Date.now(), navigator.language);
+    const projection = widgetSnapshot(snapshot, Date.now(), systemLanguage());
     const signature = JSON.stringify({ ...projection, updatedAt: 0 });
     widgetQueue = widgetQueue
       .catch(() => {})
@@ -259,7 +259,7 @@ export const nativeServices = {
     source?: string,
   ) => {
     if (!isTauri())
-      throw Error("API подключения доступны в установленном приложении.");
+      throw Error("API-подключения доступны в установленном приложении.");
     return invoke<{ configured: boolean }>("connection_credential", {
       operation,
       provider,
@@ -269,7 +269,7 @@ export const nativeServices = {
   },
   request: async (args: Record<string, unknown>) => {
     if (!isTauri())
-      throw Error("API подключения доступны в установленном приложении.");
+      throw Error("API-подключения доступны в установленном приложении.");
     return invoke<any>("connection_request", { args });
   },
   platform: async (operation: string, args: Record<string, unknown>) => {

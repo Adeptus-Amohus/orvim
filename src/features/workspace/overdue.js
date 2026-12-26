@@ -12,7 +12,7 @@ const overdueWords = {
     "These tasks were not marked as done. Move them?",
   Сделано: "Done",
   "Не сейчас": "Not now",
-  "На завтра": "To tomorrow",
+  "На завтра": "Tomorrow",
   "Выбрать все": "Select all",
   "Снять все": "Clear all",
   "Не сделано раньше": "Unfinished from earlier",
@@ -97,8 +97,7 @@ export function installOverdue(ctx, { isBlocked }) {
     const count = chosen().length,
       total = items().length;
     now.disabled = tomorrow.disabled = !count;
-    now.textContent =
-      say("На сегодня", "To today") + (count ? " · " + count : "");
+    now.textContent = say("На сегодня", "Today") + (count ? " · " + count : "");
     tomorrow.textContent = word("На завтра");
     later.textContent = word("Не сейчас");
     toggle.hidden = total < 4;

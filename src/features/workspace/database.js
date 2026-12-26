@@ -22,7 +22,8 @@ export function installDatabase(ctx) {
     extraState: state,
   } = ctx;
   const t = (ru, en) => {
-    ctx.translations[ru] = en;
+    // The first English word stays: opening a window must not reword the rest.
+    ctx.translations[ru] ??= en;
     return ctx.translate(ru, en);
   };
   const text = (tag, cls, value) => {
@@ -144,7 +145,7 @@ export function installDatabase(ctx) {
   const categoryLabel = (name) =>
     name === PROJECT_MATERIAL_CATEGORY
       ? t("Материалы проектов", "Project materials")
-      : name;
+      : ctx.collectionLabel(name);
   let collectionOpen = true;
   const collectionPanel = $("#archive-categories").closest(".panel");
   const collectionMenu = make("div", "db-collection-picker-menu");
@@ -426,7 +427,7 @@ export function installDatabase(ctx) {
   quick.append(quickBody);
   const picker = dialog(
     "db-reference-dialog",
-    t("Ссылки на материалы", "Material references"),
+    t("Ссылки на материалы", "Links to materials"),
   );
   const pickerSearch = make("input");
   pickerSearch.id = "db-reference-search";
@@ -444,7 +445,7 @@ export function installDatabase(ctx) {
   pickerActions.append(
     button(t("Отмена", "Cancel"), ctx.closeDialog),
     button(
-      t("Сохранить ссылки", "Save references"),
+      t("Сохранить ссылки", "Save links"),
       saveReferences,
       "button button-primary",
     ),
@@ -567,12 +568,14 @@ export function installDatabase(ctx) {
         "archive-category",
       );
       node.append(
-        text("span", "", name),
+        text("span", "", categoryLabel(name)),
         make("small", "", String(counts.get(name) || 0)),
       );
       const handle = iconButton(
         "grip-vertical",
-        t("Переместить коллекцию", "Move collection") + ": " + name,
+        t("Переместить коллекцию", "Move collection") +
+          ": " +
+          categoryLabel(name),
         () => {},
       );
       handle.classList.add("db-collection-handle");
@@ -650,7 +653,7 @@ export function installDatabase(ctx) {
     const destination = moveSelect.value;
     moveSelect.replaceChildren();
     for (const name of names) {
-      const option = text("option", "", name);
+      const option = text("option", "", categoryLabel(name));
       option.value = name;
       moveSelect.append(option);
     }
@@ -1484,7 +1487,7 @@ export function installDatabase(ctx) {
           },
         ),
         button(
-          t("Сохранить отдельной записью", "Save another entry"),
+          t("Сохранить отдельной записью", "Save as a separate entry"),
           () => {
             duplicateAllowed = true;
             form.dispatchEvent(
@@ -1559,7 +1562,7 @@ export function installDatabase(ctx) {
         throw Error(
           t(
             "Выберите PDF, DOCX, DOC, TXT или MD до 5 МБ.",
-            "Choose a PDF, DOCX, DOC, TXT or MD up to 5 MB.",
+            "Choose a PDF, DOCX, DOC, TXT or MD file up to 5 MB.",
           ),
         );
       if (attachments.length >= 6)
@@ -1581,7 +1584,7 @@ export function installDatabase(ctx) {
         reader.onload = () => resolve(String(reader.result));
         reader.onerror = () =>
           reject(
-            Error(t("Не удалось прочитать файл.", "Could not read file.")),
+            Error(t("Не удалось прочитать файл.", "Could not read the file.")),
           );
         reader.readAsDataURL(file);
       });
@@ -1596,7 +1599,7 @@ export function installDatabase(ctx) {
         throw Error(
           t(
             "Лимит файлов — 20 МБ. Удалите ненужные файлы или сохраните ссылку.",
-            "File limit is 20 MB. Remove unused files or save a link.",
+            "The file limit is 20 MB. Remove unused files or save a link.",
           ),
         );
       if (
@@ -1608,7 +1611,7 @@ export function installDatabase(ctx) {
         throw Error(
           t(
             "Недостаточно места в рабочем пространстве. Сохраните ссылку на файл.",
-            "Workspace is too large. Save a link to the file instead.",
+            "There is not enough space for the file. Save a link to it instead.",
           ),
         );
       attachments.push({
@@ -1696,9 +1699,7 @@ export function installDatabase(ctx) {
     );
     if (owners.length) {
       const backlinks = make("div", "db-backlinks");
-      backlinks.append(
-        make("small", "subtle", t("Используется в", "Referenced by")),
-      );
+      backlinks.append(make("small", "subtle", t("Используется в", "Used in")));
       for (const { owner, kind } of owners)
         backlinks.append(
           button(
@@ -1750,7 +1751,7 @@ export function installDatabase(ctx) {
       button(
         kind === "project"
           ? t("Из базы данных", "From database")
-          : t("+ Ссылка на материал", "+ Material reference"),
+          : t("+ Ссылка на материал", "+ Link to material"),
         (event) => openPicker(owner, kind, event.currentTarget),
         "text-button",
       ),
@@ -1826,11 +1827,11 @@ export function installDatabase(ctx) {
         );
       row.append(
         ...(row.contains(open) ? [] : [open]),
-        iconButton("x", t("Убрать ссылку", "Remove reference"), () => {
+        iconButton("x", t("Убрать ссылку", "Remove link"), () => {
           owner.materialIds = owner.materialIds.filter((value) => value !== id);
           ctx.refreshMaterialOwners();
           changed();
-          ctx.notify(t("Ссылка убрана", "Reference removed"), () => {
+          ctx.notify(t("Ссылка убрана", "Link removed"), () => {
             owner.materialIds = [
               ...new Set([...(owner.materialIds || []), id]),
             ];
@@ -1912,7 +1913,7 @@ export function installDatabase(ctx) {
             ? t("Ничего не найдено.", "No matching entries.")
             : t(
                 "Сначала добавьте запись в базу данных. Здесь можно ссылаться на книги, фильмы и любые материалы.",
-                "Add an entry to the database first. You can reference books, films and any materials here.",
+                "Add an entry to the database first. Here you can link to books, films and other materials.",
               ),
         ),
       );
@@ -2091,7 +2092,7 @@ export function installDatabase(ctx) {
         ctx.notify(
           t(
             "Для копии недостаточно места. Можно сослаться на эту запись из мысли или проекта.",
-            "There is not enough space for a copy. You can reference this entry from a thought or project.",
+            "There is not enough space for a copy. You can link to this entry from a thought or project.",
           ),
         );
         return false;

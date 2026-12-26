@@ -169,14 +169,18 @@ class OrvimHealthConnect(private val activity: Activity) {
       .put("steps", steps).put("sleep", sleep).put("workouts", workouts).put("warnings", warnings)
       .put("at", System.currentTimeMillis())
   }
-  private fun exerciseName(type: Int): String = when(type) {
-    ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> "Бег"
-    ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "Ходьба"
-    ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> "Велосипед"
-    ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING -> "Силовая тренировка"
-    ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL -> "Плавание"
-    ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> "Йога"
-    else -> "Тренировка"
+  /** A name for a session that came without one, in the language of the app. */
+  private fun exerciseName(type: Int): String {
+    val en = OrvimWidgetLanguage.english(activity)
+    return when(type) {
+      ExerciseSessionRecord.EXERCISE_TYPE_RUNNING -> if(en) "Running" else "Бег"
+      ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> if(en) "Walking" else "Ходьба"
+      ExerciseSessionRecord.EXERCISE_TYPE_BIKING -> if(en) "Cycling" else "Велосипед"
+      ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING -> if(en) "Strength training" else "Силовая тренировка"
+      ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL -> if(en) "Swimming" else "Плавание"
+      ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> if(en) "Yoga" else "Йога"
+      else -> if(en) "Workout" else "Тренировка"
+    }
   }
   private fun JSONArray.clear() { while(length() > 0) remove(length() - 1) }
 }

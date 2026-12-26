@@ -1,0 +1,19 @@
+name: Share your experience
+description: What helped and what got in the way.
+title: "Feedback: "
+body:
+  - type: markdown
+    attributes:
+      value: "Thank you for the details. Everything you write here is public, so please use made-up data."
+  - type: textarea
+    id: experience
+    attributes:
+      label: What were you trying to do?
+      description: What worked, and where did you have to stop?
+    validations:
+      required: true
+  - type: textarea
+    id: return
+    attributes:
+      label: Did you want to come back to the app?
+      description: What made the difference?

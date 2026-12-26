@@ -8,8 +8,6 @@ import android.view.Gravity
 import android.widget.*
 import org.json.JSONObject
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** All records that share one time: the widget has room for two names, here all are readable. */
 internal class OrvimWidgetOverlaps(private val activity:Activity,private val content:LinearLayout,title:TextView,private val en:Boolean,raw:String?,private val edit:(String?)->Unit){
@@ -26,7 +24,7 @@ internal class OrvimWidgetOverlaps(private val activity:Activity,private val con
       Toast.makeText(activity,t("Записи уже недоступны. Обновите виджет.","Records unavailable. Refresh the widget."),Toast.LENGTH_LONG).show();activity.finish()
     }else{
       val end=records.maxOf{OrvimWidgetSchedule.end(it.item,it.start)}
-      title.text=date.format(DateTimeFormatter.ofPattern("d MMM",if(en)Locale.ENGLISH else Locale.forLanguageTag("ru")))+", "+OrvimTimeText.range(activity,records.first().start,end)
+      title.text=OrvimTimeText.date(date,en,"d MMM","MMM d")+", "+OrvimTimeText.range(activity,records.first().start,end)
       for(record in records)content.addView(row(record.item,record.start,date),LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
     }
   }

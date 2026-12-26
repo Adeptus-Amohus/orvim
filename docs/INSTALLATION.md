@@ -1,19 +1,19 @@
-# Установка и обновление Orvim 0.4.64
+# Установка и обновление Orvim 0.4.65
 
 [English](INSTALLATION.en.md) | Русский
 
-[Публичный выпуск](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.64) доступен без аккаунта GitHub. В нём находятся APK, установщик EXE, документация, SHA-256 и лицензии. Исходники приложения и сайт находятся в основном репозитории Orvim; для установки компиляция и доступ к прежней приватной истории не нужны.
+[Публичный выпуск](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.65) доступен без аккаунта GitHub. В нём находятся APK, установщик EXE, документация, SHA-256 и лицензии. Исходники приложения и сайт находятся в основном репозитории Orvim; для установки компиляция и доступ к прежней приватной истории не нужны.
 
 ## Android
 
 Требования: Android 7.0/API 24 или новее, ARM64 (`arm64-v8a`), актуальный Android WebView. Для 32-битных ARM и x86 отдельной сборки нет. Health Connect требует поддерживаемой версии Android и собственных разрешений.
 
-1. Скачайте [Orvim-0.4.64-Android-arm64.apk](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.64/Orvim-0.4.64-Android-arm64.apk).
-2. Сверьте файл с [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.64/SHA256SUMS.txt).
+1. Скачайте [Orvim-0.4.65-Android-arm64.apk](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Orvim-0.4.65-Android-arm64.apk).
+2. Сверьте файл с [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/SHA256SUMS.txt).
 3. Откройте APK через файловый менеджер; при необходимости самостоятельно разрешите установку этому источнику. Среда разработки и сервер Vite не нужны.
 4. Откройте Orvim. При необходимости восстановите переносимую копию и проверьте записи после перезапуска.
 
-Идентификатор `local.lifeos.client`, версия `0.4.64`, `versionCode 4064`. APK подписан постоянным release-ключом Orvim. Для следующих обычных обновлений сохраняются тот же идентификатор и сертификат, а versionCode увеличивается.
+Идентификатор `local.lifeos.client`, версия `0.4.65`, `versionCode 4065`. APK подписан постоянным release-ключом Orvim. Для следующих обычных обновлений сохраняются тот же идентификатор и сертификат, а versionCode увеличивается.
 
 ### Переход со старого тестового APK
 
@@ -30,7 +30,7 @@
 
 Требования: Windows 10/11 x64 и Microsoft Edge WebView2 Evergreen Runtime. Если runtime отсутствует, установщик загружает его с серверов Microsoft; для этого первого шага нужен интернет. Node.js, Rust, Java и Android SDK для работы не требуются.
 
-1. Скачайте [Orvim-0.4.64-Windows-x64-setup.exe](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.64/Orvim-0.4.64-Windows-x64-setup.exe) и сверьте SHA-256 с [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.64/SHA256SUMS.txt).
+1. Скачайте [Orvim-0.4.65-Windows-x64-setup.exe](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Orvim-0.4.65-Windows-x64-setup.exe) и сверьте SHA-256 с [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/SHA256SUMS.txt).
 2. Перед обновлением создайте переносимую копию с паролем. Завершите Orvim через **Выйти** в меню трея.
 3. Запустите установщик. Для обновления используйте прежнюю папку; заранее удалять приложение или базу не требуется. Старые пути Life OS сохраняются для совместимости.
 4. Откройте Orvim и проверьте записи после повторного запуска.
@@ -41,15 +41,15 @@ EXE **не подписан Authenticode**. Возможны предупреж�
 
 ## Первый запуск
 
-1. Откройте Orvim. На **Главной** выберите день в расписании и добавьте первое дело кнопкой **+** в блоке задач.
+1. Откройте Orvim. На **Главной** выберите день в **Расписании**, нажмите **+** рядом с датой и выберите **Задача**.
 2. В **Мыслях** можно записать идею отдельно от задач, а в **Проектах** — связать задачи с материалами проекта.
-3. Чтобы поменять язык интерфейса, откройте **Настройки → Оформление → Язык интерфейса**. Основные разделы работают офлайн и без аккаунта Orvim.
+3. Язык берётся из системы: русский или английский. Чтобы поменять его, откройте **Настройки → Оформление → Язык**. Основные разделы работают офлайн и без аккаунта Orvim.
 
 [Копии и восстановление](BACKUPS.md) · [Как задать вопрос или сообщить об ошибке](../CONTRIBUTING.ru.md#отзывы-и-сообщения-об-ошибках)
 
 ## Проверки и ограничения
 
-Что именно проверено для каждой платформы, указано в отчёте выпуска. Обновление на 0.4.64 проверено на Motorola moto g84 5G с Android 15. Все OEM-лаунчеры, API 24 на устройстве, чистая Windows без WebView2 и живые ИИ/Google/Notion/Health Connect не проверены этим выпуском. [Отчёт и происхождение сборки](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.64/Verification.md).
+Что именно проверено для каждой платформы, указано в отчёте выпуска. Обновление на 0.4.65 проверено на Motorola moto g84 5G с Android 15. Все OEM-лаунчеры, API 24 на устройстве, чистая Windows без WebView2 и живые ИИ/Google/Notion/Health Connect не проверены этим выпуском. [Отчёт и происхождение сборки](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Verification.md).
 
 ## Обновление
 

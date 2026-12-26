@@ -2,11 +2,13 @@
 
 English | [Русский](PRIVACY.md)
 
+Checked against Orvim 0.4.65 on December 27, 2026. Third-party services have their own terms.
+
 ## What stays on your device
 
 Orvim stores tasks, projects, thoughts, daily logs, finances, workout records, settings, and cover images in SQLite. Workspace data and backups can also include assistant conversations and saved context. Windows and Android installations have separate databases.
 
-Orvim caches the interface language in localStorage (`orvim-interface-language`) so that startup and database errors appear in the chosen language. The cache contains an unencrypted `ru`, `en`, or `system` value. The theme is cached in the same way (`orvim-interface-appearance`: `light`, `dark`, or `system`). On Windows, the last look of the window (`light` or `dark`) is also kept in `desktop-appearance.json`, so that the window and the loading screen open in the right colour.
+Orvim caches the interface language in localStorage (`orvim-interface-language`) so that startup and database errors appear in the chosen language. The cache contains an unencrypted `ru`, `en`, or `system` value. The theme is cached in the same way (`orvim-interface-appearance`: `light`, `dark`, or `system`). On Windows, the last look of the window (`light` or `dark`) is also kept in `desktop-appearance.json`, so that the window and the loading screen open in the right color.
 
 The assistant’s **Data for AI** panel remembers the sections or records you select, including the chosen date range. These are sent when you next submit a message. Selecting an entire section also includes newly added records in that section. Use **Remove all** to clear the selection. Clearing the conversation clears the selection too. The panel shows a preview of what the AI provider will receive. Opening the chat by itself sends nothing.
 
@@ -22,7 +24,7 @@ The key for **Other JSON API** is bound to the HTTPS origin (scheme, host, and p
 
 LAN sync encrypts data in transit. Local SQLite sync journals are encrypted as well, with existing journals migrated during an update.
 
-Orvim requests notification, calendar, QR camera, and Health Connect permissions for the relevant actions. Revoke permissions in the operating system. For voice input, the OS keyboard or input service handles audio, and Orvim receives the resulting text. An AI provider receives that text when you send the message. The earlier 0.4.35 packages included the old built-in dictation feature.
+Orvim requests notification, calendar, QR camera, and Health Connect permissions for the relevant actions. Revoke permissions in the operating system. On Android, a fingerprint can open a backup: its password is kept encrypted in the phone’s key storage, and Orvim never receives the fingerprint itself. For voice input, the OS keyboard or input service handles audio, and Orvim receives the resulting text. An AI provider receives that text when you send the message. The earlier 0.4.35 packages included the old built-in dictation feature.
 
 ## When Orvim uses the network
 

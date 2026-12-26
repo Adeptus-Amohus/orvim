@@ -7,7 +7,8 @@ import { searchable } from "./search-highlight.js";
 export function installFinanceJournal(ctx, api) {
   const { $, make, action, listen, extraState: state } = ctx;
   const t = (ru, en) => {
-    ctx.translations[ru] = en;
+    // The first English word stays: opening a window must not reword the rest.
+    ctx.translations[ru] ??= en;
     return ctx.translate(ru, en);
   };
   // Empty states and payment hints appear on demand; register them up front

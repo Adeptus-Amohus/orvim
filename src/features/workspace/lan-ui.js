@@ -1,7 +1,8 @@
 import {
   installSyncReview,
+  conflictText,
   syncConflictTitle,
-  syncConflictValue,
+  syncWords,
 } from "./sync-review.js";
 import { parsePairingLink } from "./pairing.js";
 import { localClock } from "./regional-format.js";
@@ -16,8 +17,8 @@ export function installLanSettings(ctx, panel, ui) {
     "Пока нет подключённых устройств": "No connected devices yet",
     "Код для подключения · действует 5 минут":
       "Pairing code · valid for 5 minutes",
-    "Подключите ПК и телефон к одному роутеру. На ПК нажмите «Добавить устройство», на телефоне — «Найти устройства» и введите код с ПК. Можно отсканировать QR-код камерой телефона.":
-      "Connect both devices to the same router. On the PC, choose Add device; on the phone, choose Find devices and enter the code shown on the PC. You can also scan the QR code with the phone camera.",
+    "Подключите ПК и телефон к одному роутеру. На ПК нажмите «Создать подключение на ПК», а если оно уже есть, «Добавить устройство». На телефоне нажмите «Сканировать QR-код» или «Найти устройства» и введите код с ПК.":
+      "Connect the PC and the phone to the same router. On the PC, choose Create connection on PC, or Add device if there is one already. On the phone, choose Scan QR code, or Find devices and enter the code shown on the PC.",
     "Данные передаются по локальной сети в зашифрованном виде. Ключи API, оформление и уведомления остаются на каждом устройстве. Перед первым обменом сохраняется резервная копия.":
       "Data is encrypted during local network transfer. API keys, appearance and notifications stay on each device. A backup is saved before the first exchange.",
     "Синхронизация по сети": "Local network sync",
@@ -156,7 +157,7 @@ export function installLanSettings(ctx, panel, ui) {
     code.value = code.value.replace(/\D/g, "").slice(0, 8);
   });
   const fields = make("div", "lan-pair-fields");
-  const manual = make("details"),
+  const manual = make("details", "lan-manual"),
     devices = make("div", "lan-devices"),
     selected = make("p", "aux-note");
   manual.append(make("summary", "", "Ввести адрес вручную"), addressField);
@@ -289,7 +290,7 @@ export function installLanSettings(ctx, panel, ui) {
     make(
       "p",
       "aux-note",
-      "Подключите ПК и телефон к одному роутеру. На ПК нажмите «Добавить устройство», на телефоне — «Найти устройства» и введите код с ПК. Можно отсканировать QR-код камерой телефона.",
+      "Подключите ПК и телефон к одному роутеру. На ПК нажмите «Создать подключение на ПК», а если оно уже есть, «Добавить устройство». На телефоне нажмите «Сканировать QR-код» или «Найти устройства» и введите код с ПК.",
     ),
     make(
       "p",
@@ -461,7 +462,14 @@ export function installLanSettings(ctx, panel, ui) {
       );
       for (const conflict of state.conflicts) {
         const row = make("div", "lan-conflict"),
-          title = make("strong", "", syncConflictTitle(conflict));
+          name = syncConflictTitle(conflict),
+          title = make(
+            "strong",
+            "",
+            name === conflict.title && conflict.collection !== "@settings"
+              ? name
+              : syncWords(ctx, name),
+          );
         title.dataset.userContent = "";
         row.append(title);
         for (const [alternative, value] of [
@@ -469,7 +477,7 @@ export function installLanSettings(ctx, panel, ui) {
           [true, conflict.alternative],
         ]) {
           const choice = make("div", "lan-conflict-choice"),
-            text = make("span", "", syncConflictValue(conflict, value));
+            text = make("span", "", conflictText(ctx, conflict, value));
           text.dataset.userContent = "";
           const label =
             conflict.field === "_deleted"

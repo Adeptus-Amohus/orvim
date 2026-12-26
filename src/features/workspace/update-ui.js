@@ -45,6 +45,26 @@ export function installUpdateSettings(ctx, panel) {
       progress.hidden = true;
     }
   }
+  /** A release describes itself in both languages: Russian first, English under
+      its own heading. Both stay in the page, the interface language shows one. */
+  function showNotes(host, text) {
+    const [russian, ...english] = String(text).split(
+      /^#{1,3} English[ \t]*\r?$/m,
+    );
+    if (!english.length) {
+      renderAssistantMarkdown(host, text, services.openExternal);
+      return;
+    }
+    for (const [lang, part] of [
+      ["ru", russian],
+      ["en", english.join("")],
+    ]) {
+      const section = make("div");
+      section.lang = lang;
+      renderAssistantMarkdown(section, part.trim(), services.openExternal);
+      host.append(section);
+    }
+  }
   const check = action(
     "Проверить обновление",
     () =>
@@ -55,7 +75,7 @@ export function installUpdateSettings(ctx, panel) {
         if (disposed) return;
         versionLabel.textContent = "Установлена версия " + result.installed;
         checkedLabel.textContent = result.checkedAt
-          ? "Проверено: " + momentText(result.checkedAt)
+          ? "Проверено: " + momentText(result.checkedAt, ctx.displayLocale())
           : "";
         status.textContent =
           result.message ||
@@ -85,7 +105,7 @@ export function installUpdateSettings(ctx, panel) {
           const row = make("section", "update-release"),
             notes = make("div", "update-notes"),
             installed = release.version === result.installed;
-          renderAssistantMarkdown(notes, release.notes, services.openExternal);
+          showNotes(notes, release.notes);
           row.append(
             make(
               "h4",

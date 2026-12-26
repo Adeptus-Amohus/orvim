@@ -101,6 +101,13 @@
     ~ .training-inline-name {
     grid-column: 2 / 4;
   }
+  /* The set and its fields start under the name, wherever it stands. */
+  #life-os-workspace
+    .training-inline-entry
+    > .exercise-order-handle:not(:focus-visible)
+    ~ :is(.training-entry-progress, .training-set-details) {
+    grid-column: 2 / -1;
+  }
   #life-os-workspace
     :is(
       .task,
@@ -408,10 +415,14 @@
   gap: 8px;
 }
 #life-os-workspace .thought-feed-detail .thought-convert > summary {
+  display: flex;
+  align-items: center;
   padding-left: 0;
 }
-#life-os-workspace .thought-feed-detail .thought-convert[open] > button {
-  margin: 0;
+#life-os-workspace .thought-feed-detail .thought-convert-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 #life-os-workspace .thought-feed-detail .db-material-heading .text-button {
@@ -447,6 +458,16 @@
   }
   #life-os-workspace .training-day-navigation .training-scope {
     padding-inline: 10px;
+  }
+}
+/* On the narrowest phones the day and the "Month" button share one line. */
+@media (max-width: 380px) {
+  #life-os-workspace .training-day-navigation .control-trigger {
+    gap: 4px;
+    padding-inline: 7px;
+  }
+  #life-os-workspace .training-day-navigation .training-scope {
+    padding-inline: 8px;
   }
 }
 /* A long note under a task shows its beginning, the task itself opens it whole. */

@@ -210,7 +210,7 @@ try {
   await wait();
   check(
     root.lang === "ru",
-    "Unsupported system language falls back to Russian",
+    "Where Russian is widely read, it is the fallback language",
   );
   check(
     $("#page-title").textContent === "Главная",

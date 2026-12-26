@@ -65,9 +65,10 @@ const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
       end: "24:00",
     };
     data.events.push(midnight);
-    const submitEvent = () => $("#event-form").dispatchEvent(
-      new w.Event("submit", { bubbles: true, cancelable: true }),
-    );
+    const submitEvent = () =>
+      $("#event-form").dispatchEvent(
+        new w.Event("submit", { bubbles: true, cancelable: true }),
+      );
     w.__approved.openEvent(midnight);
     assert.equal($("#event-end").value, "00:00");
     $("#event-name").value = "Midnight edited";
@@ -85,12 +86,16 @@ const wait = () => new Promise((resolve) => setTimeout(resolve, 80));
     $("#event-start").value = "23:00";
     $("#event-end").value = "00:00";
     submitEvent();
-    const createdMidnight = data.events.find(row => row.title === "Midnight created");
+    const createdMidnight = data.events.find(
+      (row) => row.title === "Midnight created",
+    );
     assert.equal(createdMidnight?.end, "24:00");
     assert.equal(createdMidnight?.start, "23:00");
     const backup = {
-      format: "life-os-backup", schemaVersion: 1,
-      data: JSON.parse(JSON.stringify(w.__approved.snapshotData())), covers: [],
+      format: "life-os-backup",
+      schemaVersion: 1,
+      data: JSON.parse(JSON.stringify(w.__approved.snapshotData())),
+      covers: [],
     };
     assert.doesNotThrow(() => w.__approved.validateBackup(backup));
     const badBackup = JSON.parse(JSON.stringify(backup));

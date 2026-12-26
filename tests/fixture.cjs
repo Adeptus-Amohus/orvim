@@ -8,6 +8,7 @@ module.exports = function fixture() {
     "amount",
     "english-extra-labels",
     "english-labels",
+    "interface-language",
     "ui-language",
     "start-appearance",
     "ceramic-brand",

@@ -224,8 +224,11 @@ const check = (v, msg) => {
         new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0).getDate(),
       "Month chart represents every calendar day",
     );
-    const point = all(".steps-stat-point").find((n) =>
-      n.getAttribute("aria-label").startsWith(day.slice(0, 7) + "-02"),
+    // The second day of the month, named in words for a screen reader.
+    const point = all(".steps-stat-point")[1];
+    check(
+      /^2 [а-я]+\.?: /.test(point.getAttribute("aria-label")),
+      "A day of the step chart is named in words",
     );
     click(point);
     check(

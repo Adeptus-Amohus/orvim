@@ -67,8 +67,6 @@ export function installTrainingTranslations(ctx) {
       "Save a session to reuse its full exercise list.",
     ],
     "Цели · общий прогресс": ["Goals · overall progress"],
-    "Среднее по целям: ": ["Average across goals: "],
-    "Достигнуто: ": ["Achieved: "],
     "Добавьте свою первую цель": ["Add your first goal"],
     "Занятие без упражнений": ["Session without exercises"],
     "Каждые N дней": ["Every N days"],
@@ -304,8 +302,8 @@ export function installTrainingTranslations(ctx) {
     "Разрешения Android": ["Android permissions"],
     "Отключить импорт": ["Disable import"],
     "Телефон и часы": ["Phone and watch"],
-    "Health Connect: шаги, сон и тренировки · Android": [
-      "Health Connect: steps, sleep and workouts · Android",
+    "Health Connect на Android: шаги, сон и тренировки": [
+      "Health Connect on Android: steps, sleep and workouts",
     ],
     "Получаем данные…": ["Reading data…"],
     "Установить Health Connect": ["Install Health Connect"],

@@ -146,12 +146,12 @@ const url = process.env.ORVIM_BENCH_URL || "http://127.0.0.1:5182";
       mutations < 30,
       `English interface should settle, observed ${mutations} mutations`,
     );
-    // The localized picker label must preserve a Russian user-owned collection.
+    // A built-in collection follows the interface language. A name of one's own
+    // stays as typed: english-wording-browser checks that.
     const label = await english
       .locator('[data-control-for="db-move-collection"]')
       .getAttribute("aria-label");
-    assert.ok(label.includes("Фильмы"), label);
-    assert.ok(label.startsWith("Move to collection"), label);
+    assert.equal(label, "Move to collection: Films");
     await english.close();
 
     const recovery = await browser.newPage({ locale: "ru-RU" });

@@ -10,6 +10,7 @@ import {
 import { PROJECT_MATERIAL_CATEGORY } from "./database.js";
 import { highlightText, searchable } from "./search-highlight.js";
 import { parseTaskInput } from "./quick-parse.js";
+import { countedWord } from "./formatters.js";
 import { clockText } from "./regional-format.js";
 import { revealInDialog, isTextEntry } from "./interactions.js";
 import {
@@ -216,7 +217,7 @@ export function installUsability(ctx) {
         ? t(context, "Tasks without a project")
         : context || t("Выберите проект", "Choose a project"),
       day ? ctx.datedLabel(day) : "",
-      time,
+      clockText(time),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -906,15 +907,15 @@ export function installUsability(ctx) {
   collectionConfirmation.append(collectionDeleteText, collectionDeleteActions);
   function confirmCollection(name, count, opener, callback) {
     confirmDelete = callback;
-    collectionDeleteText.textContent =
-      t("Коллекция «", "Collection “") +
-      name +
-      t(
-        "» и её записи будут удалены: ",
-        "” and its entries will be deleted: ",
-      ) +
-      count +
-      t(". Удаление можно отменить.", ". You can undo deletion.");
+    collectionDeleteText.textContent = count
+      ? t(
+          `Коллекция «${name}» будет удалена вместе с ${count} ${countedWord(count, "записью", "записями", "записями")}. Удаление можно отменить.`,
+          `The collection “${name}” and its ${count} ${count === 1 ? "entry" : "entries"} will be deleted. You can undo this.`,
+        )
+      : t(
+          `Коллекция «${name}» будет удалена. Удаление можно отменить.`,
+          `The collection “${name}” will be deleted. You can undo this.`,
+        );
     ctx.openDialog("collection-delete-dialog", opener);
   }
 
@@ -984,7 +985,7 @@ export function installUsability(ctx) {
             "100g",
           ).calories +
           " " +
-          t("ккал в порции", "kcal per portion")
+          t("ккал в порции", "calories per portion")
         : "";
   }
   listen(foodForm, "input", foodPortionPreview);
@@ -1080,7 +1081,7 @@ export function installUsability(ctx) {
     ) {
       foodPreview.textContent = t(
         "Слишком большая порция. Проверьте значения.",
-        "Portion is too large. Check the values.",
+        "The portion is too large. Check the values.",
       );
       return;
     }
@@ -1230,7 +1231,8 @@ export function installUsability(ctx) {
   const macroRow = $("#food-protein").closest(".field-row");
   if (macroRow) {
     macroRow.before(foodMacros);
-    foodMacros.append(macroRow, $("#food-carbs").closest("label"));
+    macroRow.append($("#food-carbs").closest("label"));
+    foodMacros.append(macroRow);
   }
   $("#food-day-macros").classList.add("food-macros-summary");
   for (const group of all(".connection-group")) {

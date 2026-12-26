@@ -6,10 +6,10 @@ English | [Русский](BACKUPS.md)
 
 ## Create or restore
 
-In the current local interface, open **Settings → Data → Backup**. It has three actions:
+Open **Settings → Data → Backup**. It has three actions:
 
 - **Save** creates a portable copy of records and images protected with a password of at least 12 characters. Repeat the password and save the file outside the app directory. Orvim does not store the password.
-- **Export for AI** saves a password-protected ZIP (AES-256) with one text file, `orvim-export.md`. Choose the period: a month, 3 months, a year or all time; planned records are included. The file has no images, internal fields or API keys and starts with a summary and a request for the AI to review the period. The archive opens in 7-Zip or WinRAR. Extract it and give the AI the file, or give the archive and the password to an AI that can extract archives. This is not a backup and cannot be restored.
+- **Export for AI** saves a password-protected ZIP (AES-256) with one text file, `orvim-export.md`. Choose the period: a month, 3 months, a year or all time; planned records are included. The file has no images, internal fields or API keys and starts with a summary and a request for the AI to review the period. Starting with 0.4.65, the headings and the request are written in the interface language. The archive opens in 7-Zip or WinRAR. Extract it and give the AI the file, or give the archive and the password to an AI that can extract archives. This is not a backup and cannot be restored.
 - **Choose file** opens either a plain JSON backup or a password-protected backup through the same file picker. For a protected copy, enter its password first. Review the preview and confirm restoration: this replaces the current workspace. Records stay unchanged until confirmation.
 
 ## Hint and reminder

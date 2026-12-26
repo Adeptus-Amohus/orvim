@@ -1,8 +1,26 @@
 import { setCompletionIcon } from "./completion-icon.js";
 import { entryMeasurement } from "./training-model.js";
 import { installRestTimer } from "./rest-timer.js";
+import { numberFormat } from "./formatters.js";
 import { shownAmount, shownUnit, storedAmount } from "./regional-format.js";
 
+/** A measurement as text: "52,5" in Russian, "52.5" in English. */
+export function measureText(ctx, value, unit) {
+  const shown = shownAmount(value, unit);
+  return typeof shown === "number"
+    ? numberFormat(ctx.displayLocale(), {
+        maximumFractionDigits: 2,
+        useGrouping: false,
+      }).format(shown)
+    : String(shown ?? "");
+}
+
+/** The unit in words: beside the person's own text nothing translates it later. */
+export function unitText(ctx, unit, value) {
+  if (value === 1 && unit === "раз") return ctx.translate("раз", "rep");
+  const shown = shownUnit(unit);
+  return ctx.translate(shown, ctx.translations[shown] || shown);
+}
 export function installWorkoutSession(ctx, changed) {
   const { make, action, listen } = ctx;
   const labels = {
@@ -85,15 +103,16 @@ export function installWorkoutSession(ctx, changed) {
           "training-previous",
           t("Прошлый результат") +
             ": " +
-            shownAmount(last.value, entry.unit) +
+            measureText(ctx, last.value, entry.unit) +
             " " +
-            shownUnit(entry.unit),
+            unitText(ctx, entry.unit, last.value),
         ),
       );
       const input = row.querySelector(".training-inline-value");
-      input.placeholder = String(shownAmount(last.value, entry.unit));
+      input.placeholder = measureText(ctx, last.value, entry.unit);
+      // Inside the name of the exercise, which the translator leaves alone.
       const use = action(
-        "Повторить результат",
+        t("Повторить результат"),
         () => {
           const { current, selected } = resolve(workout, entry);
           if (!selected) return;
@@ -133,7 +152,9 @@ export function installWorkoutSession(ctx, changed) {
     for (let index = 0; index < entry.sets; index++) {
       const point = entry.setResults?.[index],
         setRow = make("div", "training-set-row");
-      const input = make("input");
+      const input = make("input"),
+        expected =
+          last?.setResults?.[index]?.value ?? entry.plannedValue ?? last?.value;
       Object.assign(input, {
         type: "number",
         min: "0",
@@ -141,24 +162,21 @@ export function installWorkoutSession(ctx, changed) {
         step: entry.unit === "раз" ? "1" : "0.1",
         inputMode: entry.unit === "раз" ? "numeric" : "decimal",
         value: shownAmount(point?.value, entry.unit) ?? "",
-        placeholder: String(
-          shownAmount(
-            last?.setResults?.[index]?.value ??
-              entry.plannedValue ??
-              last?.value,
-            entry.unit,
-          ) ?? "Факт",
-        ),
+        // The weight stands beside the repetitions, so it names its unit.
+        placeholder: Number.isFinite(expected)
+          ? measureText(ctx, expected, entry.unit) +
+            (entry.unit === "кг" ? " " + unitText(ctx, entry.unit) : "")
+          : t("Факт", "Actual"),
       });
       input.setAttribute(
         "aria-label",
         entry.name +
           " · " +
-          t("Подходы") +
+          t("Подход", "Set") +
           " " +
           (index + 1) +
           " · " +
-          shownUnit(entry.unit),
+          unitText(ctx, entry.unit),
       );
       const check = action(
         "",
@@ -248,11 +266,18 @@ export function installWorkoutSession(ctx, changed) {
           step: "1",
           inputMode: "numeric",
           value: point?.reps ?? "",
-          placeholder: t("Повторения"),
+          // The unit, like "ккал" in the calories: a longer word does not fit.
+          placeholder: unitText(ctx, "раз"),
         });
         reps.setAttribute(
           "aria-label",
-          entry.name + " · " + t("Повторения") + " " + (index + 1),
+          entry.name +
+            " · " +
+            t("Подход", "Set") +
+            " " +
+            (index + 1) +
+            " · " +
+            t("Повторения"),
         );
         listen(reps, "change", () => {
           if (!reps.checkValidity() || reps.validity.badInput) return;
@@ -289,7 +314,7 @@ export function installWorkoutSession(ctx, changed) {
           ? t("Сложность тренировки", "Workout effort") +
               " · " +
               t(...names[workout.effort - 1])
-          : t("Оценить тренировку · необязательно", "Rate workout · optional"),
+          : t("Оценить тренировку", "Rate workout"),
       ),
       options,
     );

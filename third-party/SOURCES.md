@@ -1,4 +1,4 @@
-# Corresponding sources distributed with Orvim 0.4.46
+# Corresponding sources distributed with Orvim
 
 `desugar_jdk_libs` 2.1.5 is used unchanged through Android Gradle core library desugaring. Its license is GPLv2 with the Classpath Exception. The release includes `third-party-sources.zip`, containing the complete upstream source archive and build files at commit `ec1741f99ecc2c6595cd91e8f2c0f8298af03eed` from https://github.com/google/desugar_jdk_libs. Both `VERSION_JDK11.txt` and `CHANGELOG.md` identify version 2.1.5. Source archive URL: https://codeload.github.com/google/desugar_jdk_libs/zip/ec1741f99ecc2c6595cd91e8f2c0f8298af03eed.
 

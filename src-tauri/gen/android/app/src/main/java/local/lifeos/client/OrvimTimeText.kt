@@ -1,6 +1,8 @@
 package local.lifeos.client
 
 import android.content.Context
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** The clock as the person reads it in Orvim. Records keep "HH:MM" whatever is shown here. */
@@ -13,6 +15,9 @@ internal object OrvimTimeText {
 
   fun clock(context:Context,minute:Int)=clock(minute,twelveHour(context))
   fun range(context:Context,from:Int,to:Int)=range(from,to,twelveHour(context))
+  /** Day and month stand in the order of the language: "24 дек." but "Dec 24". */
+  fun date(value:LocalDate,english:Boolean,ru:String,en:String):String=
+    value.format(DateTimeFormatter.ofPattern(if(english)en else ru,if(english)Locale.US else Locale.forLanguageTag("ru")))
   fun hour(context:Context,minute:Int)=hour(minute,twelveHour(context))
 
   private fun half(minute:Int)=if(minute/60%24<12)"AM" else "PM"

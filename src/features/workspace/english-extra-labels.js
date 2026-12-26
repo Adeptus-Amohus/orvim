@@ -24,7 +24,7 @@ export const englishExtraLabels = {
   "Без этих записей": "Without these records",
   "Выбрать вручную": "Select manually",
   "Откройте «Настроить ИИ», сохраните ключ, проверьте соединение и выберите модель.":
-    "Open Configure AI, save your key, test the connection and select a model.",
+    "Open AI settings, save your key, test the connection and select a model.",
   "Некорректный формат ответа ИИ. Изменения не применены.":
     "Invalid AI response format. No changes were applied.",
   Белки: "Protein",
@@ -78,7 +78,7 @@ export const englishExtraLabels = {
   "Напишите название задачи.": "Enter a task name.",
   "Не удалось открыть окно. Попробуйте ещё раз.":
     "Could not open the window. Try again.",
-  "Сохранение отменено.": "Saving was cancelled.",
+  "Сохранение отменено.": "Saving was canceled.",
   "Коллекция удалена": "Collection deleted",
   "Не вставлено: в это поле нужно одно число.":
     "Not pasted: this field needs a single number.",
@@ -97,7 +97,9 @@ export const englishExtraLabels = {
     "The account balance is too large to track precisely.",
   "Деньги добавляются только операцией дохода.":
     "Money is added only through income transactions.",
-  "Вес должен быть от 1 до 1000 кг.": "Weight must be between 1 and 1000 kg.",
+  // Without the limits in kilograms: the field may ask for pounds.
+  "Вес должен быть от 1 до 1000 кг.":
+    "This weight is too low or too high. Check the number.",
   "Введите новое, неповторяющееся название.": "Enter a new, unique name.",
   "Категория удалена, операции перенесены в «Другое»":
     "Category deleted, its transactions moved to Other",
@@ -134,11 +136,11 @@ export const englishExtraLabels = {
   "Доступна в установленном приложении": "Available in the installed app",
   "Во внешней папке": "In the external folder",
   "Выбор папки отменён. Копии пока остаются внутри приложения.":
-    "Folder selection cancelled. Backups remain inside the app.",
+    "Folder selection canceled. Backups remain inside the app.",
   "Нужен пароль от 12 символов; при создании оба поля должны совпадать.":
     "Use a password of at least 12 characters; both fields must match when creating a backup.",
   "Сохранение отменено. Копия не записана.":
-    "Save cancelled. No backup was written.",
+    "Save canceled. No backup was written.",
   "Выберите защищённую копию Orvim. Обычные JSON импортируются через импорт данных.":
     "Choose an encrypted Orvim backup. Import ordinary JSON through data import.",
   "Слишком много изменений за один запрос.": "Too many changes in one request.",
@@ -191,8 +193,8 @@ export const englishExtraLabels = {
   "Открыть:": "Open:",
   "Оценить:": "Rate:",
   "Ничего не найдено.": "Nothing found.",
-  "Записи перенесены": "Records moved",
-  "Записи удалены": "Records deleted",
+  "Записи перенесены": "Entries moved",
+  "Записи удалены": "Entries deleted",
   "стр.": "pages",
   "эп.": "episodes",
   "Прочитано страниц": "Pages read",
@@ -203,22 +205,22 @@ export const englishExtraLabels = {
   "Материал проекта": "Project material",
   "Прогресс не может превышать общее количество.":
     "Progress cannot exceed the total.",
-  "Укажите ссылку HTTP или HTTPS.": "Enter an HTTP or HTTPS link.",
+  "Укажите ссылку HTTP или HTTPS.": "Use an HTTP or HTTPS link.",
   "В этой коллекции уже есть такая запись.":
-    "This collection already contains this record.",
+    "This collection already contains this entry.",
   "Прикрепить существующую": "Attach existing",
   "Открыть существующую": "Open existing",
-  "Сохранить отдельной записью": "Save as a separate record",
+  "Сохранить отдельной записью": "Save as a separate entry",
   "Убрать файл:": "Remove file:",
   "Выберите PDF, DOCX, DOC, TXT или MD до 5 МБ.":
     "Choose a PDF, DOCX, DOC, TXT or MD file up to 5 MB.",
-  "До 6 файлов в одной записи.": "Up to 6 files per record.",
+  "До 6 файлов в одной записи.": "Up to 6 files per entry.",
   "Этот файл уже прикреплён.": "This file is already attached.",
   "Не удалось прочитать файл.": "Could not read the file.",
   "Лимит файлов — 20 МБ. Удалите ненужные файлы или сохраните ссылку.":
     "The file limit is 20 MB. Remove unused files or save a link.",
   "Недостаточно места в рабочем пространстве. Сохраните ссылку на файл.":
-    "Not enough workspace storage. Save a link to the file.",
+    "There is not enough space for the file. Save a link to it instead.",
   "Открыть ссылку": "Open link",
   "Используется в": "Used in",
   "+ Материал": "+ Material",
@@ -230,9 +232,9 @@ export const englishExtraLabels = {
   "Убрать ссылку": "Remove link",
   "Ссылка убрана": "Link removed",
   "Сначала добавьте запись в базу данных. Здесь можно ссылаться на книги, фильмы и любые материалы.":
-    "Add a database record first. You can link to books, films and other materials here.",
+    "Add an entry to the database first. Here you can link to books, films and other materials.",
   "Для копии недостаточно места. Можно сослаться на эту запись из мысли или проекта.":
-    "Not enough space for a copy. Link to this record from a thought or project instead.",
+    "There is not enough space for a copy. You can link to this entry from a thought or project.",
   "Некорректные материалы или ссылки на материалы.":
     "Invalid materials or material links.",
   "Некорректные черновики базы данных.": "Invalid database drafts.",
@@ -336,8 +338,8 @@ export const englishExtraLabels = {
   "Обычный текст": "Plain text",
   "Текст мысли": "Thought text",
   "Текст мысли · нажмите, чтобы править": "Thought text · tap to edit",
-  "Сохраняется автоматически": "Saved automatically",
-  "Вернуть текст до правок": "Restore text from before editing",
+  "Сохраняется автоматически": "Autosaves as you type",
+  "Вернуть текст до правок": "Restore text before editing",
   Преобразовать: "Convert",
   "В задачу": "To task",
   "Тема · необязательно": "Topic · optional",
@@ -353,7 +355,7 @@ export const englishExtraLabels = {
     "A project with this name already exists.",
   "Выберите существующий проект.": "Choose an existing project.",
   "Для времени укажите дату.": "Choose a date before setting the time.",
-  "Укажите время раньше 23:59.": "Choose a time before 11:59 PM.",
+  "Укажите время раньше 23:59.": "Choose a time earlier than 11:59 PM.",
   "Проект создан": "Project created",
   "Задача создана": "Task created",
   "В проекте уже есть задачи. Удалить его можно в Проектах.":
@@ -363,7 +365,7 @@ export const englishExtraLabels = {
   "Удалить мысль": "Delete thought",
   текст: "text",
   "Текст скопирован": "Text copied",
-  "Текст выделен — скопируйте его.": "Text selected · copy it now.",
+  "Текст выделен — скопируйте его.": "Text selected — copy it.",
   "Некорректный список сохранённых занятий.": "Invalid saved session list.",
   "Некорректное сохранённое занятие.": "Invalid saved session.",
   "Повторяющиеся упражнения сохранённого занятия.":
@@ -391,8 +393,8 @@ export const englishExtraLabels = {
   "Упражнение использует другую единицу. Создайте новую цель, чтобы сохранить историю результатов.":
     "This exercise uses a different unit. Create a new goal to keep your result history.",
   Открыть: "Open",
-  "Пропуск по болезни · не снижает выполнение плана":
-    "Skipped due to illness · does not reduce plan completion",
+  "Пропуск по болезни не снижает выполнение плана":
+    "Skipping due to illness does not reduce plan completion",
   "Слишком много упражнений для одной тренировки.":
     "Too many exercises in one workout.",
   "Запись часов связана с тренировкой": "Watch entry linked to a workout",
@@ -425,7 +427,7 @@ export const englishExtraLabels = {
     "No changes to send. Edit multi-day and recurring series in Google Calendar.",
   "Подключение отключено. Импортированные события остаются в Orvim.":
     "Calendar disconnected. Imported events remain in Orvim.",
-  "Импорт отменён.": "Import cancelled.",
+  "Импорт отменён.": "Import canceled.",
   "Показаны первые 300 записей; импортируется весь список.":
     "Showing the first 300 records; the entire list will be imported.",
   "Сохранить в:": "Save to:",
@@ -437,12 +439,9 @@ export const englishExtraLabels = {
     "Showing the first 60 results. Refine your search.",
   Выше: "Move up",
   Ниже: "Move down",
-  "Коллекция «": "Collection “",
-  "» и её записи будут удалены:": "” and its records will be deleted:",
-  ". Удаление можно отменить.": ". You can undo deletion.",
   "Новый счёт": "New account",
   "Изменить счёт": "Edit account",
-  "ккал в порции": "kcal per portion",
+  "ккал в порции": "calories per portion",
   "Слишком большая порция. Проверьте значения.":
     "The portion is too large. Check the values.",
   "Отмечено дней:": "Days logged:",
@@ -451,7 +450,7 @@ export const englishExtraLabels = {
   "Вернуть подход": "Undo set",
   "Завершить подход": "Complete set",
   "Сложность тренировки": "Workout difficulty",
-  "Оценить тренировку · необязательно": "Rate workout · optional",
+  "Оценить тренировку": "Rate workout",
   "Убрать оценку": "Remove rating",
   Сохранено: "Saved",
   "Без времени": "No time",
@@ -478,7 +477,7 @@ export const englishExtraLabels = {
     "The data changed during the transfer. Try again.",
   "Файл переноса сохранён. Передайте его по USB на другое устройство.":
     "Transfer file saved. Copy it to the other device over USB.",
-  "Сохранение файла отменено.": "File saving cancelled.",
+  "Сохранение файла отменено.": "File saving canceled.",
   "Этот файл уже применён. Повторные записи не добавлены.":
     "This file has already been applied. No duplicate records were added.",
   "Данные совпадают. Добавлять нечего.":
@@ -510,7 +509,7 @@ export const englishExtraLabels = {
     "Automatic backups are available in the installed app.",
   "Синхронизация доступна в установленном приложении Windows / Android.":
     "Sync is available in the installed Windows / Android app.",
-  "API подключения доступны в установленном приложении.":
+  "API-подключения доступны в установленном приложении.":
     "API connections are available in the installed app.",
   "Эта функция доступна в установленном приложении.":
     "This feature is available in the installed app.",
@@ -545,7 +544,7 @@ export const englishExtraLabels = {
     "CSV for Excel: figures and records without covers or settings. Not suitable for a full restore.",
   "Удалено в источнике": "Deleted at the source",
   "Сон, ч": "Sleep, h",
-  Ккал: "Kcal",
+  Ккал: "Calories",
   "EN · система": "EN · system",
   "Все записи, изображения, переписка ИИ, настройки, ключи API и внутренние резервные копии на этом устройстве будут удалены. Связь с ПК/телефоном будет разорвана: тестовые записи больше не смогут уйти через старое сопряжение. Данные на других устройствах и сохранённые отдельно файлы не удаляются. Это действие нельзя отменить.":
     "All records, images, AI conversations, settings, API keys and internal backups on this device will be deleted. The link with your PC/phone will be broken, so test records can no longer be sent through the old pairing. Data on other devices and files you saved separately are not deleted. This cannot be undone.",
@@ -623,7 +622,7 @@ export const englishExtraLabels = {
   "Не удалось сохранить ключ.": "Could not save the key.",
   "Неизвестная операция ключа.": "Unknown key action.",
   "Защищённое хранилище недоступно.": "Secure storage is unavailable.",
-  "Добавьте API ключ в подключениях.": "Add an API key in Connections.",
+  "Добавьте API-ключ в подключениях.": "Add an API key in Connections.",
   "Ключ базы недоступен через интерфейс подключений.":
     "The database key is not available through Connections.",
   "Введите ключ.": "Enter a key.",
@@ -1069,6 +1068,79 @@ export const englishExtraLabels = {
   "Не удалось записать файл.": "Could not write the file.",
   "Удалено записей": "Entries deleted",
   "Убрать последнюю запись": "Remove last entry",
+  "Манифест обновления слишком большой.": "The update manifest is too large.",
+  "Некорректный манифест обновления.": "Invalid update manifest.",
+  "Нет подписанного содержимого.": "The update manifest has no signed content.",
+  "Повреждён манифест.": "The update manifest is damaged.",
+  "Нет подписи обновления.": "The update has no signature.",
+  "Повреждена подпись.": "The update signature is damaged.",
+  "Некорректный ключ обновлений.": "Invalid update key.",
+  "Некорректная подпись.": "Invalid update signature.",
+  "Подлинность обновления не подтверждена. Установка запрещена.":
+    "The update could not be verified. Installation is blocked.",
+  "Неподдерживаемый формат обновления.": "Unsupported update format.",
+  "Неподдерживаемый манифест.": "Unsupported update manifest.",
+  "Некорректная версия.": "Invalid version number.",
+  "Повторная версия или некорректная схема.":
+    "Duplicate version or invalid schema.",
+  "Некорректная ссылка пакета.": "Invalid package link.",
+  "Некорректный пакет обновления.": "Invalid update package.",
+  "Сначала проверьте обновления.": "Check for updates first.",
+  "Для этой платформы нет подписанного пакета выбранной версии.":
+    "There is no signed package of this version for your platform.",
+  "Пакет ещё не загружен.": "The package has not been downloaded yet.",
+  "Пакет повреждён. Загрузите снова.":
+    "The package is damaged. Download it again.",
+  "Хеш пакета не совпал с подписанным манифестом. Установка запрещена.":
+    "The package hash does not match the signed manifest. Installation is blocked.",
+  "Не удалось связаться с GitHub. Проверьте интернет.":
+    "Could not reach GitHub. Check your internet connection.",
+  "Сервер временно ограничил проверки. Попробуйте позже.":
+    "The server has temporarily limited update checks. Try again later.",
+  "Сервер обновлений временно недоступен.":
+    "The update server is temporarily unavailable.",
+  "Не удалось прочитать ответ сервера.": "Could not read the server response.",
+  "Ответ сервера обновлений слишком большой.":
+    "The update server response is too large.",
+  "Некорректный ответ сервера обновлений.":
+    "Invalid response from the update server.",
+  "В опубликованном выпуске не указан корректный номер версии.":
+    "The published release has no valid version number.",
+  "Новых публичных выпусков нет. Автоматический канал установки ещё не подключён.":
+    "There are no new public releases. Automatic installation is not set up yet.",
+  "Сервис не вернул список моделей.":
+    "The service did not return a list of models.",
+  "Выберите модель.": "Choose a model.",
+  "Модель не вернула текст. Проверьте поддержку JSON выбранной моделью.":
+    "The model returned no text. Check that the selected model supports JSON.",
+  "Не указан источник.": "No source specified.",
+  "Неизвестный источник импорта.": "Unknown import source.",
+  "Неизвестная операция сервиса.": "Unknown service operation.",
+  "Выберите календарь.": "Choose a calendar.",
+  "Notion недоступен. Проверьте интернет.":
+    "Notion is unavailable. Check your internet connection.",
+  "Notion не вернул источники базы. Проверьте доступ интеграции.":
+    "Notion did not return the database’s data sources. Check the integration’s access.",
+  "В этой базе несколько источников. В Notion скопируйте ID нужного источника данных (data source), чтобы не импортировать лишнее.":
+    "This database has several data sources. In Notion, copy the ID of the one you need so that nothing extra is imported.",
+  "У источника Notion нет ID.": "The Notion data source has no ID.",
+  "Notion не вернул записи.": "Notion returned no records.",
+  "Импорт ограничен 10 000 записей за раз.":
+    "Import is limited to 10,000 records at a time.",
+  "Notion вернул некорректную страницу.": "Notion returned an invalid page.",
+  "Notion повторяет страницу. Импорт остановлен без изменения записей.":
+    "Notion keeps returning the same page. Import stopped; your records were not changed.",
+  "Google Calendar не вернул список событий или календарей.":
+    "Google Calendar did not return a list of events or calendars.",
+  "Получено больше 10 000 записей. Выберите меньший период.":
+    "More than 10,000 records received. Choose a shorter period.",
+  "Google Calendar повторяет страницу. Обмен остановлен.":
+    "Google Calendar keeps returning the same page. Sync stopped.",
+  "В каталогах не найден доступный постер. Попробуйте оригинальное название и год выпуска либо добавьте JPEG / PNG вручную. ИИ составляет запрос, но не управляет наличием изображений в каталоге.":
+    "No poster was found in the catalogs. Try the original title and release year, or add a JPEG / PNG yourself. AI writes the search query but cannot control which images the catalog has.",
+  "Нет доступа: шаги": "No access: steps",
+  "Нет доступа: сон": "No access: sleep",
+  "Нет доступа: тренировки": "No access: workouts",
   "Так приложение называет задачи без проекта. Выберите другое название, например «Личные дела».":
     "The app uses this name for tasks without a project. Choose another name, for example “Personal tasks”.",
 };

@@ -142,6 +142,11 @@
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--lo-line);
+  /* Round corners would bend the line between the rows. */
+  border-radius: 0;
+}
+#life-os-workspace .finance-journal-entry:last-child {
+  border-bottom: 0;
 }
 #life-os-workspace .finance-journal-copy {
   flex: 1;

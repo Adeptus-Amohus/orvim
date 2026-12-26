@@ -68,7 +68,8 @@ export function collectionStatus(item, config) {
 export function installCollectionSettings(ctx) {
   const { $, make, listen, extraState: state } = ctx;
   const t = (ru, en) => {
-    ctx.translations[ru] = en;
+    // The first English word stays: opening a window must not reword the rest.
+    ctx.translations[ru] ??= en;
     return ctx.translate(ru, en);
   };
   const button = (label, callback, cls = "button") => {
@@ -176,8 +177,8 @@ export function installCollectionSettings(ctx) {
       "p",
       "aux-note",
       t(
-        "Тип статуса помогает отслеживать прогресс. При удалении статуса записи перейдут в первый статус того же типа.",
-        "Status type controls progress. Removing a status moves its entries to the first status of the same type.",
+        "По этапу считается прогресс. При удалении статуса его записи перейдут в первый статус того же этапа.",
+        "The phase is used to count progress. When you remove a status, its entries move to the first status of the same phase.",
       ),
     ),
     ratingRow,

@@ -8,8 +8,16 @@ import {
   workflowPriority,
   validProjectWorkflow,
 } from "./project-workflow.js";
-import { englishLabels, translateAdditionalLabel } from "./english-labels.js";
-import { errorText, rememberInterfaceLanguage } from "./ui-language.js";
+import {
+  caloriesText,
+  englishLabels,
+  translateAdditionalLabel,
+} from "./english-labels.js";
+import {
+  errorText,
+  rememberInterfaceLanguage,
+  systemLanguage,
+} from "./ui-language.js";
 import { rememberAppearance } from "./start-appearance.js";
 import { installUpgrades } from "./upgrades.js";
 import { installUsability } from "./usability.js";
@@ -250,7 +258,7 @@ export function mountWorkspace(root, initialDocument, services) {
     "Краткая рецензия": "Short review",
     "Среднее за месяц": "Monthly average",
     "Относительно цели": "Compared with goal",
-    "Цель · ккал/день": "Goal · kcal/day",
+    "Цель · ккал/день": "Goal · calories per day",
     "Что ели": "Food or meal",
     Калории: "Calories",
     "Белки, г": "Protein, g",
@@ -395,11 +403,7 @@ export function mountWorkspace(root, initialDocument, services) {
     мин: "min",
   });
   function effectiveLanguage() {
-    return languageMode === "system"
-      ? ["en"].includes(navigator.language?.toLowerCase().split("-")[0])
-        ? navigator.language.toLowerCase().split("-")[0]
-        : "ru"
-      : languageMode;
+    return languageMode === "system" ? systemLanguage() : languageMode;
   }
   Object.assign(translations, {
     "Как вы сейчас?": "How are you now?",
@@ -433,6 +437,22 @@ export function mountWorkspace(root, initialDocument, services) {
     return numberFormat(displayLocale(), { maximumFractionDigits: 1 }).format(
       value,
     );
+  }
+  /** As recorded, with the thousands apart: "1 330,25". */
+  function exact(value) {
+    return numberFormat(displayLocale(), { maximumFractionDigits: 2 }).format(
+      value,
+    );
+  }
+  /**
+   * "1 330 ккал" or "1,330 calories", never torn between two lines.
+   * Also for rows the translator leaves alone.
+   */
+  function shownCalories(value) {
+    const amount = exact(value);
+    return (
+      effectiveLanguage() === "en" ? caloriesText(amount) : amount + " ккал"
+    ).replace(" ", "\u00a0");
   }
   function displayLocale() {
     return effectiveLanguage();
@@ -468,6 +488,10 @@ export function mountWorkspace(root, initialDocument, services) {
     project.name === personalProject && effectiveLanguage() === "en"
       ? translateLabel(project.name) || project.name
       : project.name;
+  const collectionLabel = (name) =>
+    builtInCollections.includes(name) && effectiveLanguage() === "en"
+      ? translations[name] || name
+      : name;
   function translateLabel(value) {
     if (translations[value]) return translations[value];
     const checkinCount = value.match(/^(\d+) (?:отметка|отметки|отметок)$/);
@@ -497,18 +521,22 @@ export function mountWorkspace(root, initialDocument, services) {
       ],
       [
         /^([\d\s.,]+) ккал за (\d+) записанн(?:ый|ых) д(?:ень|ня|ней)$/,
-        "$1 kcal over $2 logged days",
+        (_, amount, days) =>
+          `${caloriesText(amount)} a day · ${days} ${days === "1" ? "day" : "days"} logged`,
       ],
-      [/^На (\d+) ккал выше цели$/, "$1 kcal above goal"],
-      [/^На (\d+) ккал ниже цели$/, "$1 kcal below goal"],
-      [/^Осталось ([\d\s.,]+) ккал до цели$/, "$1 kcal left to goal"],
-      [/^Цель превышена на ([\d\s.,]+) ккал$/, "Goal exceeded by $1 kcal"],
-      [/^([\d\s.,]+) ккал$/, "$1 kcal"],
+      [
+        /^Осталось ([\d\s.,]+) ккал до цели$/,
+        (_, amount) => caloriesText(amount) + " left to goal",
+      ],
+      [
+        /^Цель превышена на ([\d\s.,]+) ккал$/,
+        (_, amount) => caloriesText(amount) + " over goal",
+      ],
+      [/^([\d\s.,]+) ккал$/, (_, amount) => caloriesText(amount)],
       [/^Сегодня · осталось ([\d\s.,]+)$/, "Today · $1 left"],
       [/^Сегодня · \+([\d\s.,]+) сверх цели$/, "Today · +$1 over goal"],
       [/^выполнено из (\d+) запланированных$/, "completed of $1 planned"],
       [/^Нед\. (\d+)$/, "Wk $1"],
-      [/^ккал за день$/, "kcal today"],
       [/^настроение (\d+(?:\.\d+)?) из 5$/, "mood $1 of 5"],
       [
         /^Б (\d+(?:\.\d+)?) г · Ж (\d+(?:\.\d+)?) г · У (\d+(?:\.\d+)?) г$/,
@@ -527,10 +555,7 @@ export function mountWorkspace(root, initialDocument, services) {
     const language = effectiveLanguage();
     rememberInterfaceLanguage(languageMode);
     const system = $("#language-select option[value=system]");
-    const systemLanguage = navigator.language?.toLowerCase().split("-")[0];
-    const systemLabel =
-      (["en"].includes(systemLanguage) ? systemLanguage : "ru").toUpperCase() +
-      " · система";
+    const systemLabel = systemLanguage().toUpperCase() + " · система";
     if (system && !translatedNodes.has(system.firstChild))
       system.textContent = systemLabel;
     // New Russian UI is already rendered in Russian. Only switching back from
@@ -846,7 +871,8 @@ export function mountWorkspace(root, initialDocument, services) {
     return true;
   }
   const archiveCovers = new Map();
-  const archiveCategories = ["Фильмы", "Книги", "Аниме"];
+  const builtInCollections = ["Фильмы", "Книги", "Аниме"],
+    archiveCategories = [...builtInCollections];
   const projects = [],
     tasks = [],
     events = [];
@@ -2074,7 +2100,7 @@ export function mountWorkspace(root, initialDocument, services) {
         make(
           "small",
           "",
-          decimal(meal.calories) +
+          exact(meal.calories) +
             " ккал · Б " +
             decimal(meal.protein) +
             " · Ж " +
@@ -4145,8 +4171,20 @@ export function mountWorkspace(root, initialDocument, services) {
       sum = (key) =>
         items.reduce((total, item) => total + Number(item[key] || 0), 0),
       total = sum("calories");
-    $("#food-day-total").innerHTML =
-      grouped(total) + " <small>ккал за день</small>";
+    const english = effectiveLanguage() === "en";
+    $("#food-day-total").replaceChildren(
+      grouped(total) + " ",
+      make(
+        "small",
+        "",
+        english
+          ? (total === 1 ? "calorie" : "calories") +
+              (day === personalDay(Date.now(), extraState)
+                ? " today"
+                : " that day")
+          : "ккал за день",
+      ),
+    );
     $("#food-day-macros").textContent = items.length
       ? "Б " +
         grouped(sum("protein")) +
@@ -4165,10 +4203,9 @@ export function mountWorkspace(root, initialDocument, services) {
       const copy = action(
         item.name +
           " · " +
-          decimal(item.calories) +
-          (effectiveLanguage() === "en" ? " kcal" : " ккал") +
+          shownCalories(item.calories) +
           (item.nutritionSource === "estimate"
-            ? effectiveLanguage() === "en"
+            ? english
               ? " · estimated"
               : " · оценка"
             : ""),
@@ -4244,8 +4281,15 @@ export function mountWorkspace(root, initialDocument, services) {
     button.click();
     const prompt = $("#ai-prompt");
     if (prompt && !prompt.value.trim()) {
+      const day = $("#food-day").value || todayKey;
       prompt.value =
-        "Запиши питание за " + ($("#food-day").value || todayKey) + ": ";
+        effectiveLanguage() === "en"
+          ? `Log my food for ${dateFormatter({
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            }).format(parseDate(day))}: `
+          : "Запиши питание за " + day + ": ";
       prompt.dispatchEvent(new Event("input", { bubbles: true }));
     }
     prompt?.focus();
@@ -5953,7 +5997,12 @@ export function mountWorkspace(root, initialDocument, services) {
   });
   listen($("#archive-category-form"), "submit", (event) => {
     event.preventDefault();
-    const name = $("#archive-category-name").value.trim();
+    const typed = $("#archive-category-name").value.trim(),
+      // Left as shown, a built-in name keeps the word stored with its entries.
+      name =
+        editingCollection && typed === collectionLabel(editingCollection)
+          ? editingCollection
+          : typed;
     if (
       !name ||
       archiveCategories.some(
@@ -6026,7 +6075,7 @@ export function mountWorkspace(root, initialDocument, services) {
       for (const name of archiveCategories.filter(
         (name) => name !== PROJECT_MATERIAL_CATEGORY,
       )) {
-        const option = make("option", "", name);
+        const option = make("option", "", collectionLabel(name));
         option.value = name;
         option.dataset.userContent = "";
         collection.append(option);
@@ -8816,7 +8865,7 @@ export function mountWorkspace(root, initialDocument, services) {
     editingCollection = selectedArchiveCategory;
     $("#archive-category-dialog-title").textContent = "Изменить коллекцию";
     $('#archive-category-form button[type="submit"]').textContent = "Сохранить";
-    $("#archive-category-name").value = editingCollection;
+    $("#archive-category-name").value = collectionLabel(editingCollection);
     $("#archive-category-error").hidden = true;
     database?.collectionOpened(editingCollection);
     openDialog("archive-category-dialog", opener);
@@ -8827,53 +8876,58 @@ export function mountWorkspace(root, initialDocument, services) {
       index = archiveCategories.indexOf(name);
     if (index < 0) return;
     const items = archiveItems.filter((item) => item.category === name);
-    usability.confirmCollection(name, items.length, opener, () => {
-      const saved = items.map((item) => ({
-        item,
-        index: archiveItems.indexOf(item),
-        cover: archiveCovers.get(item.id),
-      }));
-      const config = database?.removeCollection(name);
-      archiveCategories.splice(index, 1);
-      for (const item of items) {
-        archiveItems.splice(archiveItems.indexOf(item), 1);
-        archiveCovers.delete(item.id);
-      }
-      database?.trimDrafts();
-      renderArchive();
-      persistState();
-      usability.notify(
-        effectiveLanguage() === "en"
-          ? "Collection deleted"
-          : "Коллекция удалена",
-        () => {
-          let restoredName = name;
-          for (
-            let number = 1;
-            archiveCategories.includes(restoredName);
-            number++
-          )
-            restoredName = name + " (" + number + ")";
-          archiveCategories.splice(
-            Math.min(index, archiveCategories.length),
-            0,
-            restoredName,
-          );
-          database?.restoreCollection(restoredName, config);
-          for (const entry of saved) {
-            entry.item.category = restoredName;
-            archiveItems.splice(
-              Math.min(entry.index, archiveItems.length),
+    usability.confirmCollection(
+      collectionLabel(name),
+      items.length,
+      opener,
+      () => {
+        const saved = items.map((item) => ({
+          item,
+          index: archiveItems.indexOf(item),
+          cover: archiveCovers.get(item.id),
+        }));
+        const config = database?.removeCollection(name);
+        archiveCategories.splice(index, 1);
+        for (const item of items) {
+          archiveItems.splice(archiveItems.indexOf(item), 1);
+          archiveCovers.delete(item.id);
+        }
+        database?.trimDrafts();
+        renderArchive();
+        persistState();
+        usability.notify(
+          effectiveLanguage() === "en"
+            ? "Collection deleted"
+            : "Коллекция удалена",
+          () => {
+            let restoredName = name;
+            for (
+              let number = 1;
+              archiveCategories.includes(restoredName);
+              number++
+            )
+              restoredName = name + " (" + number + ")";
+            archiveCategories.splice(
+              Math.min(index, archiveCategories.length),
               0,
-              entry.item,
+              restoredName,
             );
-            if (entry.cover) archiveCovers.set(entry.item.id, entry.cover);
-          }
-          selectedArchiveCategory = restoredName;
-          renderArchive();
-        },
-      );
-    });
+            database?.restoreCollection(restoredName, config);
+            for (const entry of saved) {
+              entry.item.category = restoredName;
+              archiveItems.splice(
+                Math.min(entry.index, archiveItems.length),
+                0,
+                entry.item,
+              );
+              if (entry.cover) archiveCovers.set(entry.item.id, entry.cover);
+            }
+            selectedArchiveCategory = restoredName;
+            renderArchive();
+          },
+        );
+      },
+    );
   }
   function editEntity(kind, item, opener) {
     if (["task", "event"].includes(kind)) {
@@ -9226,6 +9280,11 @@ export function mountWorkspace(root, initialDocument, services) {
     displayLocale,
     datedLabel,
     decimal,
+    shownCalories,
+    collectionLabel,
+    /** The app's own words for a place the translator leaves alone. */
+    appWords: (text) =>
+      (effectiveLanguage() === "en" && translateLabel(text)) || text,
     translate: (ru, en) => (effectiveLanguage() === "en" ? en : ru),
     dateKey,
     get todayKey() {

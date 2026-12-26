@@ -1,7 +1,7 @@
 //! Extra edge-case tests for backups, encryption, the AI export and the
 //! assistant validator (deep QA, December 2026).
 
-use crate::{ai_export, assistant, backups, encryption};
+use crate::{ai_export, ai_export::Language, assistant, backups, encryption};
 use serde_json::{json, Value};
 use std::io::{Cursor, Read};
 
@@ -84,8 +84,8 @@ fn password_length_limits() {
     assert!(encryption::seal(b"x", Some("123456789012")).is_ok());
     assert!(encryption::seal(b"x", Some(&"x".repeat(1025))).is_err());
     // AI export counts characters: 11 Cyrillic letters (22 bytes) are too short.
-    assert!(ai_export::archive("t", "абвгдежзийк", None).is_err());
-    assert!(ai_export::archive("t", "абвгдежзийкл", None).is_ok());
+    assert!(ai_export::archive("t", "абвгдежзийк", None, Language::Russian).is_err());
+    assert!(ai_export::archive("t", "абвгдежзийкл", None, Language::Russian).is_ok());
 }
 
 #[test]
@@ -179,6 +179,7 @@ fn ai_export_respects_period_and_leaks_nothing_private() {
         Some("2026-11-01"),
         Some("2026-11-30"),
         "2026-12-17 10:00",
+        Language::Russian,
     );
     assert!(text.contains("В периоде") && text.contains("Без даты"));
     assert!(!text.contains("До периода") && !text.contains("После периода"));
@@ -209,10 +210,11 @@ fn ai_export_respects_period_and_leaks_nothing_private() {
         Some("2026-11-10"),
         Some("2026-11-10"),
         "x",
+        Language::Russian,
     );
     assert!(edge.contains("В периоде") && !edge.contains("Длинная"));
     // Empty data still gives a valid document.
-    let (empty, none) = ai_export::markdown(&json!({}), None, None, "x");
+    let (empty, none) = ai_export::markdown(&json!({}), None, None, "x", Language::Russian);
     assert_eq!(none, 0);
     assert!(empty.contains("Записей за период нет"));
     // Odd shapes do not panic.
@@ -222,14 +224,14 @@ fn ai_export_respects_period_and_leaks_nothing_private() {
         json!({"tasks":"x"}),
         json!({"tasks":[1,null,"x",[]]}),
     ] {
-        let _ = ai_export::markdown(&data, None, None, "x");
+        let _ = ai_export::markdown(&data, None, None, "x", Language::Russian);
     }
 }
 
 #[test]
 fn ai_export_archive_round_trips_unicode_and_large_text() {
     let text = "Запись 😴\n".repeat(50_000);
-    let bytes = ai_export::archive(&text, PW, Some("подсказка")).unwrap();
+    let bytes = ai_export::archive(&text, PW, Some("подсказка"), Language::Russian).unwrap();
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
     assert_eq!(zip.len(), 1);
     let mut out = String::new();

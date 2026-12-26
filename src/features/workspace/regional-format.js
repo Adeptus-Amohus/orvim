@@ -98,12 +98,14 @@ export function localClock(at) {
   );
 }
 /**
- * Date and time of a moment.
+ * Date and time of a moment, to the minute.
  * @param {number | string} at
  * @param {string} [locale]
  */
 export const momentText = (at, locale) =>
   new Date(at).toLocaleString(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
     hourCycle: region.twelveHour ? "h12" : "h23",
   });
 

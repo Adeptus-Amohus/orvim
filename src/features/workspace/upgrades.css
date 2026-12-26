@@ -163,6 +163,9 @@
   padding: 12px;
   border-bottom: 1px solid var(--lo-line);
 }
+#life-os-workspace .completed-row:last-child {
+  border-bottom: 0;
+}
 #life-os-workspace .completed-row .project-item-name {
   flex: 1;
   text-align: left;
@@ -436,8 +439,9 @@
   color: var(--lo-muted);
   overflow-wrap: anywhere;
 }
+/* The red of the bars is too pale for small text on white. */
 #life-os-workspace [data-error="true"] {
-  color: var(--lo-stress-color);
+  color: color-mix(in srgb, var(--lo-stress-color) 72%, var(--lo-ink));
 }
 #life-os-workspace .settings-connections,
 #life-os-workspace .settings-notifications {
@@ -959,6 +963,7 @@
 #life-os-workspace .lan-conflict {
   display: grid;
   gap: 10px;
+  margin-top: 12px;
   padding: 12px 0;
   border-top: 1px solid var(--lo-line);
 }
@@ -970,9 +975,8 @@
   font-size: 12px;
   color: var(--lo-muted);
 }
-#life-os-workspace .lan-address-edit[open] {
-  display: grid;
-  gap: 10px;
+#life-os-workspace .lan-address-edit[open] > :not(summary) {
+  margin-top: 10px;
 }
 @media (max-width: 420px) {
   #life-os-workspace .lan-pair-fields {
@@ -1056,6 +1060,7 @@
   overflow-wrap: anywhere;
 }
 .update-release {
+  margin-top: 12px;
   padding: 12px 0;
   border-top: 1px solid var(--lo-line);
 }
@@ -1063,6 +1068,10 @@
   margin: 8px 0 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+#life-os-workspace[lang="en"] .update-notes > [lang="ru"],
+#life-os-workspace:not([lang="en"]) .update-notes > [lang="en"] {
+  display: none;
 }
 .update-notes :is(h3, h4, h5, p, ul, ol, pre) {
   margin: 0 0 8px;

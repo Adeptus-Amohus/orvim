@@ -149,7 +149,7 @@ pub(crate) fn secure(
 fn key(app: &tauri::AppHandle, provider: &str) -> Result<String, String> {
     secure(app, "get", provider, None)?
         .filter(|s| !s.is_empty())
-        .ok_or("Добавьте API ключ в подключениях.".into())
+        .ok_or("Добавьте API-ключ в подключениях.".into())
 }
 #[tauri::command]
 pub async fn connection_credential(

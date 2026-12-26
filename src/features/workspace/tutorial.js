@@ -481,8 +481,8 @@ const tutorialSteps = [
         "Your records are kept on this device, not on our server. Make a password-protected backup and keep it somewhere else.",
       ],
       [
-        "Есть Orvim на телефоне? Откройте «Синхронизация» и нажмите «Добавить устройство»: появится код для телефона.",
-        "Have Orvim on a phone? Open Sync and click Add device to get a code for the phone.",
+        "Есть Orvim на телефоне? Откройте «Синхронизация» и нажмите «Создать подключение на ПК»: появится код для телефона.",
+        "Have Orvim on a phone? Open Sync and click Create connection on PC to get a code for the phone.",
       ],
     ],
   },

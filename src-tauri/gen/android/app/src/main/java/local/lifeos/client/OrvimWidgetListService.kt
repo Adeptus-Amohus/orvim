@@ -15,7 +15,6 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.util.Locale
 
 class OrvimWidgetListService : RemoteViewsService() {
   override fun onGetViewFactory(intent: Intent): RemoteViewsFactory =
@@ -102,7 +101,7 @@ class OrvimWidgetListService : RemoteViewsService() {
       val range = blocks.getOrNull(position) ?: return RemoteViews(context.packageName,R.layout.widget_schedule_hour)
       val date = range.date
       if(range.start<0)return RemoteViews(context.packageName,R.layout.widget_schedule_day).apply{
-        setTextViewText(R.id.widget_schedule_date,date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM, EEEE",if(OrvimWidgetLanguage.english(context))Locale.ENGLISH else Locale.forLanguageTag("ru"))))
+        setTextViewText(R.id.widget_schedule_date,OrvimTimeText.date(date,OrvimWidgetLanguage.english(context),"d MMM, EEEE","EEEE, MMM d"))
         setTextColor(R.id.widget_schedule_date,theme.muted)
         setOnClickFillInIntent(R.id.widget_schedule_date,Intent().putExtra("widgetSelectDate",date.toString()))
       }
@@ -118,7 +117,7 @@ class OrvimWidgetListService : RemoteViewsService() {
       row.removeAllViews(R.id.widget_schedule_cards)
       row.removeAllViews(R.id.widget_schedule_now)
       row.setViewVisibility(R.id.widget_schedule_date, View.GONE)
-      row.setTextViewText(R.id.widget_schedule_date, date.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM, EEEE", if (OrvimWidgetLanguage.english(context)) Locale.ENGLISH else Locale.forLanguageTag("ru"))))
+      row.setTextViewText(R.id.widget_schedule_date, OrvimTimeText.date(date,OrvimWidgetLanguage.english(context),"d MMMM, EEEE","EEEE, MMMM d"))
       row.setTextColor(R.id.widget_schedule_date, theme.muted)
       row.setOnClickFillInIntent(R.id.widget_schedule_date, Intent().putExtra("widgetSelectDate", date.toString()))
       for (at in range.start until range.end step 60) {

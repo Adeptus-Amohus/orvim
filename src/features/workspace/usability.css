@@ -302,8 +302,25 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* "Now" and the views beside it are one row of equal buttons. */
+#life-os-workspace .calendar-tools :is(.calendar-now, .day-toggle) {
+  min-height: 30px;
+  padding-block: 0;
+}
 #life-os-workspace .calendar-now {
-  padding: 5px 8px;
+  padding-inline: 9px;
+  border-radius: 7px;
+}
+@media (pointer: coarse) {
+  #life-os-workspace .calendar-tools :is(.calendar-now, .day-toggle) {
+    position: relative;
+    min-height: 36px;
+  }
+  #life-os-workspace .calendar-tools :is(.calendar-now, .day-toggle)::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
 }
 #life-os-workspace .project-column[data-collapsed="true"] {
   min-height: 0;
@@ -311,16 +328,20 @@
 #life-os-workspace .project-column-head[role="button"] {
   cursor: pointer;
 }
-#life-os-workspace .project-column-head[role="button"]:after {
-  content: "⌄";
-  margin-left: 8px;
-  font-size: 15px;
-  color: var(--lo-muted);
+#life-os-workspace .project-column-head[role="button"]::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 auto;
+  border-right: 1.6px solid var(--lo-muted);
+  border-bottom: 1.6px solid var(--lo-muted);
+  transform: translateY(-2px) rotate(45deg);
 }
 #life-os-workspace
   .project-column[data-collapsed="true"]
-  .project-column-head:after {
-  content: "›";
+  .project-column-head[role="button"]::after {
+  transform: rotate(-45deg);
 }
 #life-os-workspace .insight-overview {
   font-size: 13px;
@@ -353,6 +374,10 @@
 }
 #life-os-workspace .food-macro-details {
   margin: 12px 0;
+}
+#life-os-workspace .food-macro-details > .field-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 #life-os-workspace .food-macro-details > summary {
   font-size: 12px;
@@ -528,6 +553,17 @@
   background: none;
   cursor: pointer;
   overflow-wrap: anywhere;
+}
+/* A cross as large as in other lists: its ink ends where the fields end. */
+#life-os-workspace .category-editor-remove {
+  flex: none;
+  width: 44px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 3px 0 0;
+  font-size: 18px;
+  line-height: 1;
+  text-align: right;
 }
 #life-os-workspace input[type="color"] {
   min-height: 38px;

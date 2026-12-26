@@ -101,12 +101,12 @@ class OrvimFingerprint(private val activity:Activity) {
       .setTitle(title)
       .setSubtitle(subtitle)
       .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-      .setNegativeButton(if(en)"Cancel" else "Отмена",activity.mainExecutor){_,_->done(null,if(en)"Cancelled." else "Отменено.")}
+      .setNegativeButton(if(en)"Cancel" else "Отмена",activity.mainExecutor){_,_->done(null,if(en)"Canceled." else "Отменено.")}
       .build()
     prompt.authenticate(BiometricPrompt.CryptoObject(cipher),CancellationSignal(),activity.mainExecutor,object:BiometricPrompt.AuthenticationCallback(){
       override fun onAuthenticationSucceeded(result:BiometricPrompt.AuthenticationResult){done(result.cryptoObject?.cipher,null)}
       override fun onAuthenticationError(code:Int,message:CharSequence){
-        done(null,if(code==BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED||code==BiometricPrompt.BIOMETRIC_ERROR_CANCELED)(if(en)"Cancelled." else "Отменено.") else message.toString())
+        done(null,if(code==BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED||code==BiometricPrompt.BIOMETRIC_ERROR_CANCELED)(if(en)"Canceled." else "Отменено.") else message.toString())
       }
     })
   }

@@ -26,7 +26,8 @@ export function installThoughtFeed(ctx) {
     panelShown = "",
     listFilter = "";
   const t = (ru, en) => {
-    ctx.translations[ru] = en;
+    // The first English word stays: opening a window must not reword the rest.
+    ctx.translations[ru] ??= en;
     return ctx.translate(ru, en);
   };
   const items = () => state.thoughts;
@@ -497,20 +498,22 @@ export function installThoughtFeed(ctx) {
       linked.append(node);
     }
     if (links.length) host.append(linked);
-    const convert = make("details", "thought-feed-actions thought-convert");
+    const convert = make("details", "thought-feed-actions thought-convert"),
+      kinds = make("div", "thought-convert-kinds");
     convert.append(
       make("summary", "text-button", t("Преобразовать", "Convert")),
     );
     if (!links.some((link) => ["task", "event"].includes(link.kind))) {
       const node = button(t("В задачу", "Create task"), "task");
       node.prepend(icon("circle-plus"));
-      convert.append(node);
+      kinds.append(node);
     }
     if (!links.some((link) => link.kind === "project")) {
       const node = button(t("В проект", "Create project"), "project");
       node.prepend(icon("folder-plus"));
-      convert.append(node);
+      kinds.append(node);
     }
+    convert.append(kinds);
     host.append(convert);
     ctx.renderMaterialLinks?.(host, item, "thought");
     if (panel) renderPanel(host, item);
@@ -909,7 +912,12 @@ export function installThoughtFeed(ctx) {
         };
         if (time) {
           if (!date) {
-            fail(t("Для времени укажите дату.", "Choose a date for the time."));
+            fail(
+              t(
+                "Для времени укажите дату.",
+                "Choose a date before setting the time.",
+              ),
+            );
             return;
           }
           const [hours, minutes] = time.split(":").map(Number),
@@ -1525,7 +1533,13 @@ export function installThoughtFeed(ctx) {
       menuOpen = false;
       editing = false;
       renderDetail();
-      $("#thought-feed-panel input")?.focus();
+      const first = $("#thought-feed-panel input");
+      first?.focus();
+      if (first?.type === "text") {
+        // A long title is read from its beginning.
+        first.setSelectionRange(0, 0);
+        first.scrollLeft = 0;
+      }
     }
     if (key === "cancel-panel") {
       panel = null;

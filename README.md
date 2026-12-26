@@ -70,19 +70,19 @@
 
 [Листать экраны на сайте Orvim](https://adeptus-amohus.github.io/orvim/?lang=ru#tour)
 
-<sub>Снимки интерфейса Orvim 0.4.63 в браузере с демонстрационными записями.</sub>
+<sub>Снимки интерфейса Orvim 0.4.65 в браузере с демонстрационными записями.</sub>
 
 ## Возможности
 
-| Раздел                     | Что внутри                                                                                                                      |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Главная**                | Расписание и задачи на выбранный день, выполнение и отмена выполнения.                                                          |
-| **Проекты и мысли**        | Задачи проекта, материалы, самостоятельные заметки, поиск и редактирование.                                                     |
-| **Жизнь**                  | Личный день, самочувствие, сон, питание, вода, вес, тренировки, упражнения, цели, шаги, финансы и статистика.                   |
-| **База данных**            | Пользовательские коллекции, обложки, оценки и архив завершённых дел.                                                            |
-| **Данные и оформление**    | Зашифрованная локальная база, переносимые копии с паролем, автоматические снимки, русский и английский интерфейс, темы и звуки. |
-| **На устройстве**          | Android-виджеты расписания/задач, мысли и питания; системный трей и настройка закрытия окна Windows.                            |
-| **Подключения по желанию** | ИИ с вручную выбранными данными и подтверждением изменений, календарь, Health Connect, файловый/LAN-обмен с проверкой импорта.  |
+| Раздел                     | Что внутри                                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Главная**                | Расписание и задачи на выбранный день, выполнение и отмена выполнения.                                                                                       |
+| **Проекты и мысли**        | Задачи проекта, материалы, самостоятельные заметки, поиск и редактирование.                                                                                  |
+| **Жизнь**                  | Личный день, самочувствие, сон, питание, вода, вес, тренировки, упражнения, цели, шаги, финансы и статистика.                                                |
+| **База данных**            | Пользовательские коллекции, обложки, оценки и архив завершённых дел.                                                                                         |
+| **Данные и оформление**    | Зашифрованная локальная база, переносимые копии с паролем, автоматические снимки, русский и английский интерфейс, темы и звуки.                              |
+| **На устройстве**          | Android-виджеты расписания/задач, мысли и питания; системный трей и настройка закрытия окна Windows.                                                         |
+| **Подключения по желанию** | ИИ с вручную выбранными данными и подтверждением изменений, календарь, Health Connect, обмен между ПК и телефоном по локальной сети со сравнением изменений. |
 
 Аккаунт Orvim не требуется. Подключённые сервисы могут требовать свои аккаунты, ключи, разрешения и оплату. Данные, отправленные сервису, обрабатываются по его условиям. [Данные и приватность](docs/PRIVACY.md).
 
@@ -284,19 +284,19 @@ Your day at a glance. See your schedule and tasks together.
 
 [Open the interactive gallery on the Orvim website](https://adeptus-amohus.github.io/orvim/?lang=en#tour)
 
-<sub>Orvim 0.4.63 interface captured in a browser with sample records.</sub>
+<sub>Orvim 0.4.65 interface captured in a browser with sample records.</sub>
 
 ## Features
 
-| Where                     | What you can do                                                                                                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Home**                  | Pick a date, see your schedule and tasks together, and mark tasks complete or reopen them.                                                                                                       |
-| **Projects and Thoughts** | Keep project tasks and reference materials together, or jot down ideas separately. Search and edit your records.                                                                                 |
-| **Life**                  | Log wellbeing, sleep, meals, water, weight, workouts, exercises, goals, steps, and finances. Review your statistics over time.                                                                   |
-| **Database**              | Build your own collections with covers and ratings, and browse archived tasks.                                                                                                                   |
-| **Data and appearance**   | Use a locally encrypted database, create portable backups protected by a password, and choose English or Russian, themes, and sounds.                                                            |
-| **On your device**        | Add Android widgets for your schedule and tasks, thoughts, or nutrition. On Windows, choose whether closing the window keeps Orvim in the system tray.                                           |
-| **Optional connections**  | Connect an AI provider, calendar, or Health Connect, or transfer records by file or over a local network. Choose the records you share with AI and review proposed changes before applying them. |
+| Where                     | What you can do                                                                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Home**                  | Pick a date, see your schedule and tasks together, and mark tasks complete or reopen them.                                                                                                  |
+| **Projects and Thoughts** | Keep project tasks and reference materials together, or jot down ideas separately. Search and edit your records.                                                                            |
+| **Life**                  | Log wellbeing, sleep, meals, water, weight, workouts, exercises, goals, steps, and finances. Review your statistics over time.                                                              |
+| **Database**              | Build your own collections with covers and ratings, and browse archived tasks.                                                                                                              |
+| **Data and appearance**   | Use a locally encrypted database, create portable backups protected by a password, and choose English or Russian, themes, and sounds.                                                       |
+| **On your device**        | Add Android widgets for your schedule and tasks, thoughts, or nutrition. On Windows, choose whether closing the window keeps Orvim in the system tray.                                      |
+| **Optional connections**  | Connect an AI provider, calendar, or Health Connect, or sync your PC and phone over a local network. Choose the records you share with AI and review proposed changes before applying them. |
 
 External services can require their own account, API key, permissions, or payment. Their terms apply to data you send them. [How Orvim handles your data](docs/PRIVACY.en.md).
 
@@ -410,7 +410,7 @@ The UI starts in `src/app/FullApp.tsx`. The app ID `local.lifeos.client` and som
 | [Installation and first launch](docs/INSTALLATION.en.md)                                                    | [Architecture (Russian)](docs/ARCHITECTURE.md)           |
 | [Data and privacy](docs/PRIVACY.en.md)                                                                      | [Android development (Russian)](docs/ANDROID.md)         |
 | [Backups and recovery](docs/BACKUPS.en.md)                                                                  | [Contributing](CONTRIBUTING.md#contributing-to-orvim)    |
-| [Sync and transfers](docs/SYNC_0_4.en.md) and [Health Connect](docs/HEALTH_CONNECT.en.md)                   | [Security policy](SECURITY.md#reporting-a-vulnerability) |
+| [Sync](docs/SYNC_0_4.en.md) and [Health Connect](docs/HEALTH_CONNECT.en.md)                                 | [Security policy](SECURITY.md#reporting-a-vulnerability) |
 | [Updates](docs/INSTALLATION.en.md#updates-and-verification) and [release notes](docs/releases/0.4.64.en.md) | [Changelog (Russian)](CHANGELOG.md)                      |
 
 [Browse the documentation](docs/README.en.md).

@@ -66,8 +66,8 @@ export function installUpgrades(ctx) {
     ["Период финансов", "Finance period"],
     ["Год финансов", "Finance year"],
     ["Период", "Period"],
-    ["Записи года", "Year's entries"],
-    ["Записи периода", "Period's entries"],
+    ["Записи года", "Entries this year"],
+    ["Записи периода", "Entries in this period"],
     ["Доходы и расходы по месяцам", "Income and spending by month"],
     [
       "Зелёный — доходы · красный — расходы. Нажмите на месяц, чтобы открыть операции.",
@@ -204,7 +204,7 @@ export function installUpgrades(ctx) {
     Уведомления: "Notifications",
     "За 5 минут до события и раз в 4 часа для самочувствия":
       "5 minutes before events and every 4 hours for wellbeing",
-    "ИИ помощник": "AI assistant",
+    "ИИ-помощник": "AI assistant",
     "Получить данные": "Get data",
     "Применить импорт": "Apply import",
     "Отменить импорт": "Undo import",
@@ -213,7 +213,7 @@ export function installUpgrades(ctx) {
     "Сохранить ключ": "Save key",
     "Удалить ключ": "Delete key",
     "Загрузить модели": "Load models",
-    "Записи месяца": "Monthly transactions",
+    "Записи месяца": "Entries this month",
     "Добавить операцию": "Add transaction",
     "Новая операция": "New transaction",
     "Изменить операцию": "Edit transaction",
@@ -1054,6 +1054,8 @@ export function installUpgrades(ctx) {
       categoryForm,
       "Тип категории",
       "finance-category-type",
+      "text",
+      "",
       "select",
     ),
     categoryTint = field(
@@ -1142,18 +1144,25 @@ export function installUpgrades(ctx) {
     hideCategoryPicker();
     selectFinanceCategory();
   });
+  /** The app's own categories are translated; the person's names never are. */
+  const categoryTitle = (name) =>
+    name in categoryColors || ["Зарплата", "Начальный остаток"].includes(name)
+      ? ctx.appWords(name)
+      : name;
   function renderCategoryOptions() {
-    categoryLabel.textContent = financeCategory.value || "Другое";
+    categoryLabel.textContent = categoryTitle(
+      financeCategory.value || "Другое",
+    );
     categoryOptions.replaceChildren();
     const query = searchable(categorySearch.value.trim());
     for (const name of categoryNames(financeType.value).filter((name) =>
-      searchable(name).includes(query),
+      searchable(categoryTitle(name)).includes(query),
     )) {
       const option = action(
         "",
         () => {
           financeCategory.value = name;
-          categoryLabel.textContent = name;
+          categoryLabel.textContent = categoryTitle(name);
           categoryLegacy.hidden = true;
           hideCategoryPicker(true);
         },
@@ -1168,7 +1177,7 @@ export function installUpgrades(ctx) {
       const dot = make("span", "finance-category-dot");
       dot.style.setProperty("--category-color", categoryColor(name));
       dot.setAttribute("aria-hidden", "true");
-      option.append(dot, make("span", "", name));
+      option.append(dot, make("span", "", categoryTitle(name)));
       categoryOptions.append(option);
     }
     if (!categoryOptions.childElementCount)
@@ -1221,7 +1230,7 @@ export function installUpgrades(ctx) {
           "",
           () => {
             editingCategoryName = name;
-            categoryName.value = name;
+            categoryName.value = categoryTitle(name);
             categoryKind.value = financeCategoryType(
               name,
               state.financeCategories,
@@ -1236,7 +1245,7 @@ export function installUpgrades(ctx) {
         dot = make("span", "finance-category-dot");
       copy.dataset.userContent = "";
       dot.style.setProperty("--category-color", categoryColor(name));
-      copy.append(dot, make("span", "", name));
+      copy.append(dot, make("span", "", categoryTitle(name)));
       row.append(copy);
       // Default categories remain available; custom category deletion preserves transactions.
       if (
@@ -1288,9 +1297,12 @@ export function installUpgrades(ctx) {
               },
             );
           },
-          "text-button",
+          "text-button category-editor-remove",
         );
-        remove.setAttribute("aria-label", "Удалить категорию: " + name);
+        remove.setAttribute(
+          "aria-label",
+          "Удалить категорию: " + categoryTitle(name),
+        );
         row.append(remove);
       }
       categoryList.append(row);
@@ -1298,7 +1310,12 @@ export function installUpgrades(ctx) {
   }
   listen(categoryForm, "submit", (event) => {
     event.preventDefault();
-    const name = financeCategoryName(categoryName.value);
+    const typed = financeCategoryName(categoryName.value),
+      // Left as shown, the app's own name keeps the word stored with entries.
+      name =
+        editingCategoryName && typed === categoryTitle(editingCategoryName)
+          ? editingCategoryName
+          : typed;
     if (
       !categoryName.value.trim() ||
       categoryNames().some(
@@ -1812,9 +1829,9 @@ export function installUpgrades(ctx) {
   const connectionForm = dialog("connections-dialog", "Подключения");
   connectionForm.classList.add("connections-dialog");
   connectionForm.innerHTML += `<div class="connection-tabs segments"><button type="button" data-connection-tab="ai">ИИ</button><button type="button" data-connection-tab="notion">Notion / API</button><button type="button" data-connection-tab="google">Календарь</button></div>
-  <section data-connection-view="ai"><label class="field">Провайдер<select id="ai-provider"><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select></label><label class="field">API ключ<input id="ai-key" type="password" autocomplete="off" spellcheck="false"></label><div class="connection-actions"><button type="button" id="ai-key-save" class="button">Сохранить ключ</button><button type="button" id="ai-key-delete" class="text-button">Удалить ключ</button></div><label class="field">Модель<input id="ai-model" list="ai-model-options" placeholder="Название модели из вашего API"></label><datalist id="ai-model-options"></datalist><button type="button" id="ai-models-load" class="text-button">Загрузить модели</button><p class="aux-note">Нужен API ключ провайдера. Ключ остаётся на этом устройстве и не входит в резервную копию.</p></section>
-  <section data-connection-view="notion" hidden><label class="field">Источник<select id="import-provider"><option value="notion">Notion</option><option value="json">Другой JSON API</option></select></label><label class="field">API ключ<input id="import-key" type="password" autocomplete="off"></label><button type="button" id="import-key-save" class="button">Сохранить ключ</button><label class="field" id="notion-source-label">ID базы или источника данных Notion<input id="notion-source-id" placeholder="ID или ссылка на базу"></label><label class="field" id="json-endpoint-label" hidden>HTTPS адрес JSON API<input id="json-endpoint" type="url" placeholder="https://…"></label><label class="field">Куда импортировать<select id="import-kind"><option value="tasks">Задачи</option><option value="events">Расписание</option><option value="projects">Проекты</option><option value="archiveItems">База данных</option><option value="thoughts">Мысли</option></select></label><button type="button" id="import-fetch" class="button">Получить данные</button><p class="aux-note">В Notion откройте доступ к базе своей интеграции. Можно вставить ссылку на базу или data source ID. Повторный импорт обновляет записи; ваши изменённые записи сохраняются.</p><button type="button" id="import-key-delete" class="text-button">Удалить ключ</button></section>
-  <section data-connection-view="google" hidden><div id="google-desktop"><label class="field">OAuth Client ID Google<input id="google-client-id" autocomplete="off"></label><label class="field">Client secret<input id="google-client-secret" type="password" autocomplete="off"></label><button type="button" id="google-connect" class="button">Войти через Google</button><p class="aux-note">Для ПК нужен OAuth клиент типа Desktop app с включённым Calendar API. Вход откроется в системном браузере.</p></div><div id="google-mobile" hidden><p class="aux-note">Календари Google из аккаунтов телефона синхронизируются через системный календарь Android.</p><button type="button" id="google-device-connect" class="button">Разрешить доступ к календарям</button></div><label class="field">Календарь<select id="google-calendar"><option value="primary">Основной</option></select></label><div class="field-row"><label class="field">С даты<input id="calendar-from" type="date"></label><label class="field">По дату<input id="calendar-until" type="date"></label></div><div class="connection-actions"><button type="button" id="google-pull" class="button">Получить события</button><button type="button" id="google-push" class="button">Отправить изменения</button></div><button type="button" id="google-disconnect" class="text-button">Отключить календарь</button><p class="aux-note">Получение показывает изменения перед импортом. Отправка касается событий Orvim; чужие события не перезаписываются без проверки версии.</p></section><p id="connection-status" class="connection-status" role="status"></p>`;
+  <section data-connection-view="ai"><label class="field">Провайдер<select id="ai-provider"><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="gemini">Gemini</option></select></label><label class="field">API-ключ<input id="ai-key" type="password" autocomplete="off" spellcheck="false"></label><div class="connection-actions"><button type="button" id="ai-key-save" class="button">Сохранить ключ</button><button type="button" id="ai-key-delete" class="text-button">Удалить ключ</button></div><label class="field">Модель<input id="ai-model" list="ai-model-options" placeholder="Название модели"></label><datalist id="ai-model-options"></datalist><button type="button" id="ai-models-load" class="text-button">Загрузить модели</button><p class="aux-note">Нужен API-ключ провайдера. Ключ остаётся на этом устройстве и не входит в резервную копию.</p></section>
+  <section data-connection-view="notion" hidden><label class="field">Источник<select id="import-provider"><option value="notion">Notion</option><option value="json">Другой JSON API</option></select></label><label class="field">API-ключ<input id="import-key" type="password" autocomplete="off"></label><button type="button" id="import-key-save" class="button">Сохранить ключ</button><label class="field" id="notion-source-label">ID базы или источника данных Notion<input id="notion-source-id" placeholder="ID или ссылка на базу"></label><label class="field" id="json-endpoint-label" hidden>HTTPS адрес JSON API<input id="json-endpoint" type="url" placeholder="https://…"></label><label class="field">Куда импортировать<select id="import-kind"><option value="tasks">Задачи</option><option value="events">Расписание</option><option value="projects">Проекты</option><option value="archiveItems">База данных</option><option value="thoughts">Мысли</option></select></label><button type="button" id="import-fetch" class="button">Получить данные</button><p class="aux-note">В Notion откройте доступ к базе своей интеграции. Можно вставить ссылку на базу или data source ID. Повторный импорт обновляет записи; ваши изменённые записи сохраняются.</p><button type="button" id="import-key-delete" class="text-button">Удалить ключ</button></section>
+  <section data-connection-view="google" hidden><div id="google-desktop"><label class="field">OAuth Client ID Google<input id="google-client-id" autocomplete="off"></label><label class="field">Client secret<input id="google-client-secret" type="password" autocomplete="off"></label><button type="button" id="google-connect" class="button">Войти через Google</button><p class="aux-note">Для ПК нужен OAuth-клиент типа Desktop app с включённым Calendar API. Вход откроется в системном браузере.</p></div><div id="google-mobile" hidden><p class="aux-note">Календари Google из аккаунтов телефона синхронизируются через системный календарь Android.</p><button type="button" id="google-device-connect" class="button">Разрешить доступ к календарям</button></div><label class="field">Календарь<select id="google-calendar"><option value="primary">Основной</option></select></label><div class="field-row"><label class="field">С даты<input id="calendar-from" type="date"></label><label class="field">По дату<input id="calendar-until" type="date"></label></div><div class="connection-actions"><button type="button" id="google-pull" class="button">Получить события</button><button type="button" id="google-push" class="button">Отправить изменения</button></div><button type="button" id="google-disconnect" class="text-button">Отключить календарь</button><p class="aux-note">Получение показывает изменения перед импортом. Отправка касается событий Orvim; чужие события не перезаписываются без проверки версии.</p></section><p id="connection-status" class="connection-status" role="status"></p>`;
   // Replacing innerHTML above recreates the close button; bind it explicitly.
   listen(connectionForm.querySelector(".close"), "click", ctx.dismissDialog);
   const connectionStatus = $("#connection-status"),
@@ -1823,7 +1840,7 @@ export function installUpgrades(ctx) {
     make(
       "small",
       "aux-note",
-      "Сначала укажите адрес сервиса, затем сохраните ключ. Ключ привязывается к этому HTTPS серверу.",
+      "Сначала укажите адрес сервиса, затем сохраните ключ. Ключ привязывается к этому HTTPS-серверу.",
     ),
   );
   const settingsBody = $("#settings-dialog .dialog");
@@ -1833,8 +1850,7 @@ export function installUpgrades(ctx) {
     "Расписание и самочувствие": "Schedule and wellbeing",
     "Самочувствие · 3 раза в день": "Wellbeing · 3 times a day",
     "Расписание · за 5 минут": "Schedule · 5 minutes before",
-    "Compact · 1 сек.": "Compact · 1 sec",
-    "Warm · 1,9 сек.": "Warm · 1.9 sec",
+    "Мягкий сигнал, 2 секунды": "Soft chime, 2 seconds",
     Прослушать: "Listen",
     "Звук уведомлений": "Notification sounds",
     "Выключите для тихих уведомлений": "Turn off for silent notifications",
@@ -1843,7 +1859,7 @@ export function installUpgrades(ctx) {
   notificationRow.innerHTML = `
     <label class="settings-card notification-choice"><input type="checkbox" id="notifications-enabled"><span class="settings-card-copy"><strong>Все уведомления</strong><span class="aux-note">Расписание и самочувствие</span></span></label>
     <div class="settings-card notification-choice"><label class="notification-toggle"><input type="checkbox" id="notifications-wellbeing"><span class="settings-card-copy"><strong>Самочувствие · 3 раза в день</strong><span class="aux-note" id="wellbeing-default-hours"></span></span></label><button type="button" class="text-button" id="notifications-preview-wellbeing">Прослушать</button></div>
-    <div class="settings-card notification-choice"><label class="notification-toggle"><input type="checkbox" id="notifications-schedule"><span class="settings-card-copy"><strong>Расписание · за 5 минут</strong><span class="aux-note">Warm · 1,9 сек.</span></span></label><button type="button" class="text-button" id="notifications-preview-schedule">Прослушать</button></div>
+    <div class="settings-card notification-choice"><label class="notification-toggle"><input type="checkbox" id="notifications-schedule"><span class="settings-card-copy"><strong>Расписание · за 5 минут</strong><span class="aux-note">Мягкий сигнал, 2 секунды</span></span></label><button type="button" class="text-button" id="notifications-preview-schedule">Прослушать</button></div>
     <label class="settings-card notification-choice"><input type="checkbox" id="notifications-sound"><span class="settings-card-copy"><strong>Звук уведомлений</strong><span class="aux-note">Выключите для тихих уведомлений</span></span></label>
     <button type="button" class="text-button" id="notifications-permission">Разрешить уведомления</button><p id="notification-status" class="aux-note" role="status"></p>`;
   settingsBody.append(notificationRow);
@@ -2049,7 +2065,7 @@ export function installUpgrades(ctx) {
   const restoreCard = make("section", "settings-card settings-restore-card"),
     restoreCopy = make("div", "settings-card-copy");
   restoreCopy.append(
-    make("h4", "", "Восстановление"),
+    make("h4", "", "Восстановить данные"),
     make(
       "p",
       "aux-note",
@@ -2141,7 +2157,7 @@ export function installUpgrades(ctx) {
     [
       "ai",
       "ИИ-помощник",
-      "OpenAI, DeepSeek или Gemini. API ключ и модель.",
+      "OpenAI, DeepSeek или Gemini. API-ключ и модель.",
       "sparkles",
     ],
     [
@@ -2296,11 +2312,11 @@ export function installUpgrades(ctx) {
     "Сохраняем ключ…": "Saving key…",
     "Ключ сохранён на устройстве.": "Key saved on this device.",
     "Ключ удалён.": "Key removed.",
-    "Добавьте API ключ.": "Add an API key.",
-    "Введите API ключ.": "Enter an API key.",
+    "Добавьте API-ключ.": "Add an API key.",
+    "Введите API-ключ.": "Enter an API key.",
     "Выберите модель": "Choose a model",
     Провайдер: "Provider",
-    "API ключ": "API key",
+    "API-ключ": "API key",
     Модель: "Model",
     "Проверяем подключение…": "Checking connection…",
     "Список моделей загружен. Выберите модель.":
@@ -2372,11 +2388,10 @@ export function installUpgrades(ctx) {
       "All entries and images in a single JSON file.",
     "Таблицы CSV для просмотра и анализа.":
       "CSV tables for viewing and analysis.",
-    Восстановление: "Restore",
     "Выберите резервную копию. Перед заменой данных появится предпросмотр.":
       "Choose a backup. Preview the data before replacing it.",
     "ИИ-помощник": "AI assistant",
-    "OpenAI, DeepSeek или Gemini. API ключ и модель.":
+    "OpenAI, DeepSeek или Gemini. API-ключ и модель.":
       "OpenAI, DeepSeek or Gemini. API key and model.",
     "Импорт из сервисов": "Import from services",
     "Notion и другие JSON API. Выбор данных и предпросмотр.":
@@ -2451,7 +2466,7 @@ export function installUpgrades(ctx) {
         connectionStatus,
         result.configured
           ? "Ключ сохранён на устройстве."
-          : "Добавьте API ключ.",
+          : "Добавьте API-ключ.",
       );
     } catch (error) {
       setStatus(connectionStatus, errorText(error), true);
@@ -2459,7 +2474,7 @@ export function installUpgrades(ctx) {
   }
   async function saveKey(provider, input) {
     requireService();
-    if (!input.value.trim()) throw Error("Введите API ключ.");
+    if (!input.value.trim()) throw Error("Введите API-ключ.");
     ++credentialStatusRequest;
     const value = input.value.trim();
     if (/\s/.test(value))
@@ -2802,10 +2817,11 @@ export function installUpgrades(ctx) {
     importList.replaceChildren();
     importCount.textContent = `Записей: ${rows.length}. События без времени сохраняются как задачи.`;
     for (const row of rows.slice(0, 300)) {
-      const item = make("div", "import-preview-row");
-      item.dataset.userContent = "true";
+      const item = make("div", "import-preview-row"),
+        title = make("strong", "", row.title);
+      title.dataset.userContent = "true";
       item.append(
-        make("strong", "", row.title),
+        title,
         make(
           "small",
           "",
@@ -2813,7 +2829,9 @@ export function installUpgrades(ctx) {
             ? row.reason
             : row.remove
               ? "Удалено в источнике"
-              : row.record.date || row.kind,
+              : row.record.date
+                ? ctx.datedLabel(row.record.date)
+                : "Без даты",
         ),
       );
       importList.append(item);

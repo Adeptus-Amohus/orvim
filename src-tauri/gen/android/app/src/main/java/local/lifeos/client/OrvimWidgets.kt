@@ -21,7 +21,6 @@ import org.json.JSONObject
 import java.security.KeyStore
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import javax.crypto.Cipher
@@ -250,7 +249,7 @@ object OrvimWidgets {
   }
   fun render(context:Context,manager:AppWidgetManager,id:Int,provider:Class<out AppWidgetProvider>) {
     if(provider==OrvimThoughtWidget::class.java){
-      val english=preferences(context).getString("language",Locale.getDefault().language)=="en"
+      val english=OrvimWidgetLanguage.english(context)
       val thought=RemoteViews(context.packageName,R.layout.widget_thought)
       thought.setTextViewText(R.id.widget_title,if(english)"Write a thought" else "Записать мысль")
       val theme=colors(context)
@@ -261,7 +260,7 @@ object OrvimWidgets {
       return
     }
     val data=read(context)
-    val en=data.optString("language").let{if(it.isEmpty())Locale.getDefault().language=="en" else it=="en"}
+    val en=data.optString("language").let{if(it.isEmpty())OrvimWidgetLanguage.system()=="en" else it=="en"}
     fun t(ru:String,english:String)=if(en)english else ru
     val today=LocalDate.now()
     val selected=selectedDate(context,id)
@@ -286,7 +285,7 @@ object OrvimWidgets {
       val goal=nutrition?.optInt("foodTarget") ?: 0
       views.setTextViewText(R.id.widget_title,t("Питание","Nutrition"))
       fun number(value:Int)=String.format(if(en)Locale.US else Locale.forLanguageTag("ru"),"%,d",value)
-      views.setTextViewText(R.id.widget_calories,if(nutrition==null)"—" else amount(number(calories),t("ккал","kcal"),c.muted))
+      views.setTextViewText(R.id.widget_calories,if(nutrition==null)"—" else amount(number(calories),t("ккал",if(calories==1)"calorie" else "calories"),c.muted))
       // The line is one row beside the button: the short form always fits, the goal
       // is added when the launcher gives the widget enough width.
       val wide=manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0)>=220
@@ -309,10 +308,9 @@ object OrvimWidgets {
         c.background(views,viewId,"soft");views.setTextColor(viewId,c.accentText)
       }
       val items=rows(current)
-      val locale=if(en)Locale.ENGLISH else Locale.forLanguageTag("ru")
       views.setTextViewText(R.id.widget_title,t("Расписание","Schedule"))
       views.setContentDescription(R.id.widget_timeline_list,t("Расписание по часам","Hourly schedule"))
-      val date=selected.format(DateTimeFormatter.ofPattern("d MMM",locale))
+      val date=OrvimTimeText.date(selected,en,"d MMM","MMM d")
       views.setTextViewText(R.id.widget_date,"$date ▾")
       views.setContentDescription(R.id.widget_date,t("Выбрать дату: $date","Choose a date: $date"))
       views.setOnClickPendingIntent(R.id.widget_date,launch(context,id,"date"))

@@ -2321,13 +2321,17 @@
   width: 146px;
   min-height: 96px;
   padding: 11px 14px;
-  display: block;
+  display: flex;
 }
+/* The titles of both cards stand on one line, the time and the bars in the
+   middle of what is left below them, whatever the height of the row. */
 #life-os-workspace .state-compact {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
+  gap: 0;
+  min-width: 0;
   min-height: 0;
 }
 #life-os-workspace .state-title {
@@ -2340,7 +2344,7 @@
   place-items: center;
   width: 52px;
   height: 48px;
-  margin: 0;
+  margin: auto 0;
   border: 0;
   border-radius: 9px;
   background: transparent;
@@ -2636,8 +2640,8 @@
 }
 #life-os-workspace .time-card {
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 0;
   text-align: center;
 }
 #life-os-workspace .time-card h2,

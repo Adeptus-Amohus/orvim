@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Скачать Orvim · Download Orvim
+    url: https://adeptus-amohus.github.io/orvim/
+    about: Windows и Android, без регистрации · Windows and Android, no sign-up
+  - name: Уязвимость · Security report
+    url: https://github.com/Adeptus-Amohus/orvim/blob/main/SECURITY.md
+    about: Напишите приватно, не в открытом обращении · Please report privately, not in a public issue

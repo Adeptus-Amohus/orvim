@@ -184,7 +184,7 @@ const translations = {
       "Open the downloaded APK. If your phone asks for permission to install from your browser or file manager, verify that you downloaded the file from the official Orvim website. Once installed, open the app.",
     help_update_h2: "Updating from an older version",
     help_update_p1:
-      "Before updating, open “Settings → Data → Password-protected backup” in Orvim. Save the backup outside the app folder and verify that it restores properly. For a standard update, install the new release over the current one.",
+      "Before updating, open “Settings → Data → Backup → Save a backup” in Orvim. Save the file outside the app folder and verify that it restores properly. For a standard update, install the new release over the current one.",
     help_update_p2:
       "If the update check in Orvim 0.4.46 or 0.4.47 returns a 404 error, download the new package from the site and install it over your existing app. Starting with 0.4.48, update checks query public releases. Android 0.4.49 also requires a one-time manual update.",
     help_old_apk_h3: "If an older test APK is installed on Android",
@@ -228,7 +228,7 @@ const translations = {
       "External connections are enabled strictly by user choice. When sending a message to an AI provider, your prompt, conversation, and selected context are transmitted; other integrations transmit only the data required for their respective actions. Third-party services are governed by their own privacy policies.",
     privacy_s4_p4:
       '<a href="https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.en.md">Installation, backups, and safely upgrading from an old APK</a>.',
-    privacy_s4_p5: "Verified against Orvim 0.4.46. Updated: December 25, 2026.",
+    privacy_s4_p5: "Verified against Orvim 0.4.65. Updated: December 27, 2026.",
     privacy_back_home: 'Back to Orvim <span aria-hidden="true">↗</span>',
   },
 };
@@ -291,7 +291,7 @@ function updateReleaseTexts(lang) {
   }
   const notesLink = document.getElementById("releases-link");
   if (notesLink) {
-    // The release page is in Russian; the English notes live next to the code.
+    // The release page starts in Russian; the English notes live next to the code.
     notesLink.href =
       lang === "en"
         ? `https://github.com/Adeptus-Amohus/orvim/blob/main/docs/releases/${currentReleaseVersion}.en.md`
@@ -400,6 +400,8 @@ function applyLanguage(lang) {
   const langBtn = document.getElementById("lang-toggle");
   if (langBtn) {
     langBtn.textContent = currentLang === "ru" ? "EN" : "RU";
+    // The label is written in the language it switches to.
+    langBtn.lang = currentLang === "ru" ? "en" : "ru";
     langBtn.setAttribute(
       "aria-label",
       currentLang === "ru"

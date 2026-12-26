@@ -93,7 +93,8 @@ export function priorityLabel(entry, workflow) {
 export function installProjectWorkflow(ctx, dialog) {
   const { make, action, listen, $ } = ctx;
   const t = (ru, en) => {
-    ctx.translations[ru] = en;
+    // The first English word stays: opening a window must not reword the rest.
+    ctx.translations[ru] ??= en;
     return ctx.translate(ru, en);
   };
   const form = dialog(
@@ -173,15 +174,22 @@ export function installProjectWorkflow(ctx, dialog) {
       for (const [index, entry] of draft[key].entries()) {
         const row = make("div", "workflow-row"),
           name = make("input"),
-          color = make("input");
-        name.value = entry.label;
+          color = make("input"),
+          stored = entry.label,
+          shown = ctx.appWords(stored);
+        name.value = shown;
         name.maxLength = 40;
         name.required = true;
         name.setAttribute("aria-label", t("Название", "Name"));
         color.type = "color";
         color.value = entry.color;
         color.setAttribute("aria-label", t("Цвет", "Color"));
-        listen(name, "input", () => (entry.label = name.value));
+        // Left as shown, the app's own name stays the word kept with the project.
+        listen(
+          name,
+          "input",
+          () => (entry.label = name.value === shown ? stored : name.value),
+        );
         listen(color, "input", () => (entry.color = color.value));
         row.append(name, color);
         if (key === "statuses") {
@@ -242,7 +250,7 @@ export function installProjectWorkflow(ctx, dialog) {
           },
           "button workflow-remove",
         );
-        remove.setAttribute("aria-label", t("Удалить", "Remove"));
+        remove.setAttribute("aria-label", t("Удалить", "Delete"));
         remove.disabled = key === "priorities" && entry.id === "none";
         controls.append(remove);
         row.append(controls);

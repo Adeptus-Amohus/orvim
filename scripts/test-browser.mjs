@@ -57,6 +57,7 @@ try {
     "tutorial-browser",
     "restored-data-browser",
     "overdue-browser",
+    "english-wording-browser",
     "unsaved-changes-browser",
     "regional-formats-browser",
     "currencies-browser",

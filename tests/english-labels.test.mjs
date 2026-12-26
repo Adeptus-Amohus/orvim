@@ -19,8 +19,12 @@ assert.equal(t("Действия с записью: Мой обед"), "Entry ac
 assert.equal(t("Дней с данными: 3 / 30"), "Days with data: 3 / 30");
 assert.equal(t("Произвольная личная заметка"), null);
 for (const [source, expected] of [
-  ["858 ккал", "858 kcal"],
-  ["1 234,5 ккал", "1 234,5 kcal"],
+  // An American reads "calories", and one of them is "1 calorie".
+  ["858 ккал", "858 calories"],
+  ["1 234,5 ккал", "1 234,5 calories"],
+  ["1 ккал", "1 calorie"],
+  ["2600 ккал в день", "2600 calories per day"],
+  ["2000 мл в день", "2000 ml per day"],
   ["75,5 кг", "75,5 kg"],
   ["100 г", "100 g"],
   ["8.5 ч", "8.5 h"],
@@ -57,13 +61,37 @@ for (const [source, expected] of [
     "Дней с данными: 23 / 31 · болезнь: 1. Пропуски в эти дни не оцениваются.",
     "Days with data: 23 / 31 · ill: 1. Missed goals on those days are not counted.",
   ],
-  ["240 ккал · Б 24 · Ж 7 · У 19", "240 kcal · P 24 · F 7 · C 19"],
+  ["240 ккал · Б 24 · Ж 7 · У 19", "240 calories · P 24 · F 7 · C 19"],
+  [
+    "150 г · 240 ккал · Б 24 · Ж 7 · У 19",
+    "150 g · 240 calories · P 24 · F 7 · C 19",
+  ],
+  [
+    "Недостаточно средств на счёте «Карта» на 05.02.2026. Изменение не сохранено.",
+    "Not enough money in “Карта” on Feb 5, 2026. The change was not saved.",
+  ],
+  [
+    "Изменение веса: Feb 2 — 80 кг, Feb 9 — 78.5 кг",
+    "Weight over time: Feb 2 — 80 kg, Feb 9 — 78.5 kg",
+  ],
+  [
+    "На счёте «Карта» не хватает 200.00 KZT для операции от 02.10.2026 на 1200.00 KZT. Добавьте доход или исправьте эту операцию.",
+    "“Карта” is 200.00 KZT short for the Oct 2, 2026 transaction of 1200.00 KZT. Add income or correct that transaction.",
+  ],
   ["Сон: 52%. Открыть цель", "Сон: 52%. Open goal"],
   ["К цели: +5 раз", "To goal: +5 reps"],
   ["Удалить категорию: Сон", "Delete category: Сон"],
   ["Различается: Окончание", "Differs: End time"],
   ["Новая запись · Настройки данных · Сон", "New entry · Data settings · Сон"],
   ["Версия 0.4.60 · установлена", "Version 0.4.60 · installed"],
+  [
+    "Доступна версия 0.4.65. Откройте страницу выпуска для ручной установки. Автоматический канал ещё не подключён.",
+    "Version 0.4.65 is available. Open the release page to install it yourself. Automatic installation is not set up yet.",
+  ],
+  [
+    "Новых записей: 0. Обновлено: 1. Нет доступа: сон. Нет доступа: тренировки",
+    "New records: 0. Updated: 1. No access: sleep. No access: workouts",
+  ],
   [
     "Установлена версия 0.4.60. Подлинность манифеста подтверждена.",
     "Installed version 0.4.60. The manifest signature is verified.",
@@ -84,6 +112,7 @@ for (const text of [
   "Купить 2 кг муки и 3 л молока",
   "К цели: шаг за шагом",
   "Изменение веса: минус 2 кг за месяц",
+  "Изменение веса: было 80, стало 78 кг",
   "Итоги: доходы выросли, расходы упали",
   "Собрать вещи",
   "Проверить документы",
@@ -99,6 +128,11 @@ for (const [source, translated] of Object.entries(englishLabels)) {
     `Russian translation value: ${source}`,
   );
 }
+for (const translated of [
+  ...Object.values(englishLabels),
+  ...Object.values(comparisonWords),
+])
+  assert.doesNotMatch(translated, /\bkcal\b|cancelled/i, translated);
 // A repeated key silently replaces the first translation: read the sources.
 const places = new Map();
 for (const name of ["english-extra-labels.js", "english-labels.js"]) {

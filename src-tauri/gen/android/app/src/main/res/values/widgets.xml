@@ -1,5 +1,6 @@
 <resources>
   <color name="widget_surface">#FCFDFB</color><color name="widget_ink">#273A31</color><color name="widget_muted">#667367</color><color name="widget_tint">#E7EEDE</color>
-  <string name="widget_day">Orvim · Расписание и задачи</string><string name="widget_food">Orvim · Питание</string><string name="widget_thought">Orvim · Записать мысль</string>
-  <string name="widget_day_description">Сетка расписания, задачи и быстрые записи.</string><string name="widget_food_description">Калории вашего дня и добавление еды.</string><string name="widget_thought_description">Открыть новую мысль одним нажатием.</string>
+  <!-- English for every language but Russian: see values-ru. -->
+  <string name="widget_day">Orvim · Schedule and tasks</string><string name="widget_food">Orvim · Nutrition</string><string name="widget_thought">Orvim · Write a thought</string>
+  <string name="widget_day_description">Schedule grid, tasks and quick entries.</string><string name="widget_food_description">Calories for your personal day and a quick food entry.</string><string name="widget_thought_description">Open a new thought with one tap.</string>
 </resources>

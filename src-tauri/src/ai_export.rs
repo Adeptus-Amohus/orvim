@@ -12,25 +12,52 @@ use zip::{write::SimpleFileOptions, AesMode, CompressionMethod, ZipWriter};
 pub const FILE_NAME: &str = "orvim-export.md";
 const TEXT_LIMIT: usize = 2000;
 
-const SECTIONS: [(&str, &str); 18] = [
-    ("tasks", "Задачи"),
-    ("events", "События расписания"),
-    ("projects", "Проекты"),
-    ("thoughts", "Мысли и заметки"),
-    ("checkins", "Самочувствие (оценки 1–5)"),
-    ("sleepLogs", "Сон"),
-    ("foodLogs", "Питание"),
-    ("nutrientLogs", "Нутриенты"),
-    ("waterLogs", "Вода"),
-    ("stepLogs", "Шаги"),
-    ("weightLogs", "Вес"),
-    ("workouts", "Тренировки"),
-    ("exercises", "Упражнения"),
-    ("trainingGoals", "Цели тренировок"),
-    ("recoveryLogs", "Восстановление"),
-    ("illnessLogs", "Болезни"),
-    ("financeLogs", "Финансы"),
-    ("archiveItems", "Коллекция: книги, фильмы и другое"),
+/// Headings, labels and the request to the AI follow the interface language.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Language {
+    Russian,
+    English,
+}
+
+impl Language {
+    fn pick<'a>(self, russian: &'a str, english: &'a str) -> &'a str {
+        match self {
+            Language::Russian => russian,
+            Language::English => english,
+        }
+    }
+}
+
+/// The project of tasks that belong to no project; its name is stored in Russian.
+const NO_PROJECT: &str = "Задачи без проекта";
+
+const SECTIONS: [(&str, &str, &str); 18] = [
+    ("tasks", "Задачи", "Tasks"),
+    ("events", "События расписания", "Schedule events"),
+    ("projects", "Проекты", "Projects"),
+    ("thoughts", "Мысли и заметки", "Thoughts and notes"),
+    (
+        "checkins",
+        "Самочувствие (оценки 1–5)",
+        "Wellbeing (ratings 1–5)",
+    ),
+    ("sleepLogs", "Сон", "Sleep"),
+    ("foodLogs", "Питание", "Nutrition"),
+    ("nutrientLogs", "Нутриенты", "Nutrients"),
+    ("waterLogs", "Вода", "Water"),
+    ("stepLogs", "Шаги", "Steps"),
+    ("weightLogs", "Вес", "Weight"),
+    ("workouts", "Тренировки", "Workouts"),
+    ("exercises", "Упражнения", "Exercises"),
+    ("trainingGoals", "Цели тренировок", "Training goals"),
+    ("recoveryLogs", "Восстановление", "Recovery"),
+    ("illnessLogs", "Болезни", "Illness"),
+    ("financeLogs", "Финансы", "Finances"),
+    (
+        "archiveItems",
+        "Коллекция: книги, фильмы и другое",
+        "Collection: books, films and more",
+    ),
 ];
 
 const SKIPPED: [&str; 28] = [
@@ -87,57 +114,62 @@ const ORDER: [&str; 19] = [
     "note",
 ];
 
-fn label(key: &str) -> &str {
-    match key {
-        "title" | "name" => "Название",
-        "description" => "Описание",
-        "body" => "Текст",
-        "context" => "Проект",
-        "topic" => "Тема",
-        "time" => "Время",
-        "start" => "Начало",
-        "end" => "Конец",
-        "duration" => "Длительность, мин",
-        "done" => "Выполнено",
-        "status" => "Статус",
-        "pinned" => "Закреплено",
-        "mood" => "Настроение",
-        "energy" => "Энергия",
-        "stress" => "Стресс",
-        "note" => "Заметка",
-        "tags" => "Метки",
-        "hours" => "Часы",
-        "quality" => "Качество",
-        "calories" => "Ккал",
-        "protein" => "Белки, г",
-        "fat" => "Жиры, г",
-        "carbs" => "Углеводы, г",
-        "ml" => "Мл",
-        "count" => "Шагов",
-        "amount" => "Сумма",
-        "currency" => "Валюта",
-        "category" => "Категория",
-        "type" => "Тип",
-        "rating" => "Оценка",
-        "ratingMax" => "Из",
-        "review" => "Отзыв",
-        "genre" => "Жанр",
-        "kind" => "Вид",
-        "unit" => "Единица",
-        "focus" => "Фокус",
-        "baseline" => "Начало",
-        "current" => "Сейчас",
-        "target" => "Цель",
-        "weight" => "Вес",
-        other => other,
-    }
+fn label(key: &str, language: Language) -> &str {
+    let (russian, english) = match key {
+        "title" | "name" => ("Название", "Name"),
+        "description" => ("Описание", "Description"),
+        "body" => ("Текст", "Text"),
+        "context" => ("Проект", "Project"),
+        "topic" => ("Тема", "Topic"),
+        "time" => ("Время", "Time"),
+        "start" => ("Начало", "Start"),
+        "end" => ("Конец", "End"),
+        "duration" => ("Длительность, мин", "Duration, min"),
+        "done" => ("Выполнено", "Completed"),
+        "status" => ("Статус", "Status"),
+        "pinned" => ("Закреплено", "Pinned"),
+        "mood" => ("Настроение", "Mood"),
+        "energy" => ("Энергия", "Energy"),
+        "stress" => ("Стресс", "Stress"),
+        "note" => ("Заметка", "Note"),
+        "tags" => ("Метки", "Tags"),
+        "hours" => ("Часы", "Hours"),
+        "quality" => ("Качество", "Quality"),
+        "calories" => ("Ккал", "Calories"),
+        "protein" => ("Белки, г", "Protein, g"),
+        "fat" => ("Жиры, г", "Fat, g"),
+        "carbs" => ("Углеводы, г", "Carbs, g"),
+        "ml" => ("Мл", "Ml"),
+        "count" => ("Шагов", "Steps"),
+        "amount" => ("Сумма", "Amount"),
+        "currency" => ("Валюта", "Currency"),
+        "category" => ("Категория", "Category"),
+        "type" => ("Тип", "Type"),
+        "rating" => ("Оценка", "Rating"),
+        "ratingMax" => ("Из", "Out of"),
+        "review" => ("Отзыв", "Review"),
+        "genre" => ("Жанр", "Genre"),
+        "kind" => ("Вид", "Kind"),
+        "unit" => ("Единица", "Unit"),
+        "focus" => ("Фокус", "Focus"),
+        "baseline" => ("Начало", "Start"),
+        "current" => ("Сейчас", "Now"),
+        "target" => ("Цель", "Goal"),
+        "weight" => ("Вес", "Weight"),
+        "kg" => ("Вес, кг", "Weight, kg"),
+        "steps" => ("Шагов", "Steps"),
+        "until" => ("Выздоровление", "Recovered on"),
+        "url" => ("Ссылка", "Link"),
+        other => return other,
+    };
+    language.pick(russian, english)
 }
 
-fn status(value: &str) -> &str {
+fn status(value: &str, language: Language) -> &str {
     match value {
-        "planned" => "план",
-        "active" => "в работе",
-        "done" => "готово",
+        "planned" => language.pick("план", "planned"),
+        "active" => language.pick("в работе", "in progress"),
+        "done" => language.pick("готово", "done"),
         other => other,
     }
 }
@@ -151,11 +183,11 @@ fn clean(text: &str) -> String {
     }
 }
 
-fn value_text(value: &Value) -> Option<String> {
+fn value_text(value: &Value, language: Language) -> Option<String> {
     match value {
         Value::Null => None,
-        Value::Bool(true) => Some("да".into()),
-        Value::Bool(false) => Some("нет".into()),
+        Value::Bool(true) => Some(language.pick("да", "yes").into()),
+        Value::Bool(false) => Some(language.pick("нет", "no").into()),
         Value::Number(n) => Some(n.to_string()),
         Value::String(s) if s.trim().is_empty() || s.starts_with("data:") => None,
         Value::String(s) => Some(clean(s)),
@@ -209,7 +241,7 @@ fn in_period(day: &Option<String>, from: Option<&str>, to: Option<&str>) -> bool
     }
 }
 
-fn line(item: &Value, day: &Option<String>) -> Option<String> {
+fn line(item: &Value, day: &Option<String>, language: Language) -> Option<String> {
     let mut entries = item.as_object()?.iter().collect::<Vec<_>>();
     entries.sort_by_key(|(key, _)| ORDER.iter().position(|k| k == key).unwrap_or(ORDER.len()));
     if item.get("system").is_some_and(|v| !v.is_null()) {
@@ -221,18 +253,24 @@ fn line(item: &Value, day: &Option<String>) -> Option<String> {
             !SKIPPED.contains(&key.as_str()) && !key.starts_with('_') && !value.is_object()
         })
         .filter_map(|(key, value)| {
-            let text = if key == "status" {
-                value.as_str().map(status).map(str::to_string)
-            } else {
-                value_text(value)
+            let text = match value.as_str() {
+                Some(value) if key == "status" => Some(status(value, language).to_string()),
+                Some(NO_PROJECT) if key == "context" => Some(
+                    language
+                        .pick(NO_PROJECT, "Tasks without a project")
+                        .to_string(),
+                ),
+                _ => value_text(value, language),
             };
-            text.map(|text| format!("{}: {text}", label(key)))
+            text.map(|text| format!("{}: {text}", label(key, language)))
         })
         .collect::<Vec<_>>();
     if fields.is_empty() {
         return None;
     }
-    let mut head = day.clone().unwrap_or_else(|| "без даты".into());
+    let mut head = day
+        .clone()
+        .unwrap_or_else(|| language.pick("без даты", "no date").into());
     if item.get("at").is_some() {
         head = format!("{head} {}", moment(item));
     }
@@ -244,20 +282,25 @@ pub fn markdown(
     from: Option<&str>,
     to: Option<&str>,
     created: &str,
+    language: Language,
 ) -> (String, usize) {
     let period = match (from, to) {
-        (None, None) => "всё время".to_string(),
-        (Some(from), None) => format!("с {from}, включая запланированное"),
+        (None, None) => language.pick("всё время", "all time").to_string(),
+        (Some(from), None) => match language {
+            Language::Russian => format!("с {from}, включая запланированное"),
+            Language::English => format!("from {from}, including planned records"),
+        },
         (from, to) => format!(
             "{} — {}",
-            from.unwrap_or("начало записей"),
-            to.unwrap_or("запланированное")
+            from.unwrap_or(language.pick("начало записей", "first record")),
+            to.unwrap_or(language.pick("запланированное", "planned records"))
         ),
     };
     let mut sections = Vec::new();
     let mut summary = Vec::new();
     let mut total = 0;
-    for (collection, title) in SECTIONS {
+    for (collection, russian, english) in SECTIONS {
+        let title = language.pick(russian, english);
         let Some(items) = data[collection].as_array() else {
             continue;
         };
@@ -267,7 +310,7 @@ pub fn markdown(
             .filter(|(day, _)| in_period(day, from, to))
             .filter_map(|(day, item)| {
                 let sort = (day.clone().unwrap_or_default(), moment(item));
-                line(item, &day).map(|text| (sort, text))
+                line(item, &day, language).map(|text| (sort, text))
             })
             .collect::<Vec<_>>();
         if rows.is_empty() {
@@ -284,32 +327,55 @@ pub fn markdown(
                 .join("\n")
         ));
     }
-    let text = format!(
-        "# Выгрузка Orvim\n\nПериод: {period}. Создано: {created}. Записей: {total}.\n\n\
-         Это личные записи владельца из приложения Orvim: планы, расписание, мысли, здоровье, \
-         питание, тренировки и финансы. Даты в формате ГГГГ-ММ-ДД, время местное.\n\n\
-         Просьба к ИИ: оцени этот период целиком. Найди закономерности и связи между сном, \
-         самочувствием, питанием, нагрузкой и выполнением задач. Отметь, что улучшилось, что \
-         ухудшилось и что повторяется. Дай короткий итог и 3–5 конкретных рекомендаций. Опирайся \
-         только на эти данные и прямо пиши, где данных мало.\n\n## Сводка\n\n{}\n\n{}",
-        if summary.is_empty() {
-            "- Записей за период нет".to_string()
-        } else {
-            summary.join("\n")
-        },
-        sections.join("\n")
-    );
+    let summary = if summary.is_empty() {
+        language
+            .pick("- Записей за период нет", "- No records in this period")
+            .to_string()
+    } else {
+        summary.join("\n")
+    };
+    let sections = sections.join("\n");
+    let text = match language {
+        Language::Russian => format!(
+            "# Выгрузка Orvim\n\nПериод: {period}. Создано: {created}. Записей: {total}.\n\n\
+             Это личные записи владельца из приложения Orvim: планы, расписание, мысли, здоровье, \
+             питание, тренировки и финансы. Даты в формате ГГГГ-ММ-ДД, время местное.\n\n\
+             Просьба к ИИ: оцени этот период целиком. Найди закономерности и связи между сном, \
+             самочувствием, питанием, нагрузкой и выполнением задач. Отметь, что улучшилось, что \
+             ухудшилось и что повторяется. Дай короткий итог и 3–5 конкретных рекомендаций. Опирайся \
+             только на эти данные и прямо пиши, где данных мало.\n\n## Сводка\n\n{summary}\n\n{sections}"
+        ),
+        Language::English => format!(
+            "# Orvim export\n\nPeriod: {period}. Created: {created}. Records: {total}.\n\n\
+             These are the owner’s personal records from the Orvim app: plans, schedule, thoughts, \
+             health, nutrition, workouts and finances. Dates are YYYY-MM-DD, times are local, \
+             weights are in kilograms.\n\n\
+             Request to the AI: assess this period as a whole. Find patterns and links between \
+             sleep, wellbeing, nutrition, training load and completed tasks. Note what improved, \
+             what got worse and what keeps repeating. Give a short summary and 3–5 specific \
+             recommendations. Rely only on this data and say plainly where there is too little \
+             of it.\n\n## Summary\n\n{summary}\n\n{sections}"
+        ),
+    };
     (text, total)
 }
 
-pub fn archive(text: &str, password: &str, hint: Option<&str>) -> Result<Vec<u8>, String> {
+pub fn archive(
+    text: &str,
+    password: &str,
+    hint: Option<&str>,
+    language: Language,
+) -> Result<Vec<u8>, String> {
     if password.chars().count() < 12 || password.len() > 1024 {
         return Err("Пароль выгрузки: от 12 символов.".into());
     }
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
     if let Some(hint) = hint {
         writer
-            .set_comment(format!("Orvim. Подсказка к паролю: {hint}"))
+            .set_comment(format!(
+                "Orvim. {}: {hint}",
+                language.pick("Подсказка к паролю", "Password hint")
+            ))
             .map_err(|e| e.to_string())?;
     }
     let options = SimpleFileOptions::default()
@@ -355,6 +421,7 @@ mod tests {
             Some("2026-10-01"),
             Some("2026-12-31"),
             "2026-12-10",
+            Language::Russian,
         );
         assert!(text.contains("Период: 2026-10-01 — 2026-12-31"));
         assert!(text.contains("- без даты · Название: Позвонить маме"));
@@ -384,16 +451,64 @@ mod tests {
                 "{noise} must not leak into the export"
             );
         }
-        let (open_end, _) = markdown(&sample(), Some("2026-10-01"), None, "2026-12-10");
+        let (open_end, _) = markdown(
+            &sample(),
+            Some("2026-10-01"),
+            None,
+            "2026-12-10",
+            Language::Russian,
+        );
         assert!(open_end.contains("Период: с 2026-10-01, включая запланированное"));
         assert_eq!(total, 7);
     }
 
     #[test]
+    fn english_export_keeps_only_the_words_of_the_owner_in_russian() {
+        let own = [
+            "Позвонить маме",
+            "Сдать отчёт",
+            "Старое",
+            "Купить плитку",
+            "Работа",
+            "Ремонт",
+            "Гречка",
+            "спокойно работал",
+            "Книга",
+        ];
+        for (from, to) in [
+            (None, None),
+            (Some("2026-10-01"), None),
+            (None, Some("2026-12-31")),
+        ] {
+            let (mut text, total) = markdown(&sample(), from, to, "2026-12-10", Language::English);
+            assert!(text.contains(
+                "- no date · Name: Позвонить маме; Project: Tasks without a project; Completed: no"
+            ));
+            assert!(text.contains("Status: in progress") && text.contains("Calories: 220"));
+            assert_eq!(total, if from.is_some() { 7 } else { 8 });
+            for word in own {
+                text = text.replace(word, "");
+            }
+            let left = text
+                .lines()
+                .find(|line| line.chars().any(|c| ('А'..='я').contains(&c)));
+            assert_eq!(left, None, "Russian words in the English export");
+        }
+        let (empty, _) = markdown(&json!({}), None, None, "x", Language::English);
+        assert!(empty.contains("No records in this period"));
+    }
+
+    #[test]
     fn archive_is_aes_encrypted_and_opens_only_with_password() {
-        let (text, _) = markdown(&sample(), None, None, "2026-12-10");
-        assert!(archive(&text, "short", None).is_err());
-        let bytes = archive(&text, "correct horse battery", Some("лошадь")).unwrap();
+        let (text, _) = markdown(&sample(), None, None, "2026-12-10", Language::Russian);
+        assert!(archive(&text, "short", None, Language::Russian).is_err());
+        let bytes = archive(
+            &text,
+            "correct horse battery",
+            Some("лошадь"),
+            Language::Russian,
+        )
+        .unwrap();
         let raw = String::from_utf8_lossy(&bytes);
         assert!(
             !raw.contains("Позвонить") && !raw.contains("Гречка"),

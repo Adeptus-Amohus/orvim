@@ -5,7 +5,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath:
+      process.env.CHROME_PATH ||
+      "C:/Program Files/Google/Chrome/Application/chrome.exe",
   });
   try {
     const p = await browser.newPage({

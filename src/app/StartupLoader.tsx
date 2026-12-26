@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import first from "../assets/branding/orvim-spin-first.webp";
 import sheet from "../assets/branding/orvim-spin-sheet.webp";
 import smallSheet from "../assets/branding/orvim-spin-sheet-small.webp";
+import { interfaceLanguage } from "../features/workspace/interface-language.js";
 import "../styles/startup-spin.css";
 
 // A PC loads in a tenth of a second, so it gets a sheet that decodes faster.
@@ -11,7 +12,7 @@ const frames = new Image();
 frames.srcset = sheets;
 
 export default function StartupLoader() {
-  const english = navigator.language.toLowerCase().startsWith("en");
+  const english = interfaceLanguage() === "en";
   const [turning, setTurning] = useState(false);
 
   useEffect(() => {

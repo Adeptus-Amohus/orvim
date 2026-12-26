@@ -376,6 +376,11 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+/* Without the margins of the browser: the title stands as in other cards. */
+#life-os-workspace .training-plan .panel-head h3,
+#life-os-workspace .training-steps-title > h3 {
+  margin-block: 0;
+}
 #life-os-workspace .training-plan .panel-head h3 {
   margin-right: auto;
 }
@@ -412,6 +417,9 @@
   gap: 12px;
   padding: 16px 0;
   border-bottom: 1px solid var(--lo-hair);
+}
+#life-os-workspace .training-workout-row:last-child {
+  border-bottom: 0;
 }
 #life-os-workspace .training-workout-row .task-check {
   padding: 0;
@@ -852,6 +860,17 @@
   #life-os-workspace .training-workout-row {
     gap: 8px;
   }
+  /* The exercises take the whole card: under the name of the workout there is
+     no room for a weight and the repetitions side by side. */
+  #life-os-workspace .training-workout-row .training-workout-body {
+    margin-inline: -32px -44px;
+  }
+  #life-os-workspace
+    .training-workout-row
+    .training-workout-body
+    > :is(.aux-note, .training-workout-results) {
+    padding-left: 32px;
+  }
 }
 #life-os-workspace .training-day-navigation {
   display: flex;
@@ -859,6 +878,9 @@
   gap: 8px;
   margin-bottom: 12px;
   flex-wrap: wrap;
+}
+#life-os-workspace .training-day-controls:not([hidden]) {
+  display: contents;
 }
 #life-os-workspace .training-day-navigation input {
   max-width: 145px;
@@ -896,6 +918,9 @@
   margin-block: 12px;
   font-size: 12px;
   color: var(--lo-muted);
+}
+#life-os-workspace .workout-rest-setting > .training-timer-icon {
+  margin: 0;
 }
 #life-os-workspace .training-quick-heading .training-timer-icon {
   margin-left: auto;

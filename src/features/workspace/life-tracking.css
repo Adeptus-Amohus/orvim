@@ -90,8 +90,6 @@
 }
 #life-os-workspace .illness-note {
   display: block;
-  color: var(--lo-muted);
-  font-size: 13px;
 }
 
 #life-os-workspace .time-card {
@@ -111,6 +109,7 @@
   background: var(--lo-accent-soft);
 }
 #life-os-workspace .health-clock-caption {
+  margin-bottom: auto;
   color: var(--lo-muted);
   font-size: 11px;
 }

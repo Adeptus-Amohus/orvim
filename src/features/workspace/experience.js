@@ -330,7 +330,7 @@ export function installExperience(ctx) {
             make(
               "span",
               "",
-              item.name + " · " + ctx.decimal(item.calories) + " ккал",
+              item.name + " · " + ctx.shownCalories(item.calories),
             ),
           ),
         );
@@ -541,7 +541,7 @@ export function installExperience(ctx) {
         clock(item.occurredAt || item.loggedAt),
         item.name,
         lifeSettings(data).nutrition.calories
-          ? ctx.decimal(item.calories) + " " + ctx.translate("ккал", "kcal")
+          ? ctx.shownCalories(item.calories)
           : "Питание",
         () => ctx.editEntity("food", item),
       );

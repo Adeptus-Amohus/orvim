@@ -12,7 +12,7 @@ class HealthRationaleActivity: Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(40, 64, 40, 40) }
-    val russian = resources.configuration.locales[0].language == "ru"
+    val russian = !OrvimWidgetLanguage.english(this)
     layout.addView(TextView(this).apply { textSize = 22f; text = if(russian) "Orvim · данные здоровья" else "Orvim · health data" })
     layout.addView(TextView(this).apply {
       textSize = 16f; setPadding(0, 32, 0, 32)

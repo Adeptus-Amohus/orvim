@@ -327,7 +327,7 @@ export function installLifeTracking(ctx) {
         "aria-label",
         "Изменение веса: " +
           series.points
-            .map((p) => p.date + " — " + weightText(p.kg))
+            .map((p) => ctx.datedLabel(p.date) + " — " + weightText(p.kg))
             .join(", "),
       );
       const min = series.points.reduce((n, p) => Math.min(n, p.kg), Infinity),

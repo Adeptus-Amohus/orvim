@@ -12,7 +12,7 @@ Include the Orvim version, OS, installation method, minimal steps to reproduce t
 
 - The installed app encrypts SQLite and internal automatic backups with a device key. Portable backups use a separate password. Standard JSON and CSV exports, separately saved attachments, and browser preview data are unencrypted. [Encryption details (Russian)](docs/ENCRYPTION.md)
 - Windows protects credentials with DPAPI. Android uses the platform’s protected storage. These protections depend on a trustworthy operating system.
-- LAN sync requires pairing and encrypts the exchange. Enable it on a private network you trust and remove pairings you no longer need. The current sync implementation uses LAN and file transfers. [Sync and transfers](docs/SYNC_0_4.en.md)
+- LAN sync requires pairing and encrypts the exchange. Enable it on a private network you trust and remove pairings you no longer need. Devices sync over the local network only. [Sync between your devices](docs/SYNC_0_4.en.md)
 - Orvim treats AI responses and imports as untrusted data and validates changes. Review the preview when the app offers one before applying changes.
 - In-app updates require a trusted public key, a signed manifest, and package verification. The update manifest signature, Windows installer signature, and Android signing certificate serve different purposes.
 
@@ -20,4 +20,4 @@ Include the Orvim version, OS, installation method, minimal steps to reproduce t
 
 ## Supported versions
 
-Orvim is in development on the 0.4.x release line. There is no separate support schedule for older versions. See the [current release notes](docs/releases/0.4.48.en.md) for release-specific verification.
+Orvim is in development on the 0.4.x release line. There is no separate support schedule for older versions. See the [latest release](https://github.com/Adeptus-Amohus/orvim/releases/latest) for its notes and verification report.

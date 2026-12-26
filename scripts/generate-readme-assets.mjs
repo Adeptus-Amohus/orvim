@@ -16,12 +16,14 @@ const heroCopy = [
   {
     suffix: "",
     slogan: "Ordo vitae meae — the order of my life",
-    description: "The Orvim wordmark and original ivory ceramic app icon on a soft sage background.",
+    description:
+      "The Orvim wordmark and original ivory ceramic app icon on a soft sage background.",
   },
   {
     suffix: "-ru",
     slogan: "Ordo vitae meae — порядок моей жизни",
-    description: "Название Orvim и оригинальный керамический знак на светло-зелёном фоне.",
+    description:
+      "Название Orvim и оригинальный керамический знак на светло-зелёном фоне.",
   },
 ];
 
@@ -87,4 +89,6 @@ await fs.writeFile(
 `,
 );
 
-console.log("Generated desktop and mobile banners in both languages and interface.svg");
+console.log(
+  "Generated desktop and mobile banners in both languages and interface.svg",
+);

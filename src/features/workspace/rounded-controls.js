@@ -108,8 +108,11 @@ export function installRoundedControls(ctx) {
         ? source.dataset.rank || "—"
         : textOf(source);
     if (caption.textContent !== text) caption.textContent = text;
-    if (source.type === "color" && source.closest(".workflow-row")) {
-      trigger.classList.add("workflow-color-trigger");
+    if (source.type === "color") {
+      const swatchOnly = source.closest(".workflow-row");
+      trigger.classList.add(
+        swatchOnly ? "workflow-color-trigger" : "control-color-trigger",
+      );
       trigger.style.setProperty("--workflow-swatch", source.value);
     }
     if (source.matches(".project-stage-select,.project-priority-select")) {
@@ -381,7 +384,15 @@ export function installRoundedControls(ctx) {
           );
         day.disabled = !available(value);
         day.setAttribute("aria-pressed", String(draft === value));
-        day.setAttribute("aria-label", value);
+        day.setAttribute(
+          "aria-label",
+          dateFormat(
+            ctx.displayLocale(),
+            monthOnly
+              ? { month: "long", year: "numeric" }
+              : { day: "numeric", month: "long", year: "numeric" },
+          ).format(date),
+        );
         grid.append(day);
       }
     }
@@ -393,11 +404,27 @@ export function installRoundedControls(ctx) {
       else view.setMonth(view.getMonth() + offset);
       paint();
     };
+    const step = (offset, label) => {
+      const arrow = button("", () => move(offset), "button rounded-date-step");
+      arrow.dataset.step = String(offset);
+      arrow.setAttribute("aria-label", label);
+      return arrow;
+    };
     navigation.append(
-      button("‹", () => move(-1)),
+      step(
+        -1,
+        monthOnly
+          ? t("Предыдущий год", "Previous year")
+          : t("Предыдущий месяц", "Previous month"),
+      ),
       heading,
       year,
-      button("›", () => move(1)),
+      step(
+        1,
+        monthOnly
+          ? t("Следующий год", "Next year")
+          : t("Следующий месяц", "Next month"),
+      ),
     );
     // "27" is 2027. The days follow every digit, so leaving the field redraws
     // nothing and a press on a day right after typing is not lost.

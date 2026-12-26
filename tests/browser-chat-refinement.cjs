@@ -9,7 +9,11 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
   const errors = [];
   try {
     for (const width of [320, 390, 1280]) {
-      const page = await browser.newPage({ viewport: { width, height: 844 } });
+      const page = await browser.newPage({
+        viewport: { width, height: 844 },
+        // The question about sleep waits until six: it is day where the test runs.
+        timezoneId: new Date().getUTCHours() < 6 ? "Asia/Tokyo" : "UTC",
+      });
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(
         "http://127.0.0.1:5180/tests/browser-harness.html?mobile=1&ux22=1",

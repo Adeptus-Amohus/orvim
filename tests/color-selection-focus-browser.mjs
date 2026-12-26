@@ -1,9 +1,13 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const dir = (process.env.ORVIM_QA_ROOT || (await import("node:os")).tmpdir()) + "/color-freeze-qa",
+const dir =
+    (process.env.ORVIM_QA_ROOT || (await import("node:os")).tmpdir()) +
+    "/color-freeze-qa",
   b = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath:
+      process.env.CHROME_PATH ||
+      "C:/Program Files/Google/Chrome/Application/chrome.exe",
   }),
   p = await b.newPage({ viewport: { width: 1280, height: 950 } });
 try {
@@ -51,11 +55,9 @@ try {
       );
       results.push({ theme, tone, ...v });
     }
-    await p
-      .locator("#task-form .tone-field")
-      .screenshot({
-        path: dir + "/browser-selected-focused-" + theme + ".png",
-      });
+    await p.locator("#task-form .tone-field").screenshot({
+      path: dir + "/browser-selected-focused-" + theme + ".png",
+    });
   }
   assert.deepEqual(
     (await p.evaluate(() => window.testRuntime.snapshot())).data.tasks,
@@ -81,4 +83,3 @@ try {
 } finally {
   await b.close();
 }
-

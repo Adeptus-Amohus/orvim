@@ -108,6 +108,8 @@ export function installRefinements(ctx) {
     count = make("select"),
     hint = make("small", "aux-note");
   count.id = "wellbeing-daily-count";
+  // Its own name: the label around it also holds the hours below.
+  count.setAttribute("aria-label", "Самочувствие · раз в день");
   countLabel.append(make("span", "", "Самочувствие · раз в день"), count, hint);
   for (let n = 1; n <= 6; n++) {
     const option = make("option", "", String(n));

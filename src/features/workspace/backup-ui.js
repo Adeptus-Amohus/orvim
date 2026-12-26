@@ -28,7 +28,7 @@ export function installBackupSettings(ctx, panel, ui) {
     "Создать копию": "Create backup",
     Позже: "Later",
     "Сохранение отменено. Выгрузка не записана.":
-      "Saving cancelled. The export was not written.",
+      "Saving canceled. The export was not written.",
     "Сохранить копию": "Save a backup",
     "Открыть копию": "Open backup",
     "Введите пароль, затем проверьте содержимое копии перед восстановлением. До подтверждения данные не меняются.":
@@ -37,8 +37,8 @@ export function installBackupSettings(ctx, panel, ui) {
     "Выберите файл копии до 160 МБ.": "Choose a backup file up to 160 MB.",
     "Из файла JSON — с паролем или без":
       "From a JSON file — with or without a password",
-    "Все записи и изображения · с паролем":
-      "All records and images · password protected",
+    "Все записи и изображения, с паролем":
+      "All records and images, password protected",
     "Восстановить данные": "Restore data",
     "Из сохранённой копии с паролем": "From a password-protected backup",
     "Выбрать файл": "Choose file",
@@ -145,7 +145,8 @@ export function installBackupSettings(ctx, panel, ui) {
         ". " +
         (result.copies[0]
           ? "Последняя копия: " +
-            momentText(result.copies[0].at, ctx.displayLocale())
+            momentText(result.copies[0].at, ctx.displayLocale()) +
+            "."
           : "Копий пока нет.") +
         (services.mobile
           ? external.configured
@@ -470,7 +471,10 @@ export function installBackupSettings(ctx, panel, ui) {
             "exportAi",
             hint.value,
             password.value,
-            JSON.stringify({ from: periodStart(period.value) }),
+            JSON.stringify({
+              from: periodStart(period.value),
+              language: ctx.effectiveLanguage(),
+            }),
           );
           const saved = await services.saveAttachment(
             "Orvim-AI-" + dateKeyOf(new Date()) + ".zip",
@@ -670,14 +674,14 @@ export function installBackupSettings(ctx, panel, ui) {
     const when = at ? new Date(at).toLocaleDateString(ctx.displayLocale()) : "";
     lastBackup.textContent = at
       ? ctx.translate(
-          "Все записи и изображения · с паролем · последняя на этом устройстве: " +
+          "Все записи и изображения, с паролем. Последняя копия на этом устройстве: " +
             when,
-          "All records and images · password protected · last on this device: " +
+          "All records and images, password protected. Last backup on this device: " +
             when,
         )
       : ctx.translate(
-          "Все записи и изображения · с паролем · на этом устройстве ещё не создавалась",
-          "All records and images · password protected · none on this device yet",
+          "Все записи и изображения, с паролем. На этом устройстве копий ещё нет.",
+          "All records and images, password protected. No backups on this device yet.",
         );
   }
   showLastBackup();
@@ -690,7 +694,7 @@ export function installBackupSettings(ctx, panel, ui) {
   card.append(
     row(
       "Сохранить копию",
-      "Все записи и изображения · с паролем",
+      "Все записи и изображения, с паролем",
       saveProtected,
       "shield-check",
       lastBackup,

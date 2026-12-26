@@ -335,7 +335,9 @@ async function health() {
   await steps.locator(".close").click();
 
   await page
-    .locator("#life-training-view [aria-expanded]", { hasText: "целям" })
+    .locator("#life-training-view [aria-expanded]", {
+      hasText: "1 цель, достигнуто 0",
+    })
     .click();
   await page.locator(".training-goal-item > button").first().click();
   equal(

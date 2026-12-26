@@ -75,6 +75,7 @@
   border-radius: 7px;
   background: none;
   color: var(--lo-ink);
+  font-weight: 600;
   margin: 0;
 }
 #life-os-workspace .home-add-menu.opens-up {
@@ -626,8 +627,18 @@
   margin-top: 7px;
 }
 #life-os-workspace .lan-last-sync {
-  min-height: 16px;
   line-height: 16px;
+}
+#life-os-workspace .lan-last-sync:empty {
+  display: none;
+}
+#life-os-workspace .lan-manual > summary {
+  color: var(--lo-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+#life-os-workspace .lan-manual > .field {
+  margin: 10px 0 0;
 }
 #life-os-workspace .lan-status-box[data-mode="host"] .lan-status-dot,
 #life-os-workspace .lan-status-box[data-mode="client"] .lan-status-dot {
