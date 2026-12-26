@@ -41,23 +41,20 @@ const url = process.env.ORVIM_BENCH_URL || "http://127.0.0.1:5182";
           .evaluate((e) => e.complete && e.naturalWidth > 0),
         true,
       );
-      const before = await page
-        .locator(".startup-emblem")
-        .evaluate((e) => getComputedStyle(e).transform);
+      // The emblem stays still; only the bar under it shows progress.
+      const transform = (selector) =>
+        page.locator(selector).evaluate((e) => getComputedStyle(e).transform);
+      const before = await transform(".startup-progress span");
       await page.waitForTimeout(100);
-      assert.notEqual(
-        await page
-          .locator(".startup-emblem")
-          .evaluate((e) => getComputedStyle(e).transform),
-        before,
-      );
+      assert.notEqual(await transform(".startup-progress span"), before);
+      assert.equal(await transform(".startup-emblem"), "none");
       await page.screenshot({
         path: `.artifacts/performance/loading-${name}.png`,
       });
       await page.emulateMedia({ reducedMotion: "reduce" });
       assert.equal(
         await page
-          .locator(".startup-emblem")
+          .locator(".startup-progress span")
           .evaluate((e) => getComputedStyle(e).animationName),
         "none",
       );

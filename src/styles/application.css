@@ -34,8 +34,6 @@ button {
 }
 .startup-emblem {
   display: block;
-  animation: startup-turn 8s linear infinite;
-  will-change: transform;
 }
 .startup-progress {
   width: 160px;
@@ -60,11 +58,6 @@ button {
 [data-startup="dark"] .startup-progress {
   background: #2a3036;
 }
-@keyframes startup-turn {
-  to {
-    transform: rotate(1turn);
-  }
-}
 @keyframes startup-progress {
   from {
     transform: translateX(-100%);
@@ -74,7 +67,6 @@ button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .startup-emblem,
   .startup-progress span {
     animation: none;
     will-change: auto;

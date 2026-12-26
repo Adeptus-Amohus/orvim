@@ -122,9 +122,9 @@
 
 #life-os-workspace .brand,
 #life-os-workspace .mobile-brand {
-  background: #fff;
+  background: var(--lo-surface);
   border-radius: 11px;
-  border: 1px solid #e6e8ea;
+  border: 1px solid var(--lo-line);
   padding: 3px;
 }
 #life-os-workspace .brand .ceramic-emblem,

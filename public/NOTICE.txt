@@ -18,8 +18,9 @@ Bundled fonts:
   is preserved in src/assets/fonts/libron/COPYRIGHT.txt and LICENSE.txt.
 
 Notification and rest-timer WAV files are original synthesized project audio.
-The ceramic launcher artwork was prepared using image generation; vector
-sources and the recorded provenance are in src/assets/branding/README.md.
+The ceramic launcher artwork is rendered in Blender from calculated geometry,
+modelled on an earlier picture prepared using image generation; sources and
+the recorded provenance are in src/assets/branding/README.md.
 
 This notice does not relicense user data, imported covers, reference images
 or other third-party media. No third-party trademark rights are granted.
