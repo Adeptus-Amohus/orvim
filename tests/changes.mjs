@@ -8,6 +8,7 @@ import {
   mergeImport,
   proposedSnapshot,
   ratingParts,
+  storedCategory,
 } from "../src/features/workspace/changes.js";
 const module = ts
   .transpileModule(
@@ -58,6 +59,41 @@ const data = {
 };
 let snapshot = { data, covers: [] };
 check(ratingParts(4.5).join() === "1,1,1,1,0.5", "Half stars");
+for (const [kind, name, taken, stored] of [
+  ["archiveItems", "Films", ["Фильмы"], "Фильмы"],
+  ["archiveItems", "books", [], "Книги"],
+  ["archiveItems", "Films", ["Films", "Фильмы"], "Films"],
+  ["archiveItems", "Recipes", ["Фильмы"], "Recipes"],
+  ["archiveItems", "constructor", [], "constructor"],
+  ["financeLogs", "Food", ["Еда"], "Еда"],
+  ["financeLogs", "еда", ["Еда"], "Еда"],
+  ["financeLogs", "Taxi", ["Еда"], "Taxi"],
+])
+  check(
+    storedCategory(kind, name, taken) === stored,
+    `${kind}: ${name} is stored as ${stored}`,
+  );
+{
+  const { data: proposed } = proposedSnapshot(
+    {
+      data: { ...data, archiveCategories: ["Фильмы"], uiPreferences: {} },
+      covers: [],
+    },
+    [
+      {
+        operation: "upsert",
+        collection: "archiveItems",
+        id: null,
+        data: '{"name":"Dune","category":"Films","date":"2026-12-01"}',
+      },
+    ],
+  );
+  check(
+    proposed.archiveCategories.join() === "Фильмы" &&
+      proposed.archiveItems[0].category === "Фильмы",
+    "An English answer does not start a second collection of films",
+  );
+}
 let summary = financialSummary(
   [
     { date: "2026-10-05", currency: "KZT", type: "income", amount: 0.3 },

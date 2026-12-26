@@ -46,6 +46,7 @@ for (const file of [
   "interactions.test.mjs",
   "database-cover.test.mjs",
   "current-fixes.test.mjs",
+  "life-period.test.mjs",
   "life-statistics.test.mjs",
   "life-tracking.test.mjs",
   "import-review.test.mjs",

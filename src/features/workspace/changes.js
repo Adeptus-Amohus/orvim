@@ -20,6 +20,42 @@ export const editableCollections = [
   "exercises",
   "stepLogs",
 ];
+// The built-in lists are stored in Russian and shown translated, so an answer
+// or a file in English names the same collection, not a second one beside it.
+const englishNames = {
+  archiveItems: {
+    anime: "Аниме",
+    books: "Книги",
+    films: "Фильмы",
+    imported: "Импорт",
+    movies: "Фильмы",
+  },
+  financeLogs: {
+    food: "Еда",
+    gifts: "Подарки",
+    health: "Здоровье",
+    home: "Дом",
+    other: "Другое",
+    salary: "Зарплата",
+    shopping: "Покупки",
+    transport: "Транспорт",
+  },
+};
+/**
+ * The stored name for a written one; the person's own list comes first.
+ * @param {"archiveItems" | "financeLogs"} kind
+ * @param {any} name
+ * @param {string[]} taken
+ */
+export function storedCategory(kind, name, taken) {
+  const written = String(name ?? "").trim(),
+    key = written.toLocaleLowerCase("ru"),
+    names = englishNames[kind];
+  return (
+    taken.find((item) => item.toLocaleLowerCase("ru") === key) ||
+    (Object.hasOwn(names, key) ? names[key] : written)
+  );
+}
 const forbidden = new Set(["__proto__", "prototype", "constructor"]);
 export function safeObject(value) {
   if (!value || typeof value !== "object") return true;
@@ -211,6 +247,18 @@ export function proposedSnapshot(
     }
     if (change.collection === "financeLogs") record.note ??= "";
     const answer = JSON.parse(change.data);
+    if (answer.category && change.collection === "archiveItems")
+      record.category = storedCategory(
+        "archiveItems",
+        answer.category,
+        data.archiveCategories,
+      );
+    if (answer.category && change.collection === "financeLogs")
+      record.category = storedCategory(
+        "financeLogs",
+        answer.category,
+        (data.financeCategories || []).map((item) => item.name),
+      );
     // The card keeps a list of genres; the model names them in one line.
     if (change.collection === "archiveItems" && answer.genre !== undefined) {
       record.genres = [
@@ -653,6 +701,12 @@ export function mergeImport(snapshot, rows) {
       counts.conflicts++;
       continue;
     }
+    if (entry.kind === "archiveItems")
+      record.category = storedCategory(
+        "archiveItems",
+        record.category,
+        next.data.archiveCategories,
+      );
     record.id = previous?.id || next.data.nextId++;
     record.source.signature = signature(record);
     if (previous) {

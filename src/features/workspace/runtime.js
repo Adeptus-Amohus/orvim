@@ -171,6 +171,7 @@ export function mountWorkspace(root, initialDocument, services) {
     Фильмы: "Films",
     Книги: "Books",
     Аниме: "Anime",
+    Импорт: "Imported",
     "+ Событие": "+ Event",
     "+ Добавить задачу": "+ Add task",
     "+ Проект": "+ Project",
@@ -489,7 +490,8 @@ export function mountWorkspace(root, initialDocument, services) {
       ? translateLabel(project.name) || project.name
       : project.name;
   const collectionLabel = (name) =>
-    builtInCollections.includes(name) && effectiveLanguage() === "en"
+    [...builtInCollections, "Импорт"].includes(name) &&
+    effectiveLanguage() === "en"
       ? translations[name] || name
       : name;
   function translateLabel(value) {
@@ -6008,7 +6010,10 @@ export function mountWorkspace(root, initialDocument, services) {
       archiveCategories.some(
         (item) =>
           item !== editingCollection &&
-          item.toLocaleLowerCase("ru") === name.toLocaleLowerCase("ru"),
+          [item, collectionLabel(item)].some(
+            (taken) =>
+              taken.toLocaleLowerCase("ru") === name.toLocaleLowerCase("ru"),
+          ),
       )
     ) {
       $("#archive-category-error").textContent = name

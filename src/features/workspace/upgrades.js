@@ -1321,7 +1321,10 @@ export function installUpgrades(ctx) {
       categoryNames().some(
         (existing) =>
           existing !== editingCategoryName &&
-          existing.toLocaleLowerCase("ru") === name.toLocaleLowerCase("ru"),
+          [existing, categoryTitle(existing)].some(
+            (taken) =>
+              taken.toLocaleLowerCase("ru") === name.toLocaleLowerCase("ru"),
+          ),
       )
     ) {
       categoryError.textContent =

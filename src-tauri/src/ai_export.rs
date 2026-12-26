@@ -60,118 +60,108 @@ const SECTIONS: [(&str, &str, &str); 18] = [
     ),
 ];
 
-const SKIPPED: [&str; 28] = [
-    "workflowStatus",
-    "previousWorkflowStatus",
-    "system",
-    "nutritionBase",
-    "nutritionBasis",
-    "nutritionSource",
-    "id",
-    "date",
-    "at",
-    "occurredAt",
-    "updatedAt",
-    "createdAt",
-    "createdDate",
-    "personalDate",
-    "tone",
-    "color",
-    "coverUrl",
-    "coverQuery",
-    "coverId",
-    "cover",
-    "image",
-    "photo",
-    "accountKey",
-    "toAccountKey",
-    "order",
-    "position",
-    "sort",
-    "projectId",
+/// What the export tells about a record, in this order. The rest stays inside:
+/// identifiers, colours, files, sources and marks the app keeps for itself.
+const FIELDS: [(&str, &str, &str); 49] = [
+    ("title", "Название", "Name"),
+    ("name", "Название", "Name"),
+    ("creator", "Автор", "Creator"),
+    ("kind", "Вид", "Kind"),
+    ("type", "Тип", "Type"),
+    ("body", "Текст", "Text"),
+    ("description", "Описание", "Description"),
+    ("context", "Проект", "Project"),
+    ("topic", "Тема", "Topic"),
+    ("time", "Время", "Time"),
+    ("start", "Начало", "Start"),
+    ("end", "Конец", "End"),
+    ("duration", "Длительность, мин", "Duration, min"),
+    ("done", "Выполнено", "Completed"),
+    ("status", "Статус", "Status"),
+    ("priority", "Приоритет", "Priority"),
+    ("pinned", "Закреплено", "Pinned"),
+    ("mood", "Настроение", "Mood"),
+    ("energy", "Энергия", "Energy"),
+    ("stress", "Стресс", "Stress"),
+    ("tags", "Метки", "Tags"),
+    ("hours", "Часы", "Hours"),
+    ("quality", "Качество", "Quality"),
+    ("grams", "Порция, г", "Portion, g"),
+    ("calories", "Ккал", "Calories"),
+    ("protein", "Белки, г", "Protein, g"),
+    ("fat", "Жиры, г", "Fat, g"),
+    ("carbs", "Углеводы, г", "Carbs, g"),
+    ("ml", "Объём, мл", "Amount, ml"),
+    ("count", "Шагов", "Steps"),
+    ("steps", "Шагов", "Steps"),
+    ("kg", "Вес, кг", "Weight, kg"),
+    ("focus", "Фокус", "Focus"),
+    ("entries", "Упражнения", "Exercises"),
+    ("effort", "Сложность", "Effort"),
+    ("baseline", "Начальное значение", "Starting value"),
+    ("current", "Сейчас", "Now"),
+    ("target", "Цель", "Goal"),
+    ("amount", "Количество", "Amount"),
+    ("unit", "Единица", "Unit"),
+    ("currency", "Валюта", "Currency"),
+    ("category", "Категория", "Category"),
+    ("genre", "Жанр", "Genre"),
+    ("genres", "Жанры", "Genres"),
+    ("progress", "Прогресс", "Progress"),
+    ("rating", "Оценка", "Rating"),
+    ("review", "Отзыв", "Review"),
+    ("url", "Ссылка", "Link"),
+    ("note", "Заметка", "Note"),
 ];
 
-/// Readable field order; remaining fields follow alphabetically.
-const ORDER: [&str; 19] = [
-    "title",
-    "name",
-    "body",
-    "description",
-    "context",
-    "time",
-    "start",
-    "end",
-    "duration",
-    "done",
-    "status",
-    "mood",
-    "energy",
-    "stress",
-    "calories",
-    "protein",
-    "fat",
-    "carbs",
-    "note",
-];
-
-fn label(key: &str, language: Language) -> &str {
-    let (russian, english) = match key {
-        "title" | "name" => ("Название", "Name"),
-        "description" => ("Описание", "Description"),
-        "body" => ("Текст", "Text"),
-        "context" => ("Проект", "Project"),
-        "topic" => ("Тема", "Topic"),
-        "time" => ("Время", "Time"),
-        "start" => ("Начало", "Start"),
-        "end" => ("Конец", "End"),
-        "duration" => ("Длительность, мин", "Duration, min"),
-        "done" => ("Выполнено", "Completed"),
-        "status" => ("Статус", "Status"),
-        "pinned" => ("Закреплено", "Pinned"),
-        "mood" => ("Настроение", "Mood"),
-        "energy" => ("Энергия", "Energy"),
-        "stress" => ("Стресс", "Stress"),
-        "note" => ("Заметка", "Note"),
-        "tags" => ("Метки", "Tags"),
-        "hours" => ("Часы", "Hours"),
-        "quality" => ("Качество", "Quality"),
-        "calories" => ("Ккал", "Calories"),
-        "protein" => ("Белки, г", "Protein, g"),
-        "fat" => ("Жиры, г", "Fat, g"),
-        "carbs" => ("Углеводы, г", "Carbs, g"),
-        "ml" => ("Мл", "Ml"),
-        "count" => ("Шагов", "Steps"),
-        "amount" => ("Сумма", "Amount"),
-        "currency" => ("Валюта", "Currency"),
-        "category" => ("Категория", "Category"),
-        "type" => ("Тип", "Type"),
-        "rating" => ("Оценка", "Rating"),
-        "ratingMax" => ("Из", "Out of"),
-        "review" => ("Отзыв", "Review"),
-        "genre" => ("Жанр", "Genre"),
-        "kind" => ("Вид", "Kind"),
-        "unit" => ("Единица", "Unit"),
-        "focus" => ("Фокус", "Focus"),
-        "baseline" => ("Начало", "Start"),
-        "current" => ("Сейчас", "Now"),
-        "target" => ("Цель", "Goal"),
-        "weight" => ("Вес", "Weight"),
-        "kg" => ("Вес, кг", "Weight, kg"),
-        "steps" => ("Шагов", "Steps"),
-        "until" => ("Выздоровление", "Recovered on"),
-        "url" => ("Ссылка", "Link"),
-        other => return other,
+/// The app stores its own words in one language; the owner's words stay as written.
+fn stored<'a>(key: &str, value: &'a str, language: Language) -> &'a str {
+    let (russian, english) = match (key, value) {
+        ("status", "planned") => ("план", "planned"),
+        ("status", "active") => ("в работе", "in progress"),
+        ("status", "done") => ("готово", "done"),
+        ("type", "expense") => ("расход", "expense"),
+        ("type", "income") => ("доход", "income"),
+        ("type", "transfer") => ("перевод", "transfer"),
+        ("priority", "high") => ("высокий", "high"),
+        ("priority", "medium") => ("средний", "medium"),
+        ("priority", "low") => ("низкий", "low"),
+        ("kind", "book") => ("книга", "book"),
+        ("kind", "film") => ("фильм", "film"),
+        ("kind", "anime") => ("аниме", "anime"),
+        ("kind", "game") => ("игра", "game"),
+        ("kind", "material") => ("материал", "material"),
+        ("context", NO_PROJECT) => (NO_PROJECT, "Tasks without a project"),
+        ("category", "Еда") => (value, "Food"),
+        ("category", "Транспорт") => (value, "Transport"),
+        ("category", "Дом") => (value, "Home"),
+        ("category", "Здоровье") => (value, "Health"),
+        ("category", "Покупки") => (value, "Shopping"),
+        ("category", "Подарки") => (value, "Gifts"),
+        ("category", "Другое") => (value, "Other"),
+        ("category", "Зарплата") => (value, "Salary"),
+        ("category", "Начальный остаток") => (value, "Opening balance"),
+        ("category", "Фильмы") => (value, "Films"),
+        ("category", "Книги") => (value, "Books"),
+        ("category", "Аниме") => (value, "Anime"),
+        ("category", "Импорт") => (value, "Imported"),
+        ("tags", "Работа") => (value, "Work"),
+        ("tags", "Общение") => (value, "Social time"),
+        ("tags", "Боль") => (value, "Pain"),
+        ("tags", "Отдых") => (value, "Rest"),
+        ("unit", "раз") => (value, "reps"),
+        ("unit", "кг") => (value, "kg"),
+        ("unit", "км") => (value, "km"),
+        ("unit", "мин") => (value, "min"),
+        ("unit", "тренировок") => (value, "workouts"),
+        ("unit", "мг") => (value, "mg"),
+        ("unit", "мкг") => (value, "mcg"),
+        ("unit", "МЕ") => (value, "IU"),
+        ("unit", "г") => (value, "g"),
+        ("focus", "Тренировки") => (value, "Workouts"),
+        _ => return value,
     };
     language.pick(russian, english)
-}
-
-fn status(value: &str, language: Language) -> &str {
-    match value {
-        "planned" => language.pick("план", "planned"),
-        "active" => language.pick("в работе", "in progress"),
-        "done" => language.pick("готово", "done"),
-        other => other,
-    }
 }
 
 fn clean(text: &str) -> String {
@@ -183,27 +173,116 @@ fn clean(text: &str) -> String {
     }
 }
 
-fn value_text(value: &Value, language: Language) -> Option<String> {
+fn value_text(key: &str, value: &Value, language: Language) -> Option<String> {
     match value {
-        Value::Null => None,
         Value::Bool(true) => Some(language.pick("да", "yes").into()),
         Value::Bool(false) => Some(language.pick("нет", "no").into()),
         Value::Number(n) => Some(n.to_string()),
         Value::String(s) if s.trim().is_empty() || s.starts_with("data:") => None,
-        Value::String(s) => Some(clean(s)),
-        Value::Array(items) if items.is_empty() => None,
-        Value::Array(items) if items.iter().all(Value::is_string) => Some(clean(
-            &items
+        Value::String(s) => Some(clean(stored(key, s, language))),
+        Value::Array(items) => {
+            let words = items
                 .iter()
                 .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join(", "),
-        )),
-        Value::Object(map) if map.is_empty() => None,
-        other => {
-            let json = other.to_string();
-            (!json.contains("data:")).then(|| clean(&json).chars().take(500).collect())
+                .map(|item| stored(key, item, language))
+                .collect::<Vec<_>>();
+            (!words.is_empty()).then(|| clean(&words.join(", ")))
         }
+        _ => None,
+    }
+}
+
+/// "Жим лёжа (план 60 кг, подходов 3, факт 60 кг × 8, 62.5 кг × 6)"
+fn exercise(entry: &Value, language: Language) -> Option<String> {
+    let name = clean(entry["name"].as_str()?);
+    let unit = stored("unit", entry["unit"].as_str().unwrap_or_default(), language);
+    let measure = |value: &Value| value.is_number().then(|| format!("{value} {unit}"));
+    let mut parts = Vec::new();
+    if let Some(plan) = measure(&entry["plannedValue"]) {
+        parts.push(format!("{} {plan}", language.pick("план", "planned")));
+    }
+    if let Some(sets) = entry["sets"].as_u64().filter(|sets| *sets > 1) {
+        parts.push(format!("{} {sets}", language.pick("подходов", "sets")));
+    }
+    let results = match entry["setResults"].as_array() {
+        Some(sets) => sets
+            .iter()
+            .filter(|set| set["done"] == true)
+            .filter_map(|set| {
+                let value = measure(&set["value"])?;
+                Some(match set["reps"].as_u64() {
+                    Some(reps) => format!("{value} × {reps}"),
+                    None => value,
+                })
+            })
+            .collect::<Vec<_>>(),
+        None => measure(&entry["value"]).into_iter().collect(),
+    };
+    if !results.is_empty() {
+        let results = results.join(", ");
+        parts.push(format!("{} {results}", language.pick("факт", "result")));
+    } else if entry["done"] == false {
+        parts.push(language.pick("не выполнено", "not done").into());
+    }
+    if let Some(effort) = entry["effort"].as_u64() {
+        let of = language.pick("из", "of");
+        parts.push(format!(
+            "{} {effort} {of} 5",
+            language.pick("сложность", "effort")
+        ));
+    }
+    Some(if parts.is_empty() {
+        name
+    } else {
+        format!("{name} ({})", parts.join(", "))
+    })
+}
+
+/// "4.5 из 5", "120 из 340"
+fn share(value: &Value, whole: &Value, language: Language) -> Option<String> {
+    value.is_number().then(|| {
+        if whole.is_number() {
+            format!("{value} {} {whole}", language.pick("из", "of"))
+        } else {
+            value.to_string()
+        }
+    })
+}
+
+/// A field of a record in words, or nothing when it says nothing.
+fn field(collection: &str, key: &str, item: &Value, language: Language) -> Option<String> {
+    let value = &item[key];
+    match (collection, key) {
+        // Thoughts belong to no project; the stored word says nothing.
+        ("thoughts", "context") => None,
+        ("trainingGoals", "title" | "kind") => None,
+        (_, "priority") if value == "none" => None,
+        (_, "pinned") if value == false => None,
+        (_, "rating") => share(
+            value,
+            item.get("ratingMax").unwrap_or(&Value::from(5)),
+            language,
+        ),
+        (_, "effort") => share(value, &Value::from(5), language),
+        (_, "progress") if value["current"].as_u64().is_none_or(|n| n == 0) => None,
+        (_, "progress") => share(&value["current"], &value["total"], language),
+        // A stage named by the owner; the built-in ones read as for tasks.
+        ("archiveItems", "status")
+            if value
+                .as_str()
+                .is_some_and(|status| status.starts_with("status-")) =>
+        {
+            value_text(key, &item["statusPhase"], language)
+        }
+        ("workouts", "entries") => {
+            let rows = value
+                .as_array()?
+                .iter()
+                .filter_map(|entry| exercise(entry, language))
+                .collect::<Vec<_>>();
+            (!rows.is_empty()).then(|| rows.join(", "))
+        }
+        _ => value_text(key, value, language),
     }
 }
 
@@ -231,42 +310,62 @@ fn moment(item: &Value) -> String {
         .unwrap_or_default()
 }
 
-fn in_period(day: &Option<String>, from: Option<&str>, to: Option<&str>) -> bool {
-    match day {
-        // Undated records (projects, goals, tasks without a date) are context.
-        None => true,
-        Some(day) => {
-            from.is_none_or(|from| day.as_str() >= from) && to.is_none_or(|to| day.as_str() <= to)
-        }
-    }
+fn in_period(
+    collection: &str,
+    item: &Value,
+    day: &Option<String>,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> bool {
+    // Undated records (projects, goals, tasks without a date) are context.
+    let Some(day) = day.as_deref() else {
+        return true;
+    };
+    // An illness belongs to every day it lasted, not only to the first one.
+    let last = match collection {
+        "illnessLogs" => item["until"].as_str(),
+        _ => Some(day),
+    };
+    from.is_none_or(|from| last.is_none_or(|last| last >= from)) && to.is_none_or(|to| day <= to)
 }
 
-fn line(item: &Value, day: &Option<String>, language: Language) -> Option<String> {
-    let mut entries = item.as_object()?.iter().collect::<Vec<_>>();
-    entries.sort_by_key(|(key, _)| ORDER.iter().position(|k| k == key).unwrap_or(ORDER.len()));
+fn line(
+    collection: &str,
+    item: &Value,
+    day: &Option<String>,
+    language: Language,
+) -> Option<String> {
     if item.get("system").is_some_and(|v| !v.is_null()) {
         return None;
     }
-    let fields = entries
-        .into_iter()
-        .filter(|(key, value)| {
-            !SKIPPED.contains(&key.as_str()) && !key.starts_with('_') && !value.is_object()
-        })
-        .filter_map(|(key, value)| {
-            let text = match value.as_str() {
-                Some(value) if key == "status" => Some(status(value, language).to_string()),
-                Some(NO_PROJECT) if key == "context" => Some(
-                    language
-                        .pick(NO_PROJECT, "Tasks without a project")
-                        .to_string(),
-                ),
-                _ => value_text(value, language),
+    let mut fields = FIELDS
+        .iter()
+        .filter_map(|(key, russian, english)| {
+            let text = field(collection, key, item, language)?;
+            let label = match (collection, *key) {
+                ("financeLogs", "amount") => language.pick("Сумма", "Amount"),
+                _ => language.pick(russian, english),
             };
-            text.map(|text| format!("{}: {text}", label(key, language)))
+            Some(format!("{label}: {text}"))
         })
         .collect::<Vec<_>>();
-    if fields.is_empty() {
+    if fields.is_empty() && collection != "illnessLogs" {
         return None;
+    }
+    // The days a record lasts: a goal has a deadline, an illness its last day.
+    let last = match collection {
+        "trainingGoals" => Some(language.pick("Срок", "Deadline")),
+        "illnessLogs" => Some(language.pick("Последний день", "Last day")),
+        _ => None,
+    };
+    if let (Some(label), Some(until)) = (last, item["until"].as_str().filter(|s| !s.is_empty())) {
+        fields.push(format!("{label}: {until}"));
+    } else if collection == "illnessLogs" {
+        fields.push(
+            language
+                .pick("Последний день: не указан", "Last day: not set")
+                .into(),
+        );
     }
     let mut head = day
         .clone()
@@ -307,10 +406,10 @@ pub fn markdown(
         let mut rows = items
             .iter()
             .map(|item| (day(item), item))
-            .filter(|(day, _)| in_period(day, from, to))
+            .filter(|(day, item)| in_period(collection, item, day, from, to))
             .filter_map(|(day, item)| {
                 let sort = (day.clone().unwrap_or_default(), moment(item));
-                line(item, &day, language).map(|text| (sort, text))
+                line(collection, item, &day, language).map(|text| (sort, text))
             })
             .collect::<Vec<_>>();
         if rows.is_empty() {
@@ -412,6 +511,123 @@ mod tests {
             "projects": [{"id": 6, "name": "Ремонт", "tone": "sun"}, {"id": 9, "name": "Задачи без проекта", "system": "unassigned"}],
             "taskTemplates": [{"id": 7, "title": "Шаблон"}]
         })
+    }
+
+    /// Records with the words and marks the app keeps for itself.
+    fn detailed() -> Value {
+        json!({
+            "tasks": [{"id": 1, "title": "Отчёт", "context": "Работа", "date": "2026-11-02", "priority": "high"}],
+            "thoughts": [{"id": 2, "title": "Идея", "body": "Идея", "context": "Личное", "date": "2026-11-02", "titleAuto": true, "pinned": false}],
+            "checkins": [{"at": 1_793_600_000_000_i64, "mood": 4, "energy": 3, "stress": 2, "note": "", "tags": ["Работа", "Боль", "Дача"]}],
+            "stepLogs": [{"date": "2026-11-02", "count": 8000, "source": "health-connect", "origins": ["com.example.steps"], "dayStartMinutes": 0}],
+            "workouts": [{
+                "id": 3, "name": "Ноги", "date": "2026-11-02", "time": "18:00", "duration": 50, "done": true, "effort": 4,
+                "trainingKey": "secret-key", "goalKeys": ["secret-goal"],
+                "entries": [
+                    {"exerciseKey": "a", "name": "Приседания", "unit": "раз", "plannedValue": 12, "value": 12, "done": true},
+                    {"exerciseKey": "b", "name": "Жим", "unit": "кг", "plannedValue": 60, "sets": 3, "value": 62.5, "done": false, "setResults": [
+                        {"value": 60, "reps": 8, "done": true}, {"value": 62.5, "reps": 6, "done": true}, {"value": null, "done": false}
+                    ]},
+                    {"exerciseKey": "c", "name": "Бег", "unit": "км", "plannedValue": 5, "value": null, "done": false}
+                ]
+            }],
+            "trainingGoals": [{"id": 4, "name": "Приседать 20 раз", "title": "Приседать 20 раз", "kind": "result", "calculation": "latest", "focus": "Тренировки", "unit": "тренировок", "baseline": 8, "current": 14, "target": 20, "from": "2026-10-01", "until": "2026-12-31", "goalKey": "secret-goal", "history": []}],
+            "illnessLogs": [
+                {"id": 5, "date": "2026-10-29", "until": "2026-11-01", "note": ""},
+                {"id": 6, "date": "2026-10-01", "until": "2026-10-03", "note": ""},
+                {"id": 7, "date": "2026-10-30", "until": null, "note": ""}
+            ],
+            "financeLogs": [
+                {"id": 8, "date": "2026-11-02", "type": "expense", "amount": 900, "currency": "KZT", "category": "Еда", "note": "", "accountKey": "secret-account"},
+                {"id": 9, "date": "2026-11-02", "type": "income", "amount": 5000, "currency": "KZT", "category": "Начальный остаток", "note": "", "openingCredit": true},
+                {"id": 10, "date": "2026-11-02", "type": "expense", "amount": 100, "currency": "KZT", "category": "Дача", "note": ""}
+            ],
+            "archiveItems": [
+                {"id": 11, "name": "Маяк", "category": "Книги", "kind": "book", "date": "2026-11-02", "status": "status-3", "statusPhase": "active", "rating": 4.5, "ratingMax": 5, "genres": ["Роман"], "progress": {"current": 120, "total": 340}},
+                {"id": 12, "name": "Путь", "category": "Импорт", "date": "2026-11-02", "rating": null, "ratingMax": 5, "progress": {"current": 0, "total": null}}
+            ]
+        })
+    }
+
+    #[test]
+    fn records_read_as_sentences_without_the_marks_of_the_app() {
+        let export = |language| {
+            markdown(
+                &detailed(),
+                Some("2026-11-01"),
+                Some("2026-11-30"),
+                "x",
+                language,
+            )
+            .0
+        };
+        let russian = export(Language::Russian);
+        for expected in [
+            "Название: Отчёт; Проект: Работа; Приоритет: высокий",
+            "Название: Идея; Текст: Идея\n",
+            "Метки: Работа, Боль, Дача",
+            "Сложность: 4 из 5",
+            "Упражнения: Приседания (план 12 раз, факт 12 раз), Жим (план 60 кг, подходов 3, факт 60 кг × 8, 62.5 кг × 6), Бег (план 5 км, не выполнено)",
+            "Начальное значение: 8; Сейчас: 14; Цель: 20; Единица: тренировок; Срок: 2026-12-31",
+            "- 2026-10-29 · Последний день: 2026-11-01",
+            "- 2026-10-30 · Последний день: не указан",
+            "Тип: расход; Сумма: 900; Валюта: KZT; Категория: Еда",
+            "Название: Маяк; Вид: книга; Статус: в работе; Категория: Книги; Жанры: Роман; Прогресс: 120 из 340; Оценка: 4.5 из 5",
+            "Название: Путь; Категория: Импорт\n",
+        ] {
+            assert!(russian.contains(expected), "{expected}\n{russian}");
+        }
+        assert!(!russian.contains("2026-10-01"), "the illness ended before");
+        let mut english = export(Language::English);
+        for expected in [
+            "Priority: high",
+            "Tags: Work, Pain, Дача",
+            "Effort: 4 of 5",
+            "Exercises: Приседания (planned 12 reps, result 12 reps), Жим (planned 60 kg, sets 3, result 60 kg × 8, 62.5 kg × 6), Бег (planned 5 km, not done)",
+            "Focus: Workouts; Starting value: 8; Now: 14; Goal: 20; Unit: workouts; Deadline: 2026-12-31",
+            "Last day: 2026-11-01",
+            "Last day: not set",
+            "Type: expense; Amount: 900; Currency: KZT; Category: Food",
+            "Category: Opening balance",
+            "Kind: book; Status: in progress; Category: Books",
+            "Progress: 120 of 340; Rating: 4.5 of 5",
+            "Category: Imported",
+        ] {
+            assert!(english.contains(expected), "{expected}\n{english}");
+        }
+        for text in [&russian, &english] {
+            for inner in [
+                "secret",
+                "Key",
+                "health-connect",
+                "com.example",
+                "{",
+                "[",
+                "null",
+            ] {
+                assert!(!text.contains(inner), "{inner} must stay inside\n{text}");
+            }
+        }
+        for own in [
+            "Отчёт",
+            "Работа",
+            "Идея",
+            "Дача",
+            "Ноги",
+            "Приседания",
+            "Приседать 20 раз",
+            "Жим",
+            "Бег",
+            "Маяк",
+            "Роман",
+            "Путь",
+        ] {
+            english = english.replace(own, "");
+        }
+        assert!(
+            !english.chars().any(|c| ('А'..='я').contains(&c)),
+            "Russian words in the English export\n{english}"
+        );
     }
 
     #[test]

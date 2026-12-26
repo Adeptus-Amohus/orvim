@@ -30,6 +30,8 @@ import {
   validStatsRange,
 } from "./life-statistics.js";
 
+const creationRequest =
+  /^\s*(?:добав|созда|запланир|запиш|занес|внес|add|create|schedule|log|record)/iu;
 // This is a local suggestion only. Nothing is attached until the user chooses it.
 export function suggestAssistantContext(
   data,
@@ -55,8 +57,7 @@ export function suggestAssistantContext(
   const lifeRequest =
     /(?:шаг|step|трениров|workout|статист|сводк|summary|statistics|как.*(?:день|недел)|калораж)/iu.test(
       prompt,
-    ) &&
-    !/^\s*(?:добав|созда|запланир|запиш|add|create|schedule)/iu.test(prompt);
+    ) && !creationRequest.test(prompt);
   if (lifeRequest && !selection?.lifeData?.includes("*")) {
     const specific = [];
     if (/шаг|step/iu.test(prompt)) specific.push("stepLogs");
@@ -848,8 +849,14 @@ export function installAssistant(ctx, ui) {
     const prompt = $("#ai-prompt").value.trim();
     return manualPeriod?.prompt === prompt ? manualPeriod.range : undefined;
   }
+  // Counted from the same personal day as the records that are sent.
+  const requestPeriod = (prompt) =>
+    analyzeLifePeriod(
+      prompt,
+      new Date(personalDay(Date.now(), ctx.extraState) + "T12:00:00"),
+    );
   function renderPeriod() {
-    const analysis = analyzeLifePeriod($("#ai-prompt").value),
+    const analysis = requestPeriod($("#ai-prompt").value),
       override = selectedPeriod(),
       period = override === undefined ? analysis.period : override;
     periodRow.hidden =
@@ -1866,10 +1873,14 @@ export function installAssistant(ctx, ui) {
     const prompt = $("#ai-prompt").value.trim();
     if (!prompt || busy) return;
     saveDraft();
-    const analysis = analyzeLifePeriod(prompt),
-      override = selectedPeriod();
+    const analysis = requestPeriod(prompt),
+      override = selectedPeriod(),
+      // A date limits only Life records: without them there is nothing to limit.
+      limiting = ["lifeData", ...lifeCollections].some(
+        (kind) => selection()[kind]?.length,
+      );
     if (
-      (override === undefined && analysis.issue) ||
+      (override === undefined && analysis.issue && limiting) ||
       (override && !validStatsRange(override.from, override.until))
     ) {
       renderPeriod();
