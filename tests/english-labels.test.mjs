@@ -81,8 +81,9 @@ for (const [source, expected] of [
   ["Сон: 52%. Открыть цель", "Сон: 52%. Open goal"],
   ["К цели: +5 раз", "To goal: +5 reps"],
   ["Удалить категорию: Сон", "Delete category: Сон"],
-  ["Различается: Окончание", "Differs: End time"],
-  ["Новая запись · Настройки данных · Сон", "New entry · Data settings · Сон"],
+  // The name of a field and of a record come in the words of the interface.
+  ["Различается: Hours of sleep", "Differs: Hours of sleep"],
+  ["Новая запись · Счета · Сон", "New entry · Accounts · Сон"],
   ["Версия 0.4.60 · установлена", "Version 0.4.60 · installed"],
   [
     "Доступна версия 0.4.65. Откройте страницу выпуска для ручной установки. Автоматический канал ещё не подключён.",

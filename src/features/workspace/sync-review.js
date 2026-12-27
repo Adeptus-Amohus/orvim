@@ -1,4 +1,7 @@
 import { comparisonWords } from "./english-labels.js";
+import { personalProject } from "./changes.js";
+import { numberFormat } from "./formatters.js";
+import { recordField, recordHeading, recordWords } from "./record-words.js";
 import { clockText } from "./regional-format.js";
 
 const collections = [
@@ -45,6 +48,10 @@ const labels = {
   weightLogs: "Вес тела",
   illnessLogs: "Болезнь и восстановление",
   nutrientLogs: "Витамины и минералы",
+  "@categories": "Коллекции",
+  "@financeCategories": "Категории финансов",
+  "@financeAccounts": "Счета",
+  "@financeBudgets": "Бюджеты",
 };
 function clean(row) {
   if (!row) return null;
@@ -56,48 +63,6 @@ function clean(row) {
       .sort(([a], [b]) => a.localeCompare(b)),
   );
 }
-const fieldLabels = {
-  title: "Название",
-  name: "Название",
-  description: "Описание",
-  body: "Текст",
-  date: "Дата",
-  time: "Время",
-  start: "Начало",
-  end: "Окончание",
-  done: "Выполнено",
-  context: "Проект / область",
-  status: "Статус",
-  note: "Заметка",
-  review: "Отзыв",
-  rating: "Оценка",
-  category: "Категория",
-  amount: "Сумма",
-  currency: "Валюта",
-  hours: "Часы сна",
-  quality: "Качество",
-  mood: "Настроение",
-  energy: "Энергия",
-  stress: "Стресс",
-  pinned: "Закреплено",
-  calories: "Калории",
-  protein: "Белки",
-  fat: "Жиры",
-  carbs: "Углеводы",
-  ml: "Вода, мл",
-  duration: "Длительность, мин",
-  count: "Количество шагов",
-  entries: "Упражнения и результаты",
-  kg: "Вес, кг",
-  until: "Выздоровление",
-  unit: "Единица",
-  nutrientKey: "Вещество",
-  goalKeys: "Связанные цели",
-  tone: "Цвет",
-  url: "Ссылка",
-  createdDate: "Дата создания",
-  workflowStatus: "Этап",
-};
 const settingLabels = {
   foodTarget: "Дневная цель калорий",
   waterTarget: "Дневная цель воды",
@@ -156,36 +121,178 @@ export function syncWords(ctx, text) {
       .join(""),
   );
 }
-function readable(ctx, row, change) {
-  if (change.collection === "@settings")
-    return syncWords(
-      ctx,
-      syncConflictValue(
-        {
-          collection: change.collection,
-          uid: change.key.slice("@settings/".length),
-        },
-        row.value,
+const settingText = (ctx, uid, value) =>
+  syncWords(
+    ctx,
+    syncConflictValue({ collection: "@settings", uid }, value).replace(
+      /^\d+(?= )/,
+      (amount) => numberFormat(ctx.displayLocale()).format(Number(amount)),
+    ),
+  );
+/** A setting line by line: "Начало дня: 05:00", or one line under its name. */
+function settingWords(ctx, uid, value) {
+  return settingText(ctx, uid, value)
+    .split(" · ")
+    .map((line, order) => {
+      const [label, ...rest] = line.split(": ");
+      return rest.length
+        ? { id: label, order, label, value: rest.join(": ") }
+        : {
+            id: uid,
+            order,
+            label: syncWords(ctx, settingLabels[uid] || uid),
+            value: line,
+          };
+    });
+}
+/** The same fields of both versions; what differs comes first. */
+function comparedWords(ctx, change) {
+  const told = ["before", "after"].map((side) => {
+    const row = change[side];
+    if (!row) return new Map();
+    const words =
+      change.collection === "@settings"
+        ? settingWords(ctx, change.key.slice("@settings/".length), row.value)
+        : recordWords(
+            ctx,
+            change.collection,
+            row,
+            change.sources?.[side] || ctx.snapshotData(),
+          );
+    return new Map(words.map((line) => [line.id, line]));
+  });
+  return [...new Map([...told[0], ...told[1]]).values()]
+    .map(({ id, order, label }) => {
+      const [before, after] = told.map((lines) => lines.get(id)?.value || "");
+      return {
+        order,
+        label,
+        before,
+        after,
+        differs: Boolean(change.before && change.after && before !== after),
+      };
+    })
+    .sort((a, b) => Number(b.differs) - Number(a.differs) || a.order - b.order);
+}
+const changeHeading = (ctx, change) =>
+  (change.collection === "@settings"
+    ? syncWords(ctx, change.title)
+    : recordHeading(ctx, change.collection, change.before || change.after)) ||
+  change.title;
+/** What the devices disagree about, in the words of the interface. */
+export function conflictWords(ctx, conflict, data = ctx.snapshotData()) {
+  const { collection, uid, field } = conflict,
+    both = [conflict.kept, conflict.alternative],
+    told = (title, name, values) => ({
+      title,
+      field: name,
+      values: values.map((value) => value || syncWords(ctx, "Не задано")),
+    });
+  if (collection === "@settings")
+    return told(
+      syncWords(ctx, syncConflictTitle(conflict)),
+      "",
+      both.map((value) => settingText(ctx, uid, value)),
+    );
+  const section = syncWords(ctx, labels[collection] || "Запись"),
+    // Sleep, steps and check-ins are known by their moment, not by a key.
+    [, moment] = /^natural-\w+-"?([^"]+)"?$/.exec(uid) || [],
+    // Collections, accounts and budgets travel whole, records field by field.
+    whole = collection.startsWith("@") && !field.startsWith("_"),
+    rows = both.map((value) =>
+      collection === "@categories"
+        ? { name: uid, config: value }
+        : whole
+          ? value
+          : null,
+    ),
+    row = whole
+      ? rows.find(Boolean)
+      : (data[collection] || []).find((item) => item._syncId === uid) ||
+        (moment &&
+          (collection === "checkins"
+            ? { at: Number(moment) }
+            : { date: moment })),
+    name =
+      conflict.title && conflict.title !== collection
+        ? conflict.title
+        : row
+          ? recordHeading(ctx, collection, row)
+          : "",
+    title = [section, name].filter(Boolean).join(" · ");
+  if (field === "_deleted")
+    return told(
+      title,
+      ctx.translate("Удаление", "Deletion"),
+      both.map((deleted) =>
+        deleted
+          ? ctx.translate("Запись удалена", "Entry deleted")
+          : ctx.translate("Запись сохранена", "Entry kept"),
       ),
     );
-  return Object.entries(clean(row))
-    .map(
-      ([key, value]) =>
-        syncWords(ctx, fieldLabels[key] || key) +
-        ": " +
-        (typeof value === "boolean"
-          ? syncWords(ctx, value ? "Да" : "Нет")
-          : typeof value === "object"
-            ? JSON.stringify(value)
-            : String(value ?? "—")),
-    )
-    .join("\n");
+  if (field === "_cover")
+    return told(
+      title,
+      ctx.translate("Обложка", "Cover"),
+      both.map((cover) => cover || ctx.translate("Без обложки", "No cover")),
+    );
+  if (field === "_projectRef")
+    return told(
+      title,
+      ctx.translate("Проект", "Project"),
+      both.map((project) =>
+        recordHeading(
+          ctx,
+          "projects",
+          (data.projects || []).find((item) => item._syncId === project) || {
+            system: "unassigned",
+            name: personalProject,
+          },
+        ),
+      ),
+    );
+  if (whole)
+    return told(
+      title,
+      "",
+      rows.map(
+        (item) =>
+          item &&
+          recordWords(ctx, collection, item, data)
+            .map((line) => line.label + ": " + line.value)
+            .join(" · "),
+      ),
+    );
+  const fields = both.map((value) =>
+    recordField(ctx, collection, field, value, row || {}, data),
+  );
+  return told(
+    title,
+    fields[0].label,
+    fields.map((line) => line.value),
+  );
 }
-/** A setting is told in the app's words, a value of a record stays as typed. */
-export const conflictText = (ctx, conflict, value) =>
-  conflict.collection === "@settings" || value == null
-    ? syncWords(ctx, syncConflictValue(conflict, value))
-    : syncConflictValue(conflict, value);
+/** A value to choose from; a cover is chosen by its picture. */
+export function conflictValue(ctx, value) {
+  const picture = /^data:image\//.test(value),
+    node = ctx.make(
+      picture ? "img" : "span",
+      picture ? "sync-review-cover" : "",
+      picture ? "" : value,
+    );
+  if (picture) {
+    node.src = value;
+    node.alt = ctx.translate("Обложка", "Cover");
+  } else node.dataset.userContent = "true";
+  return node;
+}
+/** The name the app gave a device follows the language, an own one does not. */
+export const deviceName = (ctx, name) =>
+  ({
+    Телефон: ctx.translate("Телефон", "Phone"),
+    ПК: ctx.translate("ПК", "PC"),
+    "Orvim · ПК": ctx.translate("Orvim · ПК", "Orvim · PC"),
+  })[name] || name;
 export function syncDifferences(local, incoming, conflicts = []) {
   const changes = [],
     conflictsOf = new Map();
@@ -205,9 +312,11 @@ export function syncDifferences(local, incoming, conflicts = []) {
     changes.push({
       key,
       collection,
-      label: labels[collection] || "Настройки данных",
+      label: labels[collection],
       before,
       after,
+      // Where the names of accounts, projects and stages come from.
+      sources: { before: local.data, after: incoming.data },
       title:
         title ||
         before?.title ||
@@ -275,6 +384,23 @@ export function syncDifferences(local, incoming, conflicts = []) {
       b = value(incoming);
     for (const key of new Set([...a.keys(), ...b.keys()]))
       compare(collection, a.get(key), b.get(key), key, key);
+  }
+  for (const [collection, field, key] of [
+    ["@financeAccounts", "financeAccounts", (row) => row.key],
+    [
+      "@financeBudgets",
+      "financeBudgets",
+      (row) => row.currency + ":" + row.category,
+    ],
+  ]) {
+    const [a, b] = [local, incoming].map(
+      (doc) =>
+        new Map(
+          (doc.data.uiPreferences?.[field] || []).map((row) => [key(row), row]),
+        ),
+    );
+    for (const uid of new Set([...a.keys(), ...b.keys()]))
+      compare(collection, a.get(uid), b.get(uid), uid);
   }
   return changes;
 }
@@ -355,13 +481,7 @@ export function installSyncReview(ctx, ui) {
         heading = make(
           "h3",
           "",
-          change.type +
-            " · " +
-            change.label +
-            " · " +
-            (change.collection === "@settings"
-              ? syncWords(ctx, change.title)
-              : change.title),
+          [change.type, change.label, changeHeading(ctx, change)].join(" · "),
         ),
         choice = make("label", "sync-review-choice"),
         checkbox = make("input");
@@ -375,8 +495,7 @@ export function installSyncReview(ctx, ui) {
           "small",
           "",
           "Источник: " +
-            (value.source?.[change.key] ||
-              value.hostName ||
+            (deviceName(ctx, value.source?.[change.key] || value.hostName) ||
               "другое устройство"),
         ),
         choice,
@@ -445,56 +564,64 @@ export function installSyncReview(ctx, ui) {
             "Новый проект отклонён вместе с его новыми задачами.";
         }
       };
-      const columns = make("div", "sync-review-columns");
-      for (const [title, row] of [
-        ["На этом устройстве", change.before],
-        [
-          value.transport === "file" ? "Из файла" : "После принятия",
-          change.after,
-        ],
+      const columns = make("div", "sync-review-columns"),
+        lines = comparedWords(ctx, change);
+      for (const [side, title] of [
+        ["before", "На этом устройстве"],
+        ["after", value.transport === "file" ? "Из файла" : "После принятия"],
       ]) {
         const column = make("div"),
-          text = make(
-            "pre",
-            "",
-            row
-              ? readable(ctx, row, change)
-              : syncWords(ctx, "Запись отсутствует"),
-          );
-        text.dataset.userContent = "true";
-        column.append(make("strong", "", title), text);
+          version = make("div", "sync-review-version");
+        version.dataset.userContent = "true";
+        for (const line of lines) {
+          if (!line[side] && !line.differs) continue;
+          const text = make("p", line.differs ? "is-different" : "");
+          text.append(make("span", "", line.label + ": "));
+          if (/^#[0-9a-f]{6}$/i.test(line[side])) {
+            const color = make("i", "sync-review-color");
+            color.style.backgroundColor = line[side];
+            color.setAttribute("role", "img");
+            color.setAttribute("aria-label", line[side]);
+            text.append(color);
+          } else text.append(line[side] || "—");
+          version.append(text);
+        }
+        if (!change[side])
+          version.append(make("p", "", syncWords(ctx, "Запись отсутствует")));
+        column.append(make("strong", "", title), version);
         columns.append(column);
       }
       item.append(columns);
+      if (change.before && change.after && !lines.some((line) => line.differs))
+        item.append(
+          make(
+            "p",
+            "aux-note",
+            "Содержание одинаковое. Отличаются только служебные отметки программы.",
+          ),
+        );
       for (const conflict of value.transport === "file"
         ? []
         : change.conflicts) {
-        const box = make("div", "lan-conflict");
+        const box = make("div", "lan-conflict"),
+          words = conflictWords(ctx, conflict);
         box.append(
           make(
             "strong",
             "",
-            conflict.collection === "@settings"
-              ? syncConflictTitle(conflict)
-              : "Различается: " +
-                  (fieldLabels[conflict.field] || conflict.field),
+            words.field ? "Различается: " + words.field : words.title,
           ),
         );
-        for (const [alternative, value] of [
-          [false, conflict.kept],
-          [true, conflict.alternative],
-        ]) {
-          const choice = make("div", "lan-conflict-choice"),
-            preview = make("span", "", conflictText(ctx, conflict, value));
-          preview.dataset.userContent = "true";
+        for (const [index, text] of words.values.entries()) {
+          const choice = make("div", "lan-conflict-choice");
           choice.append(
-            preview,
+            conflictValue(ctx, text),
             action("Использовать это значение", () =>
               window.dispatchEvent(
                 new CustomEvent("life-os:lan-action", {
                   detail: {
                     operation: "resolve",
-                    args: { id: conflict.id, alternative },
+                    args: { id: conflict.id, alternative: index === 1 },
                   },
                 }),
               ),

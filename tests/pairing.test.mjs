@@ -33,4 +33,34 @@ const changes = syncDifferences(
   { data: { foodTarget: 2600, waterTarget: 2000, financeCurrency: "KZT" } },
 );
 assert.equal(changes[0].title, "Дневная цель калорий");
-console.log("Pairing validation and readable sync settings: 15 checks passed.");
+// Accounts and budgets travel too: a file that differs only in them is not
+// "the same data", and its choice belongs to the person.
+const money = (accounts, budgets) => ({
+  data: {
+    uiPreferences: { financeAccounts: accounts, financeBudgets: budgets },
+  },
+});
+const cash = { key: "cash", name: "Наличные", currency: "KZT" },
+  food = { category: "Еда", currency: "KZT", limit: 60000 };
+assert.deepEqual(
+  syncDifferences(
+    money([cash], [food]),
+    money(
+      [
+        { ...cash, name: "Кошелёк" },
+        { ...cash, key: "card" },
+      ],
+      [{ ...food, limit: 75000 }],
+    ),
+  ).map((change) => [change.key, change.label, change.type]),
+  [
+    ["@financeAccounts/cash", "Счета", "Изменение"],
+    ["@financeAccounts/card", "Счета", "Новая запись"],
+    ["@financeBudgets/KZT:Еда", "Бюджеты", "Изменение"],
+  ],
+);
+assert.equal(
+  syncDifferences(money([cash], [food]), money([cash], [food])).length,
+  0,
+);
+console.log("Pairing validation and readable sync settings: 17 checks passed.");

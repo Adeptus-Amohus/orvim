@@ -30,6 +30,20 @@ const sameContents = (left: WorkspaceSnapshot, right: WorkspaceSnapshot) =>
   ) &&
   JSON.stringify(sorted(left.data)) === JSON.stringify(sorted(right.data));
 
+/** The journal knows devices by their keys, people by their names. */
+const deviceNames = (
+  source: Record<string, string> | undefined,
+  { id, peers = [] }: Record<string, any>,
+) =>
+  Object.fromEntries(
+    Object.entries(source || {}).map(([key, device]) => [
+      key,
+      device === id
+        ? "это устройство"
+        : peers.find((peer: any) => peer.id === device)?.name,
+    ]),
+  );
+
 /** The native journal never writes the workspace SQLite file. All incoming data
  * goes through the same revision queue as local editing, before receipt ack. */
 export function startLanSync(
@@ -306,7 +320,7 @@ export function startLanSync(
             receipt: response.receipt,
             fingerprint,
             changes,
-            source: response.comparison?.source,
+            source: deviceNames(response.comparison?.source, cached),
             hostName: cached.hostName,
             transport: "lan",
           };

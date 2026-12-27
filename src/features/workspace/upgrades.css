@@ -1014,12 +1014,38 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.sync-review-columns pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-size: 12px;
-  max-height: 180px;
+.sync-review-version {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+/* Only a long text scrolls, so no field of a record is out of sight. */
+.sync-review-version p {
+  max-height: 200px;
+  margin: 0 0 4px;
   overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.sync-review-version span {
+  color: var(--lo-muted);
+}
+/* What differs stands first and in bold, the rest is there for context. */
+.sync-review-version .is-different {
+  font-weight: 650;
+}
+.sync-review-color {
+  display: inline-block;
+  width: 28px;
+  height: 12px;
+  border-radius: 6px;
+  vertical-align: -1px;
+}
+.sync-review-cover {
+  width: auto;
+  max-width: 100%;
+  height: 96px;
+  border-radius: 8px;
 }
 .sync-review-choice {
   display: flex;

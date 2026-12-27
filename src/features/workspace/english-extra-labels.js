@@ -523,6 +523,9 @@ export const englishExtraLabels = {
   "Валюта финансов": "Finance currency",
   "Настройка приложения": "App setting",
   "другое устройство": "other device",
+  "это устройство": "this device",
+  "Содержание одинаковое. Отличаются только служебные отметки программы.":
+    "The contents are the same. Only the app’s internal marks differ.",
   "На этом устройстве": "On this device",
   "Из файла": "From the file",
   "После принятия": "After accepting",

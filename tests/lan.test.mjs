@@ -172,6 +172,7 @@ const services = {
             ],
           },
         },
+        comparison: { source: { "tasks/90": "phone-key" } },
         receipt: "receipt-" + exchanges,
         conflicts: [],
         syncedAt: Date.now(),
@@ -187,7 +188,7 @@ const services = {
       code: "12345678",
       expires: Date.now() + 300000,
       conflicts: 0,
-      peers: [],
+      peers: [{ id: "phone-key", name: "Телефон Анны" }],
     };
   },
 };
@@ -292,6 +293,10 @@ try {
     $("#lan-code").value === "12345678",
     "Pairing code only accepts eight digits",
   );
+  let shown;
+  w.addEventListener("life-os:lan-status", (event) => {
+    shown = event.detail.review || shown;
+  });
   dispose = startLanSync(runtime, services, services);
   await wait();
   click("#lan-host-start");
@@ -305,6 +310,10 @@ try {
     "Incoming data waits for review before mutation",
   );
   check(acks === 0, "Unreviewed document is not acknowledged");
+  check(
+    shown.source["tasks/90"] === "Телефон Анны",
+    "The other device is called by its name, not by its key",
+  );
   w.dispatchEvent(
     new w.CustomEvent("life-os:lan-action", {
       detail: { operation: "review", args: { rejected: [] } },

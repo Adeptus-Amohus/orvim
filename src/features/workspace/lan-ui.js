@@ -1,8 +1,8 @@
 import {
+  conflictValue,
+  conflictWords,
+  deviceName,
   installSyncReview,
-  conflictText,
-  syncConflictTitle,
-  syncWords,
 } from "./sync-review.js";
 import { parsePairingLink } from "./pairing.js";
 import { localClock } from "./regional-format.js";
@@ -374,13 +374,13 @@ export function installLanSettings(ctx, panel, ui) {
       devices.replaceChildren();
       for (const device of detail.devices) {
         const b = action(
-          device.name + " · " + device.address,
+          deviceName(ctx, device.name) + " · " + device.address,
           () => {
             address.value = device.address;
             expectedId = device.id;
             selected.textContent =
               "Выбран ПК: " +
-              device.name +
+              deviceName(ctx, device.name) +
               " · " +
               device.id +
               ". Сравните идентификатор на ПК и введите его код.";
@@ -433,7 +433,7 @@ export function installLanSettings(ctx, panel, ui) {
     );
     for (const peer of state.peers || []) {
       const row = make("div", "lan-peer"),
-        label = make("span", "", peer.name);
+        label = make("span", "", deviceName(ctx, peer.name));
       label.dataset.userContent = "";
       row.append(
         label,
@@ -445,7 +445,7 @@ export function installLanSettings(ctx, panel, ui) {
       );
       peers.append(row);
     }
-    remote.textContent = [state.hostName, state.address]
+    remote.textContent = [deviceName(ctx, state.hostName), state.address]
       .filter(Boolean)
       .join(" · ");
     if (document.activeElement !== newAddress)
@@ -462,33 +462,27 @@ export function installLanSettings(ctx, panel, ui) {
       );
       for (const conflict of state.conflicts) {
         const row = make("div", "lan-conflict"),
-          name = syncConflictTitle(conflict),
+          words = conflictWords(ctx, conflict),
           title = make(
             "strong",
             "",
-            name === conflict.title && conflict.collection !== "@settings"
-              ? name
-              : syncWords(ctx, name),
+            [words.title, words.field].filter(Boolean).join(" · "),
           );
         title.dataset.userContent = "";
         row.append(title);
-        for (const [alternative, value] of [
-          [false, conflict.kept],
-          [true, conflict.alternative],
-        ]) {
-          const choice = make("div", "lan-conflict-choice"),
-            text = make("span", "", conflictText(ctx, conflict, value));
-          text.dataset.userContent = "";
-          const label =
-            conflict.field === "_deleted"
-              ? value === true
-                ? "Удалить запись"
-                : "Сохранить запись"
-              : alternative
-                ? "Выбрать другую"
-                : "Оставить эту версию";
+        for (const [index, text] of words.values.entries()) {
+          const alternative = index === 1,
+            choice = make("div", "lan-conflict-choice"),
+            label =
+              conflict.field === "_deleted"
+                ? (alternative ? conflict.alternative : conflict.kept) === true
+                  ? "Удалить запись"
+                  : "Сохранить запись"
+                : alternative
+                  ? "Выбрать другую"
+                  : "Оставить эту версию";
           choice.append(
-            text,
+            conflictValue(ctx, text),
             action(
               label,
               () => emit("resolve", { id: conflict.id, alternative }),

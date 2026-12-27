@@ -1,9 +1,11 @@
+// The settings do not offer this card since 0.4.56. The code behind it stays, so
+// the card is shown here and the whole way of a file is checked.
 const assert = require("node:assert/strict");
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 (async () => {
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    executablePath: process.env.CHROME_PATH || undefined,
   });
   let checks = 0;
   const errors = [];
@@ -74,9 +76,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
         .first()
         .click();
       await page.locator('[data-settings-tab="data"]').click();
-      await page
-        .locator(".file-transfer-card")
-        .evaluate((e) => (e.closest("details").open = true));
+      await page.locator(".file-transfer-card").evaluate((e) => {
+        e.closest("details").open = true;
+        e.hidden = false;
+      });
       await page.locator("#file-transfer-export").click();
       const fields = page.locator("#file-transfer-dialog input");
       await fields.nth(0).fill("Orvim transfer test");
@@ -233,7 +236,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
       checks++;
       assert.match(
         await page.locator(".lan-conflicts").innerText(),
-        /2600 ккал в день/,
+        /2\s600 ккал в день/,
       );
       checks++;
       assert.match(
@@ -251,9 +254,6 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
           .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
       );
       checks++;
-      await page.screenshot({
-        path: ".artifacts/usb-029-conflict-" + width + ".png",
-      });
       await page.close();
     }
     assert.deepEqual(errors, []);

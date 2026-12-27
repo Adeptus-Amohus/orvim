@@ -355,24 +355,21 @@ export const comparisonWords = {
   Конфликт: "Conflict",
   Изменение: "Change",
   Удаление: "Deletion",
-  "Настройки данных": "Data settings",
   "Мой учёт": "My tracking",
   Шаблоны: "Templates",
   "Витамины и минералы": "Vitamins and minerals",
-  Окончание: "End time",
-  "Проект / область": "Project / area",
-  "Упражнения и результаты": "Exercises and results",
-  Выздоровление: "Recovery date",
-  Вещество: "Nutrient",
-  Ссылка: "Link",
+  Коллекции: "Collections",
+  "Категории финансов": "Finance categories",
+  Счета: "Accounts",
+  Бюджеты: "Budgets",
   "Не задано": "No value",
   "Запись отсутствует": "No record",
-  "Дата создания": "Created",
   "Начало дня": "Day starts at",
   "вкл.": "on",
   "выкл.": "off",
   Витамины: "Vitamins",
   Вес: "Weight",
+  Болезнь: "Illness",
   "Целей веществ": "Nutrient goals",
 };
 /** "11.02.2026" inside a message as "Feb 11, 2026". @param {string} text */
@@ -645,12 +642,7 @@ export function translateAdditionalLabel(value, translate) {
       (_, transfer, size) =>
         `Choose a ${transfer ? "transfer " : ""}file up to ${size} MB.`,
     ],
-    // Device comparison: the title at the end belongs to the person, unless it
-    // is a setting of the app itself.
-    [
-      /^(Конфликт|Изменение|Удаление|Новая запись) · (Настройки данных) · (Дневная цель калорий|Дневная цель воды|Валюта финансов|Мой учёт)$/,
-      (_, ...words) => words.slice(0, 3).map(compared).join(" · "),
-    ],
+    // Device comparison: the title at the end is already in its own words.
     [
       /^(Конфликт|Изменение|Удаление|Новая запись) · ([^·]+) · (.+)$/s,
       (_, change, section, title) =>

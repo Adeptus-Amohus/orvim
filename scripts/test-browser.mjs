@@ -66,6 +66,8 @@ try {
     "file-window-browser",
     "entry-draft-browser",
     "assistant-proposal-browser",
+    "device-comparison-browser",
+    "browser-file-transfer",
     "unknown-pointer-browser",
     "page-scroll-browser",
     "narrow-phone-browser",

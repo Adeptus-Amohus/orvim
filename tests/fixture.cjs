@@ -39,6 +39,7 @@ module.exports = function fixture() {
     "workout-batch",
     "training",
     "thoughts",
+    "record-words",
     "sync-review",
     "pairing",
     "file-transfer-ui",
