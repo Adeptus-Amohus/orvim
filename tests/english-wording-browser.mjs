@@ -229,6 +229,12 @@ async function wholePhrases(page, words) {
     window.testRuntime.applyRemote(snapshot);
   });
   const plain = (text) => text.replace(/\s/g, " ");
+  await goTo(page, "home");
+  await page.locator("#week-toggle").click();
+  assert.match(
+    plain(await page.locator("#period-title").innerText()),
+    words.week,
+  );
   await goTo(page, "life");
   await page.locator("#life-checkin-open").click();
   assert.match(
@@ -351,6 +357,7 @@ async function englishPhrases() {
     average: "1,992 calories a day · 1 day logged",
     day: /: mood 4\.0, sleep 7\.5 h$/,
     replace: /^Replace “[ -~]+” with$/,
+    week: /^[A-Z][a-z]{2} \d+ – [A-Z][a-z]{2} \d+$/,
   });
   await page.close();
 }
@@ -380,6 +387,7 @@ async function russian() {
         average: "1 992 ккал в день · 1 день с записями",
         day: /: настроение 4,0, сон 7,5 ч$/,
         replace: /^Заменить «[^»]+» на$/,
+        week: /^\d+ [а-я]+\.? — \d+ [а-я]+\.?$/,
       });
     }
     await page.close();

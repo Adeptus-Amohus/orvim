@@ -530,9 +530,9 @@ export function installLifeTracking(ctx) {
       const line = make("div", "life-tracking-row");
       line.append(
         action(
-          ctx.shortDate(row.date) +
-            " — " +
-            (row.until ? ctx.shortDate(row.until) : "ещё болею"),
+          row.until
+            ? ctx.dayRange(ctx.shortDate(row.date), ctx.shortDate(row.until))
+            : ctx.shortDate(row.date) + " — ещё болею",
           () => {
             sickDetails.open = true;
             editingIllness = row.id;

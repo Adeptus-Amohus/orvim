@@ -65,10 +65,10 @@ export function installStepHistory(ctx, host, onSelect) {
       month: "short",
       year: "numeric",
     });
-    period.textContent =
-      format.format(new Date(nodes[0].dataset.stepDay + "T12:00:00")) +
-      " — " +
-      format.format(new Date(nodes.at(-1).dataset.stepDay + "T12:00:00"));
+    period.textContent = ctx.dayRange(
+      format.format(new Date(nodes[0].dataset.stepDay + "T12:00:00")),
+      format.format(new Date(nodes.at(-1).dataset.stepDay + "T12:00:00")),
+    );
   }
   function alignSelection() {
     const node = buttons().find(

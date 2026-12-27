@@ -1439,6 +1439,9 @@ export function mountWorkspace(root, initialDocument, services) {
     (key.slice(0, 4) === todayKey.slice(0, 4)
       ? ""
       : (effectiveLanguage() === "en" ? ", " : " ") + key.slice(0, 4));
+  // «8 февр. — 14 февр.», but "Feb 8 – Feb 14": English ranges take a short dash.
+  const dayRange = (from, to) =>
+    from + (effectiveLanguage() === "en" ? " – " : " — ") + to;
   const builtInTemplates = [
     {
       name: "Подготовка к поездке",
@@ -3640,9 +3643,7 @@ export function mountWorkspace(root, initialDocument, services) {
         "",
         L("Неделя", "Week") +
           " · " +
-          shortDate(days[0]) +
-          " — " +
-          shortDate(days[6]),
+          dayRange(shortDate(days[0]), shortDate(days[6])),
       ),
     );
     const sick = action(
@@ -7098,15 +7099,7 @@ export function mountWorkspace(root, initialDocument, services) {
       (item) => !item.done && taskDay(item) >= start && taskDay(item) < end,
     ).length;
     $("#period-title").textContent = week
-      ? dateFormatter({
-          day: "numeric",
-          month: "short",
-        }).format(parseDate(start)) +
-        " — " +
-        dateFormatter({
-          day: "numeric",
-          month: "short",
-        }).format(parseDate(shiftDate(end, -1)))
+      ? dayRange(shortDate(start), shortDate(shiftDate(end, -1)))
       : dateFormatter({
           month: "long",
           year: "numeric",
@@ -9285,6 +9278,7 @@ export function mountWorkspace(root, initialDocument, services) {
     effectiveLanguage,
     displayLocale,
     datedLabel,
+    dayRange,
     decimal,
     shownCalories,
     collectionLabel,

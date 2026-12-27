@@ -208,6 +208,7 @@ const dom = new JSDOM(source, {
       translate: (ru) => ru,
       displayLocale: () => "ru-RU",
       shortDate: (day) => day,
+      dayRange: (from, to) => from + " — " + to,
     };
     const data = [
       { date: "2026-10-15", count: 6000 },

@@ -14,11 +14,12 @@ const ok = (value, message) => {
   checks++;
 };
 
-async function open(width, height, touch) {
-  const context = await browser.newContext({
+async function open(width, height, touch, dense) {
+  const context = await (dense || browser).newContext({
     viewport: { width, height },
     hasTouch: touch,
     isMobile: touch,
+    deviceScaleFactor: dense ? 2.5 : 1,
   });
   const page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
@@ -428,6 +429,49 @@ try {
     await phone.locator('input[name="mood"]:checked').inputValue(),
     "4",
   );
+
+  // The arrow of a fold does not touch the first letter. Chromium shrinks the gap
+  // on a really dense screen, an emulated one does not show it.
+  const dense = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || undefined,
+    args: ["--force-device-scale-factor=2.5"],
+  });
+  try {
+    const page = await open(360, 780, true, dense);
+    await go(page, "life");
+    await page.locator('[data-life-tab="food"]:visible').first().click();
+    const folds = await page.evaluate(() =>
+      [...document.querySelectorAll("#life-os-workspace summary")]
+        .filter(
+          (row) =>
+            row.checkVisibility() &&
+            getComputedStyle(row).display === "list-item",
+        )
+        .map((row) => {
+          const text = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+          while (text.nextNode() && !text.currentNode.data.trim());
+          const letter = document.createRange(),
+            at = text.currentNode.data.search(/\S/),
+            { fontSize, paddingLeft } = getComputedStyle(row);
+          letter.setStart(text.currentNode, at);
+          letter.setEnd(text.currentNode, at + 1);
+          return {
+            text: row.textContent.trim(),
+            start:
+              (letter.getBoundingClientRect().left -
+                row.getBoundingClientRect().left -
+                parseFloat(paddingLeft)) /
+              parseFloat(fontSize),
+          };
+        }),
+    );
+    ok(folds.length > 0, "folds found");
+    // The arrow itself takes two thirds of a letter.
+    for (const { text, start } of folds)
+      ok(start > 0.95, `«${text}» starts at ${start.toFixed(2)} em`);
+  } finally {
+    await dense.close();
+  }
 
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ passed: true, checks }));

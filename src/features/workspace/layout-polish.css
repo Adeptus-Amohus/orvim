@@ -869,6 +869,14 @@
   }
 }
 
+/* Chromium counts the gap after the arrow of a fold in dots of the screen: on a
+   dense one the arrow all but touches the first letter. */
+@media (min-resolution: 1.5dppx) {
+  #life-os-workspace summary::first-letter {
+    margin-inline-start: 0.2em;
+  }
+}
+
 /* The buttons of a tall window stay in view, its fields scroll away under them.
    Phones have had the same footer in usability.css. */
 @media (min-width: 721px) {

@@ -1231,9 +1231,7 @@ export function installTraining(ctx) {
         ctx.translate("Занятий в расписании: ", "Sessions in schedule: ") +
         dates.length +
         " · " +
-        ctx.shortDate(dates[0]) +
-        " — " +
-        ctx.shortDate(dates.at(-1));
+        ctx.dayRange(ctx.shortDate(dates[0]), ctx.shortDate(dates.at(-1)));
     } catch (error) {
       repeatPreview.textContent = ctx.translate(
         String(error.message),
@@ -3253,9 +3251,7 @@ export function installTraining(ctx) {
             " · " +
             group.count +
             " · " +
-            ctx.shortDate(group.from) +
-            " — " +
-            ctx.shortDate(group.until),
+            ctx.dayRange(ctx.shortDate(group.from), ctx.shortDate(group.until)),
         ),
       );
       option.value = key;

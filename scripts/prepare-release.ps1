@@ -90,5 +90,6 @@ try {
 } finally { Remove-Item Env:ORVIM_UPDATE_PRIVATE_KEY_FILE }
 Remove-Item -LiteralPath "$Stage/orvim-updates.unsigned.json"
 $sums = Get-ChildItem -LiteralPath $Stage -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
-[IO.File]::WriteAllLines("$Stage/SHA256SUMS.txt", $sums)
+# sha256sum reads a carriage return as a part of the file name.
+[IO.File]::WriteAllText("$Stage/SHA256SUMS.txt", ($sums -join "`n") + "`n")
 Get-ChildItem $Stage | Select-Object Name, Length
