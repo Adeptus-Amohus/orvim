@@ -160,10 +160,14 @@ const translations = {
     feedback_github_btn:
       'Report a bug on GitHub <span aria-hidden="true">↗</span>',
     feedback_youtube_btn: 'YouTube Channel <span aria-hidden="true">↗</span>',
+    feedback_support_btn: 'Support Orvim <span aria-hidden="true">↗</span>',
+    feedback_support_note:
+      "Orvim is free. Support is voluntary and does not unlock anything extra. Donations are handled by Boosty, which asks you to sign in.",
     feedback_email_note:
       'Email for feedback and questions: <a href="mailto:a.baimurzinov1@gmail.com">a.baimurzinov1@gmail.com</a>',
     feedback_github_note:
       "A GitHub account is required to submit an issue. Do not attach personal logs or data files.",
+    footer_support: 'Support <span aria-hidden="true">↗</span>',
     footer_privacy: "Site Privacy",
     footer_safety: "Safety and Liability",
     dialog_aria: "Enlarged interface screenshot",

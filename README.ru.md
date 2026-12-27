@@ -28,6 +28,7 @@
   <a href="docs/INSTALLATION.md">Установка и первый запуск</a> &nbsp; / &nbsp;
   <a href="https://adeptus-amohus.github.io/orvim/?lang=ru">Сайт Orvim</a> &nbsp; / &nbsp;
   <a href="https://www.youtube.com/@orvimapp">YouTube</a> &nbsp; / &nbsp;
+  <a href="https://boosty.to/orvim/donate">Поддержать</a> &nbsp; / &nbsp;
   <a href="#интерфейс">Интерфейс</a> &nbsp; / &nbsp;
   <a href="#возможности">Возможности</a> &nbsp; / &nbsp;
   <a href="#разработка">Запуск</a> &nbsp; / &nbsp;
@@ -211,6 +212,10 @@ third-party/                 сторонние лицензии и уведом
 ### Обратная связь
 
 [Напишите автору](mailto:a.baimurzinov1@gmail.com), если хотите задать вопрос или поделиться отзывом. Для [сообщения об ошибке на GitHub](https://github.com/Adeptus-Amohus/orvim/issues/new?template=bug.yml) понадобится аккаунт. Укажите версию Orvim, версию Windows или Android и шаги, на которых возникает ошибка. Личные записи, копии базы и ключи оставляйте за пределами публичного отчёта. [Как отправить отзыв](CONTRIBUTING.ru.md#отзывы-и-сообщения-об-ошибках).
+
+### Поддержать проект
+
+Orvim бесплатный. Если он вам помогает, [поддержите разработку на Boosty](https://boosty.to/orvim/donate) любой суммой. Поддержка добровольная и ничего дополнительно не открывает. Для доната понадобится войти в Boosty.
 
 ## Лицензия
 

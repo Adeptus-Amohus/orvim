@@ -31,6 +31,7 @@
   <a href="docs/INSTALLATION.md">Установка и первый запуск</a> &nbsp; / &nbsp;
   <a href="https://adeptus-amohus.github.io/orvim/?lang=ru">Сайт Orvim</a> &nbsp; / &nbsp;
   <a href="https://www.youtube.com/@orvimapp">YouTube</a> &nbsp; / &nbsp;
+  <a href="https://boosty.to/orvim/donate">Поддержать</a> &nbsp; / &nbsp;
   <a href="#интерфейс">Интерфейс</a> &nbsp; / &nbsp;
   <a href="#возможности">Возможности</a> &nbsp; / &nbsp;
   <a href="#разработка">Запуск</a> &nbsp; / &nbsp;
@@ -215,6 +216,10 @@ third-party/                 сторонние лицензии и уведом
 
 [Напишите автору](mailto:a.baimurzinov1@gmail.com), если хотите задать вопрос или поделиться отзывом. Для [сообщения об ошибке на GitHub](https://github.com/Adeptus-Amohus/orvim/issues/new?template=bug.yml) понадобится аккаунт. Укажите версию Orvim, версию Windows или Android и шаги, на которых возникает ошибка. Личные записи, копии базы и ключи оставляйте за пределами публичного отчёта. [Как отправить отзыв](CONTRIBUTING.ru.md#отзывы-и-сообщения-об-ошибках).
 
+### Поддержать проект
+
+Orvim бесплатный. Если он вам помогает, [поддержите разработку на Boosty](https://boosty.to/orvim/donate) любой суммой. Поддержка добровольная и ничего дополнительно не открывает. Для доната понадобится войти в Boosty.
+
 ## Лицензия
 
 Собственный код, документация и оригинальные ресурсы проекта распространяются под **Apache-2.0**, кроме компонентов с отдельно указанными условиями. См. [LICENSE](LICENSE), [NOTICE](NOTICE) и [разбор лицензий](docs/LICENSES.md). Шрифты сохраняют SIL OFL 1.1; зависимости и пользовательские материалы не перелицензируются.
@@ -252,6 +257,7 @@ third-party/                 сторонние лицензии и уведом
   <a href="docs/INSTALLATION.en.md">Installation guide</a> &nbsp; / &nbsp;
   <a href="https://adeptus-amohus.github.io/orvim/?lang=en">Website</a> &nbsp; / &nbsp;
   <a href="https://www.youtube.com/@orvimapp">YouTube</a> &nbsp; / &nbsp;
+  <a href="https://boosty.to/orvim/donate">Support</a> &nbsp; / &nbsp;
   <a href="#interface">Interface</a> &nbsp; / &nbsp;
   <a href="#features">Features</a> &nbsp; / &nbsp;
   <a href="#feedback">Feedback</a>
@@ -430,6 +436,10 @@ The UI starts in `src/app/FullApp.tsx`. The app ID `local.lifeos.client` and som
 ### Feedback
 
 [Email the maintainer](mailto:a.baimurzinov1@gmail.com) to ask a question or share feedback. You can also [report a bug on GitHub](https://github.com/Adeptus-Amohus/orvim/issues/new?template=bug-en.yml) with a GitHub account. Include your Orvim version, Windows or Android version, and the steps to reproduce it. Leave personal records, backups, and keys out of public reports. [How to send feedback](CONTRIBUTING.md#feedback-and-bug-reports).
+
+### Support the project
+
+Orvim is free. If it helps you, you can [support its development on Boosty](https://boosty.to/orvim/donate) with any amount. Support is voluntary and does not unlock anything extra. Boosty asks you to sign in to donate.
 
 ## License
 

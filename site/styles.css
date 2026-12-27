@@ -1000,6 +1000,21 @@ details p {
   background: var(--gold);
 }
 
+/* Buttons in one row, links below: the row must not run into the arch. */
+.feedback-actions {
+  max-width: 560px;
+}
+
+.feedback .secondary {
+  color: var(--light);
+  border-color: #6b8f7c;
+}
+
+.feedback .secondary:hover {
+  background: #dcbf8016;
+  border-color: var(--gold);
+}
+
 .feedback :focus-visible {
   outline-color: var(--gold);
 }
