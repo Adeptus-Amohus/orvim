@@ -342,7 +342,7 @@ export const englishExtraLabels = {
   "Вернуть текст до правок": "Restore text before editing",
   Преобразовать: "Convert",
   "В задачу": "To task",
-  "Тема · необязательно": "Topic · optional",
+  "Тема · по желанию": "Topic · optional",
   "Создать задачу": "Create task",
   "Без проекта": "No project",
   "Дата и время": "Date and time",

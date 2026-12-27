@@ -545,7 +545,7 @@ export function installThoughtFeed(ctx) {
     if (panel === "metadata") {
       const topicInput = field(
         form,
-        t("Тема · необязательно", "Topic · optional"),
+        t("Тема · по желанию", "Topic · optional"),
         "thought-feed-edit-topic",
         "text",
         item.topic || "",

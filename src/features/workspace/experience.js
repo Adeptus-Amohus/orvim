@@ -589,7 +589,8 @@ export function installExperience(ctx) {
       add(
         item.start,
         item.title,
-        clockText(item.end) +
+        ctx.translate("до ", "until ") +
+          clockText(item.end) +
           (item.done ? " · " + ctx.translate("Выполнено", "Completed") : ""),
         () => ctx.openEvent(item),
       );

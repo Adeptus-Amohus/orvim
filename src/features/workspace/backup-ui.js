@@ -368,9 +368,7 @@ export function installBackupSettings(ctx, panel, ui) {
   password.maxLength = repeat.maxLength = 1024;
   password.autocomplete = repeat.autocomplete = "new-password";
   password.placeholder = "Парольная фраза — от 12 символов";
-  password.setAttribute("aria-label", "Пароль резервной копии");
   repeat.placeholder = "Повторите пароль";
-  repeat.setAttribute("aria-label", "Повторите пароль резервной копии");
   hint.maxLength = 120;
   hint.autocomplete = "off";
   hint.placeholder = "Например: кличка кота + год свадьбы";
@@ -822,7 +820,7 @@ export function installBackupSettings(ctx, panel, ui) {
     make(
       "p",
       "aux-note",
-      "Очистить это устройство перед началом работы или убрать тестовые записи. Синхронизация отключится, телефон не очистится.",
+      "Очистить это устройство перед началом работы или убрать тестовые записи. Синхронизация отключится, записи на других устройствах останутся.",
     ),
     wipe,
   );

@@ -148,14 +148,24 @@ async function collectionStages(page, shown, all) {
   ]);
 }
 // The history of a day goes from morning to evening, each time in its half.
-async function dayHistory(page, times) {
+async function dayHistory(page, times, ending) {
   await page.evaluate(() => {
     const snapshot = JSON.parse(JSON.stringify(window.testRuntime.snapshot())),
       data = snapshot.data,
       day = new Date().toLocaleDateString("en-CA"),
       at = (time) => new Date(day + "T" + time + ":00").getTime();
     data.sleepLogs = [];
-    data.events = [];
+    data.events = [
+      {
+        id: 982,
+        title: "Созвон",
+        context: "Задачи без проекта",
+        date: day,
+        start: "13:00",
+        end: "13:45",
+        done: true,
+      },
+    ];
     data.workouts[0].time = "10:00";
     data.foodLogs = [
       {
@@ -180,6 +190,11 @@ async function dayHistory(page, times) {
     ),
     times,
   );
+  // A bare second time would leave the reader guessing what it means.
+  assert.equal(
+    (await rows.nth(2).locator("small").innerText()).replaceAll("\u00a0", " "),
+    ending,
+  );
   const gaps = await rows.evaluateAll((nodes) =>
     nodes.map((node) => {
       const range = document.createRange();
@@ -191,6 +206,60 @@ async function dayHistory(page, times) {
     }),
   );
   assert.ok(Math.min(...gaps) >= 10, "The time and the name do not touch");
+}
+
+// A label is also read alone, aloud or above a list of choices: a phrase with
+// numbers of its language, not the words of a whole row put together.
+async function wholePhrases(page, words) {
+  await page.evaluate(() => {
+    const snapshot = JSON.parse(JSON.stringify(window.testRuntime.snapshot())),
+      data = snapshot.data,
+      day = new Date().toLocaleDateString("en-CA");
+    data.sleepLogs = [{ id: 985, date: day, hours: 7.5, quality: 4 }];
+    data.checkins = [{ at: Date.now(), mood: 4, energy: 4, stress: 2 }];
+    data.foodLogs = [
+      {
+        id: 986,
+        date: day,
+        name: "Обед",
+        calories: 1992,
+        loggedAt: Date.now(),
+      },
+    ];
+    window.testRuntime.applyRemote(snapshot);
+  });
+  const plain = (text) => text.replace(/\s/g, " ");
+  await goTo(page, "life");
+  await page.locator("#life-checkin-open").click();
+  assert.match(
+    plain(
+      await page
+        .locator('.mood-week-day[data-selected="true"]')
+        .getAttribute("aria-label"),
+    ),
+    words.day,
+  );
+  await page.keyboard.press("Escape");
+  await page.locator('[data-life-tab="food"]:visible').first().click();
+  assert.equal(
+    plain(await page.locator("#food-month-average").textContent()),
+    words.average,
+  );
+  await goTo(page, "projects");
+  await page.locator("#project-workflow-open").click();
+  await page
+    .locator(".workflow-copy select")
+    .selectOption({ index: 1 }, { force: true });
+  const list = page.locator(".workflow-map-row .control-trigger").first();
+  await list.click();
+  assert.match(
+    (await list.getAttribute("aria-label")).split(": ")[0],
+    words.replace,
+  );
+  assert.match(
+    await page.locator("#rounded-picker-title").innerText(),
+    words.replace,
+  );
 }
 
 async function deletionQuestion(page) {
@@ -254,7 +323,11 @@ async function english() {
     ["Want to", "Watching", "Watched", "Отложено"],
     "All statuses",
   );
-  await dayHistory(page, ["12:30 AM", "10:00 AM", "6:20 PM"]);
+  await dayHistory(
+    page,
+    ["12:30 AM", "10:00 AM", "1:00 PM", "6:20 PM"],
+    "until 1:45 PM · Completed",
+  );
 
   await page
     .locator('button[aria-label="AI assistant"]:visible')
@@ -269,7 +342,16 @@ async function english() {
       "The ready prompt is English: " + typed,
     );
   }
-  await page.keyboard.press("Escape");
+  await page.close();
+}
+
+async function englishPhrases() {
+  const page = await open({ width: 1280, height: 800 }, "en", 1);
+  await wholePhrases(page, {
+    average: "1,992 calories a day · 1 day logged",
+    day: /: mood 4\.0, sleep 7\.5 h$/,
+    replace: /^Replace “[ -~]+” with$/,
+  });
   await page.close();
 }
 
@@ -289,7 +371,16 @@ async function russian() {
     assert.deepEqual(await deletionQuestion(page), [words, "Удалить"]);
     if (!count) {
       await collectionStages(page, kept, "Все статусы");
-      await dayHistory(page, ["00:30", "10:00", "18:20"]);
+      await dayHistory(
+        page,
+        ["00:30", "10:00", "13:00", "18:20"],
+        "до 13:45 · Выполнено",
+      );
+      await wholePhrases(page, {
+        average: "1 992 ккал в день · 1 день с записями",
+        day: /: настроение 4,0, сон 7,5 ч$/,
+        replace: /^Заменить «[^»]+» на$/,
+      });
     }
     await page.close();
   }
@@ -345,6 +436,7 @@ async function layout(viewport) {
 try {
   await Promise.all([
     english(),
+    englishPhrases(),
     russian(),
     layout({ width: 390, height: 844 }),
     layout({ width: 1280, height: 800 }),

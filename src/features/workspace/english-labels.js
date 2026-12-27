@@ -75,7 +75,7 @@ export const englishLabels = {
     "Finance settings: period, currency and accounts",
   "Финансы: с даты": "Finances: from date",
   "Финансы: по дату": "Finances: until date",
-  "Дата · необязательно": "Date · optional",
+  "Дата · по желанию": "Date · optional",
   "Заметка · необязательно": "Note · optional",
   "Название · по желанию": "Name · optional",
   "Вес, повторы или заметка": "Weight, reps or note",
@@ -232,12 +232,10 @@ export const englishLabels = {
   "Создать копию сейчас": "Create backup now",
   "Выбрать внешнюю папку": "Choose external folder",
   "Пароль копии": "Backup password",
-  "Пароль резервной копии": "Backup password",
   "Пароль файла переноса": "Transfer file password",
   "Пароль файла — от 12 символов": "File password · at least 12 characters",
   "Парольная фраза — от 12 символов": "Passphrase · at least 12 characters",
   "Повторите пароль": "Repeat password",
-  "Повторите пароль резервной копии": "Repeat backup password",
   "Повторите пароль файла переноса": "Repeat transfer file password",
   "Данные для переноса": "Data transfer",
   "Перенос по USB": "USB transfer",
@@ -262,8 +260,8 @@ export const englishLabels = {
     "Complete JSON with records and images. Suitable for restoring data; this file is unencrypted.",
   "Удаление данных": "Delete data",
   "Удалить все личные данные": "Delete all personal data",
-  "Очистить это устройство перед началом работы или убрать тестовые записи. Синхронизация отключится, телефон не очистится.":
-    "Clear this device before starting or remove test records. Sync will disconnect; your phone will not be cleared.",
+  "Очистить это устройство перед началом работы или убрать тестовые записи. Синхронизация отключится, записи на других устройствах останутся.":
+    "Clear this device before starting or remove test records. Sync will disconnect; records on your other devices will stay.",
   "Введите Orvim": "Type Orvim",
   "Проверить на GitHub": "Check GitHub",
   "Проверка выпусков GitHub и загрузка обновлений через интернет. Установка — после подтверждения.":

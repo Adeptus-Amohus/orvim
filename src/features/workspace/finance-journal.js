@@ -788,7 +788,7 @@ export function installFinanceJournal(ctx, api) {
         " · " +
         money(Number.isFinite(amount) ? amount : 0, account.currency) +
         " · " +
-        t("Остаток после ", "Balance after ") +
+        t("Остаток после: ", "Balance after: ") +
         money(remaining, account.currency) +
         (short
           ? ". " +

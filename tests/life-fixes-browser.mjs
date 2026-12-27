@@ -158,7 +158,7 @@ async function money(width, height) {
   await set(page, "#finance-date", "2026-12-12");
   match(
     await text(form.locator(".finance-payment-effect")),
-    /Остаток после 651 600/,
+    /Остаток после: 651 600/,
   );
   await leave();
   await button(page, "Не сохранять").click();

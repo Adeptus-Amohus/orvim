@@ -178,7 +178,7 @@ export function mountWorkspace(root, initialDocument, services) {
     "+ Создать": "+ Create",
     "+ Запись": "+ Entry",
     "Свой цвет": "Custom color",
-    "Внешний вид": "Appearance",
+    "Внешний вид": "Theme",
     Цвет: "Color",
     "Цвет системы": "System color",
     Язык: "Language",
@@ -522,7 +522,7 @@ export function mountWorkspace(root, initialDocument, services) {
         "$1 h average over $2 nights",
       ],
       [
-        /^([\d\s.,]+) ккал за (\d+) записанн(?:ый|ых) д(?:ень|ня|ней)$/,
+        /^([\d\s.,]+) ккал в день · (\d+) д(?:ень|ня|ней) с записями$/,
         (_, amount, days) =>
           `${caloriesText(amount)} a day · ${days} ${days === "1" ? "day" : "days"} logged`,
       ],
@@ -3699,7 +3699,12 @@ export function mountWorkspace(root, initialDocument, services) {
           (marks.length
             ? L("настроение ", "mood ") + num(average(marks, "mood"))
             : L("нет отметок", "no check-ins")) +
-          (sleep ? ", " + L("сон ", "sleep ") + sleep.hours : ""),
+          (sleep
+            ? ", " +
+              L("сон ", "sleep ") +
+              num(Number(sleep.hours)) +
+              L(" ч", " h")
+            : ""),
       );
       chart.append(column);
     }
@@ -4252,15 +4257,11 @@ export function mountWorkspace(root, initialDocument, services) {
       monthTotal = monthItems.reduce((sum, item) => sum + item.calories, 0);
     $("#food-month-average").textContent = days.length
       ? grouped(Math.round(monthTotal / days.length)) +
-        " ккал за " +
+        " ккал в день · " +
         days.length +
         " " +
-        countedWord(
-          days.length,
-          "записанный день",
-          "записанных дня",
-          "записанных дней",
-        )
+        countedWord(days.length, "день", "дня", "дней") +
+        " с записями"
       : "—";
     $("#food-target").value = foodTarget || "";
     $("#food-balance").textContent = !foodTarget

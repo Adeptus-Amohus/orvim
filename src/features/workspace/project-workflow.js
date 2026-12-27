@@ -323,7 +323,14 @@ export function installProjectWorkflow(ctx, dialog) {
           ).length;
           if (!count) continue;
           const label = make("label", "workflow-map-row"),
-            select = make("select");
+            select = make("select"),
+            oldName = ctx.appWords(old.label);
+          // The row holds both sides and a count: read together they make no
+          // sense, so the list is called by the stage or priority it replaces.
+          select.setAttribute(
+            "aria-label",
+            t(`Заменить «${oldName}» на`, `Replace “${oldName}” with`),
+          );
           const choices = draft[key].filter(
             (x) =>
               key !== "statuses" ||
