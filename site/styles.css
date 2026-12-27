@@ -1140,6 +1140,16 @@ details p {
 .legal ol {
   color: var(--muted);
   padding-left: 25px;
+  margin-bottom: 13px;
+}
+
+.legal li + li {
+  margin-top: 6px;
+}
+
+.legal li a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (max-width: 900px) {

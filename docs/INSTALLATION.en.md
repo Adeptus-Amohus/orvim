@@ -9,9 +9,11 @@ The [public release](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.6
 You need Android 7.0 (API 24) or later, an ARM64 device (`arm64-v8a`), and an up-to-date Android WebView. The release contains an ARM64 APK. Health Connect has its own Android version and permission requirements.
 
 1. Download [Orvim-0.4.65-Android-arm64.apk](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Orvim-0.4.65-Android-arm64.apk).
-2. Compare the downloaded file’s SHA-256 checksum with the entry in [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/SHA256SUMS.txt).
-3. Open the APK with your file manager. Android may ask you to allow that file manager to install apps. Confirm you downloaded the APK from the official release before granting permission.
-4. Open Orvim. If you are moving from another installation, restore your portable backup, restart Orvim, and check that your records are still there.
+2. Open the APK from your downloads. If your phone does not allow the installation, tap **Settings**, turn on **Allow from this source**, and go back.
+3. Tap **Install**. If Google Play Protect offers to scan the app, accept and wait for the result.
+4. Tap **Open**. You can now turn off the permission from step 2. If you are moving from another device, restore your portable backup, restart Orvim, and check your records.
+
+Button names differ slightly on some phones. If your phone says the app is not compatible, it runs a 32-bit system or a version older than Android 7. If it reports a conflict with an existing package, it has an [older test APK](#migrating-from-an-older-test-apk).
 
 The release uses app ID `local.lifeos.client`, version `0.4.65`, and `versionCode 4065`. Regular release updates retain the app ID and signing certificate and increase `versionCode`.
 
@@ -30,14 +32,32 @@ Automatic backups depend on a device key, and CSV exports contain only part of y
 
 You need Windows 10 or 11 (x64) and Microsoft Edge WebView2 Evergreen Runtime. If WebView2 is missing, the installer needs an internet connection to download it from Microsoft.
 
-1. Download [Orvim-0.4.65-Windows-x64-setup.exe](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Orvim-0.4.65-Windows-x64-setup.exe) and compare its SHA-256 with [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/SHA256SUMS.txt).
-2. If you are updating, create a portable encrypted backup first. Then choose **Exit** in the Orvim system tray menu to close the app.
-3. Run the installer. For an update, use the existing installation folder so Orvim can continue to use your current data. Older Life OS paths are retained for compatibility.
-4. Open Orvim, then restart it and check your records.
+1. Download [Orvim-0.4.65-Windows-x64-setup.exe](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Orvim-0.4.65-Windows-x64-setup.exe). If your browser holds the file back, open the downloads list and choose to keep it.
+2. Open the file. If Windows shows a warning, click **More info**, then **Run anyway**.
+3. Follow the installer steps; there is no need to change the folder.
+4. Open Orvim from the last installer step or from the Start menu.
 
-Windows or SmartScreen may show an unknown publisher warning because the EXE is unsigned. If you are unsure where your installer came from, download a fresh copy from the public release and verify its checksum.
+If Orvim is already installed, see [Updates and verification](#updates-and-verification).
 
-To uninstall, use **Settings → Apps → Orvim → Uninstall**. Leave the option to remove user data unchecked if you want to keep those files, and store a separate backup.
+### Windows warning
+
+The installer has no Authenticode signature, so Windows may report an unknown publisher. Continue only if you downloaded the file from the [official page](https://adeptus-amohus.github.io/orvim/?lang=en) or the [release](https://github.com/Adeptus-Amohus/orvim/releases/tag/v0.4.65).
+
+If there is no **Run anyway** button, Smart App Control is probably on in Windows 11. It can block apps without a digital signature, and [there is no way to bypass it for a single app](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003). Do not turn off protection for the whole computer just for Orvim. On a work computer, the administrator may have blocked the app.
+
+### Checking the file with SHA-256
+
+This step is optional. It shows that the file is complete and has not been replaced. Open PowerShell in the folder with the file and run:
+
+```powershell
+Get-FileHash .\Orvim-0.4.65-Windows-x64-setup.exe
+```
+
+Compare the result with the line for this file in [SHA256SUMS.txt](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/SHA256SUMS.txt). Letter case does not matter. You can check the APK on a computer the same way by using its name.
+
+### Uninstalling
+
+Open **Settings → Apps → Orvim → Uninstall**. Leave **Delete the application data** unchecked if you want to keep your records, and store a separate backup.
 
 ## First launch
 
@@ -49,6 +69,14 @@ To uninstall, use **Settings → Apps → Orvim → Uninstall**. Leave the optio
 
 ## Updates and verification
 
-If **Check GitHub** returns a 404 in 0.4.46 or 0.4.47, download 0.4.65 and install it over your existing release. Android 0.4.49 also requires a one-time manual update. Starting in 0.4.50, **Download and install** verifies the package and opens the system installer for confirmation. [0.4.65 release notes](releases/0.4.65.en.md)
+1. Make a backup: **Settings → Data → Backup → Save a backup**. Save the file outside the app folder and remember the password.
+2. Open **Settings → Data → Application** and select **Check for updates**, then **Download and install**. Orvim verifies the package and opens the system installer. This works in 0.4.50 and later.
+3. On Android, confirm the installation. The first time, your phone asks you to allow Orvim to install apps: allow it and tap **Download and install** again.
+4. On Windows, choose **Do not uninstall** in the “Already Installed” window and click **Next**. Keep the same folder. Your records stay in place.
+5. Open Orvim and check your records.
+
+You can also update manually: download the new file and install it over the current version without uninstalling it. On Windows, first close Orvim with **Exit** in the menu of its icon near the clock. If an uninstall window opens, leave **Delete the application data** unchecked: it erases your records.
+
+If the update check returns a 404 in 0.4.46 or 0.4.47, update manually once. Android 0.4.49 also requires a one-time manual update. [0.4.65 release notes](releases/0.4.65.en.md)
 
 The release report lists the checks performed on each platform. The 0.4.65 Android upgrade was tested on a Motorola moto g84 5G running Android 15. Testing did not cover every launcher, a physical device on API 24, a clean Windows installation without WebView2, or live AI, Google, Notion, and Health Connect accounts. [Verification report and build provenance](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Verification.md)

@@ -148,7 +148,7 @@ const translations = {
       "Once installed, open Orvim and add your first task on the home screen.",
     download_help_aria: "Download help",
     help_install: "Installation help",
-    help_update: "Updating from an older version",
+    help_update: "How to update",
     whats_new: "Release notes",
     privacy_strip_title: "Your Records Stay on Your Device",
     privacy_strip_desc:
@@ -175,16 +175,43 @@ const translations = {
       "How to install Orvim on Windows and Android and transfer records when updating.",
     help_to_download: "Back to download",
     help_h1: "Installation and Updating",
-    help_win_p:
-      "Open the downloaded EXE and follow the installer steps. An internet connection may be required during the first installation to download Microsoft components.",
-    help_win_warn_summary: "Windows shows a warning",
+    help_win_li1:
+      'Download the EXE from the <a href="./#download">official Orvim page</a>. If your browser holds the file back, open the downloads list and choose to keep it.',
+    help_win_li2:
+      "Open the file. If Windows shows a warning, click “More info”, then “Run anyway”.",
+    help_win_li3:
+      "Follow the installer steps; there is no need to change the folder. An internet connection may be required during the first installation to download Microsoft components.",
+    help_win_li4:
+      "Open Orvim from the last installer step or from the Start menu.",
+    help_win_warn_summary: "Why Windows shows a warning",
     help_win_warn_p:
-      'The Orvim installer does not have a Windows digital signature, so the system may show an unknown publisher warning. Make sure the file was downloaded from the <a href="./#download">official Orvim page</a>. If the source of the file is unknown, download it again from the site.',
-    help_android_p:
-      "Open the downloaded APK. If your phone asks for permission to install from your browser or file manager, verify that you downloaded the file from the official Orvim website. Once installed, open the app.",
-    help_update_h2: "Updating from an older version",
+      "The Orvim installer does not have a Windows digital signature, so the system reports an unknown publisher. Continue only if you downloaded the file from the official Orvim page. If you are not sure where it came from, download it again.",
+    help_win_sac_summary: "There is no “Run anyway” button",
+    help_win_sac_p:
+      'Smart App Control is probably on in Windows 11. It can block apps without a digital signature, and <a href="https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003">there is no way to bypass it for a single app</a>. Do not turn off protection for the whole computer just for Orvim. On a work computer, the administrator may have blocked the app.',
+    help_android_li1:
+      'Download the APK to your phone from the <a href="./#download">official Orvim page</a> and open it from your downloads.',
+    help_android_li2:
+      "If your phone does not allow the installation, tap “Settings”, turn on “Allow from this source”, and go back.",
+    help_android_li3:
+      "Tap “Install”. If Google Play Protect offers to scan the app, accept and wait for the result.",
+    help_android_li4:
+      "Tap “Open”. You can now turn off the permission from step 2.",
+    help_android_note: "Button names differ slightly on some phones.",
+    help_android_fail_summary: "The app does not install",
+    help_android_fail_p:
+      'If your phone says the app is not compatible, it runs a 32-bit system or a version older than Android 7, and there is no build for it. If it reports a conflict with an existing package, the phone has an <a href="#old-apk">old test build</a>.',
+    help_update_h2: "Updating",
+    help_update_li1:
+      "Make a backup: “Settings → Data → Backup → Save a backup”. Save the file outside the app folder and remember the password.",
+    help_update_li2:
+      "Open “Settings → Data → Application” and select “Check for updates”, then “Download and install”.",
+    help_update_li3:
+      "On Android, confirm the installation. The first time, your phone asks you to allow Orvim to install apps: allow it and tap “Download and install” again.",
+    help_update_li4:
+      "On Windows, choose “Do not uninstall” in the “Already Installed” window and click “Next”. Your records stay in place.",
     help_update_p1:
-      "Before updating, open “Settings → Data → Backup → Save a backup” in Orvim. Save the file outside the app folder and verify that it restores properly. For a standard update, install the new release over the current one.",
+      "You can also update manually: download the new file from the site and install it over the current version without uninstalling it. If an uninstall window opens, leave “Delete the application data” unchecked: it erases your records.",
     help_update_p2:
       "If the update check in Orvim 0.4.46 or 0.4.47 returns a 404 error, download the new package from the site and install it over your existing app. Starting with 0.4.48, update checks query public releases. Android 0.4.49 also requires a one-time manual update.",
     help_old_apk_h3: "If an older test APK is installed on Android",

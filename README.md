@@ -101,7 +101,7 @@
 
 Точный исходный commit APK и EXE указан в `build-info.json` рядом со сборками. Сведения о проверках и SHA-256 входят в выпуск.
 
-Установленные 0.4.46 и 0.4.47 с ошибкой 404 обновите вручную поверх прежней версии. Начиная с 0.4.48 Orvim использует подписанный список пакетов для встроенной установки. Windows EXE не подписан Authenticode и может вызывать системное предупреждение.
+Установленные 0.4.46 и 0.4.47 с ошибкой 404 обновите вручную поверх прежней версии. Начиная с 0.4.50 обновляйтесь в приложении: **Настройки → Данные → Приложение → Проверить обновление**. Windows EXE не подписан Authenticode. Если Windows покажет предупреждение, нажмите «Подробнее», затем «Выполнить в любом случае». [Все шаги установки](docs/INSTALLATION.md).
 
 Перед обновлением создайте и проверьте **копию с паролем** вне приватной папки приложения. **Обновление с тестовых APK до 0.4.45 требует переустановки.** До удаления тестовой установки проверьте восстановление копии на отдельном устройстве. [Безопасный переход](docs/INSTALLATION.md#переход-со-старого-тестового-apk). Следующие release APK должны сохранять новый постоянный сертификат. Windows обновляется обычным установщиком поверх прежней версии. [Копии и восстановление](docs/BACKUPS.md).
 
@@ -311,9 +311,9 @@ You can download and install Orvim without a GitHub account or a development env
 | [Windows EXE](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Orvim-0.4.65-Windows-x64-setup.exe) | Windows 10 or 11 (x64). If WebView2 is missing, the installer downloads it from Microsoft. |
 | [Android APK](https://github.com/Adeptus-Amohus/orvim/releases/download/v0.4.65/Orvim-0.4.65-Android-arm64.apk)     | Android 7.0 (API 24) or later, an ARM64 device, and an up-to-date Android WebView.         |
 
-Open the downloaded file and follow the installation prompts. Windows may show an unknown publisher warning because the EXE is unsigned. After installation, open **Home** to add your first task. [Installation and first launch](docs/INSTALLATION.en.md).
+Open the downloaded file and follow the installation prompts. The EXE is unsigned: if Windows shows a warning, click **More info**, then **Run anyway**. On Android, turn on **Allow from this source** if your phone asks. After installation, open **Home** to add your first task. [Installation and first launch](docs/INSTALLATION.en.md).
 
-**Updating?** Before installing a new version, create an encrypted backup outside the app folder and test that you can restore it. If **Check GitHub** returns a 404 in 0.4.46 or 0.4.47, install 0.4.65 manually over the current release. Android 0.4.49 also requires a one-time manual update. Starting with 0.4.48, the app checks the public repository and offers in-app installation for compatible packages from a verified, signed manifest. [Release notes](docs/releases/0.4.65.en.md) · [Backups and recovery](docs/BACKUPS.en.md).
+**Updating?** Before installing a new version, create an encrypted backup outside the app folder and test that you can restore it. If **Check GitHub** returns a 404 in 0.4.46 or 0.4.47, install 0.4.65 manually over the current release. Android 0.4.49 also requires a one-time manual update. Starting with 0.4.50, update inside the app: **Settings → Data → Application → Check for updates**. [Release notes](docs/releases/0.4.65.en.md) · [Backups and recovery](docs/BACKUPS.en.md).
 
 **Coming from a test APK up to 0.4.45?** Android requires a reinstall because the release APK uses a different signing certificate. Before uninstalling, save a portable password-protected backup and confirm that it restores successfully on another device or installation. Automatic device-key backups and CSV exports cannot replace it. [Upgrade from an older test APK](docs/INSTALLATION.en.md#migrating-from-an-older-test-apk) · [Backups and recovery](docs/BACKUPS.en.md).
 
