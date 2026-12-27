@@ -165,6 +165,7 @@ const translations = {
     feedback_github_note:
       "A GitHub account is required to submit an issue. Do not attach personal logs or data files.",
     footer_privacy: "Site Privacy",
+    footer_safety: "Safety and Liability",
     dialog_aria: "Enlarged interface screenshot",
     dialog_close_aria: "Close screenshot",
     dialog_close: 'Close <span aria-hidden="true">×</span>',
@@ -225,6 +226,16 @@ const translations = {
       "Only after verifying the backup, uninstall the test APK, install the new release, and restore your records from the backup. External connections and widgets will need to be configured again.",
     help_backup_note:
       "Internal automatic backups are tied to a specific installation. Use a separate password-protected backup to transfer data.",
+    help_safe_h2: "How to avoid fakes",
+    help_safe_p1:
+      'Genuine Orvim is available only from <a href="./#download">this site</a> and the <a href="https://github.com/Adeptus-Amohus/orvim">Adeptus-Amohus/orvim</a> page on GitHub. We do not check files from other sites, chats, or emails: malicious code may have been added to them.',
+    help_safe_p2:
+      "Orvim is free. It does not ask for bank card details, SMS codes, or payment for installation or updates. If someone does, it is a scam.",
+    help_safe_p3:
+      'The source code is open, and every release comes with SHA-256 checksums you can use to <a href="https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.en.md#checking-the-file-with-sha-256">check the downloaded file</a>.',
+    help_liab_h2: "Liability",
+    help_liab_p:
+      'Orvim is distributed under the <a href="https://github.com/Adeptus-Amohus/orvim/blob/main/LICENSE">Apache-2.0 license</a> “as is”, without warranties. To the extent permitted by law, the author is not liable for data loss or other damage, including damage from fake or modified copies. Back up your data regularly.',
     help_full_docs: "Detailed instructions and technical requirements",
     help_back_download: "Back to download",
 

@@ -107,6 +107,12 @@
 
 Порядок перехода с тестового APK: переносимая копия с паролем → проверка восстановления → переустановка → восстановление данных. Автоматический снимок с ключом устройства и CSV не заменяют полную переносимую копию. [Сохранение существующего ключа подписи](docs/ANDROID_SIGNING.md).
 
+### Подделки и ответственность
+
+Настоящий Orvim скачивается только с [официального сайта](https://adeptus-amohus.github.io/orvim/?lang=ru) и из этого репозитория. Файлы из других мест мы не проверяем: в них могли добавить вредоносный код. Orvim бесплатный и не просит данные банковской карты, коды из SMS или оплату за установку и обновление.
+
+Orvim распространяется по лицензии [Apache-2.0](LICENSE) «как есть», без гарантий. В пределах, допустимых законом, автор не отвечает за потерю данных и другой ущерб, в том числе от поддельных или изменённых копий. Регулярно делайте резервную копию.
+
 ## Разработка
 
 Orvim использует **Tauri 2**, **React 19**, **JavaScript/TypeScript**, **Vite** и **Rust**. Нативное хранилище — SQLite/SQLCipher; Android-часть использует также Kotlin и Gradle. Зависимости закреплены `package-lock.json` и `src-tauri/Cargo.lock`.
@@ -318,6 +324,12 @@ Open the downloaded file and follow the installation prompts. The EXE is unsigne
 **Coming from a test APK up to 0.4.45?** Android requires a reinstall because the release APK uses a different signing certificate. Before uninstalling, save a portable password-protected backup and confirm that it restores successfully on another device or installation. Automatic device-key backups and CSV exports cannot replace it. [Upgrade from an older test APK](docs/INSTALLATION.en.md#migrating-from-an-older-test-apk) · [Backups and recovery](docs/BACKUPS.en.md).
 
 The exact source commit for the APK and EXE is recorded in `build-info.json` beside the packages, together with build provenance and SHA-256 checksums.
+
+### Fakes and liability
+
+Genuine Orvim is available only from the [official site](https://adeptus-amohus.github.io/orvim/?lang=en) and this repository. We do not check files from anywhere else: malicious code may have been added to them. Orvim is free and does not ask for bank card details, SMS codes, or payment for installation or updates.
+
+Orvim is distributed under the [Apache-2.0](LICENSE) license “as is”, without warranties. To the extent permitted by law, the author is not liable for data loss or other damage, including damage from fake or modified copies. Back up your data regularly.
 
 ## Development
 
