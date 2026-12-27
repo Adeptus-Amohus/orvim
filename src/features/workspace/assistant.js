@@ -1,5 +1,5 @@
 import { errorText } from "./ui-language.js";
-import { collectionSettings } from "./collection-settings.js";
+import { collectionSettings, stageName } from "./collection-settings.js";
 import { countedWord, moneyText, numberFormat } from "./formatters.js";
 import {
   clockText,
@@ -418,8 +418,8 @@ export function installAssistant(ctx, ui) {
     Необязательно: "Optional",
     "Чем помочь?": "How can I help?",
     "Пишите как в обычном разговоре.": "Write as in a normal conversation.",
-    "Если нужны данные Orvim — добавьте контекст.":
-      "Add context if you need Orvim data.",
+    "Помощник видит записи Orvim, только если выбрать их в «Данные для ИИ».":
+      "The assistant sees your entries only if you choose them in “Data for AI”.",
     "Спланировать день": "Plan my day",
     "Сообщение ИИ": "Message AI",
     "Напишите сообщение…": "Write a message…",
@@ -614,7 +614,7 @@ export function installAssistant(ctx, ui) {
       const stage = collectionSettings(data, record.category).statuses.find(
         (status) => status.id === value,
       );
-      if (stage) return stage.label;
+      if (stage) return own(stageName(ctx, stage.label));
     }
     if (key === "accountKey" || key === "toAccountKey") {
       const account = data.uiPreferences?.financeAccounts?.find(
@@ -631,6 +631,27 @@ export function installAssistant(ctx, ui) {
   // Keep the user's explicit selection across openings and app restarts.
   let sessionSelection = structuredClone(prefs().aiSelection || {});
   const selection = () => sessionSelection;
+  /** The chosen records, with the stages of collections named as on screen. */
+  function chosenContext(prompt, period) {
+    const context = assistantContext(
+      ctx.snapshotData(),
+      selection(),
+      new Date(),
+      prompt,
+      period,
+    );
+    context.databaseCollections = context.databaseCollections?.map(
+      (collection) => ({
+        ...collection,
+        statuses: collection.statuses.map((stage) =>
+          stage.label
+            ? { ...stage, label: stageName(ctx, stage.label) }
+            : stage,
+        ),
+      }),
+    );
+    return context;
+  }
   const history = () => (prefs().aiHistory ||= []);
   let historyStart = history().length;
   const recordsSignature = (snapshot) =>
@@ -647,7 +668,7 @@ export function installAssistant(ctx, ui) {
     `<div class="ai-toolbar"><span id="ai-current-model"></span><button type="button" id="ai-settings" class="text-button">Настроить ИИ</button></div>
   <div id="ai-chat-view" class="ai-chat-view">
     <div class="ai-context-bar"><button type="button" id="ai-context-open" class="ai-context-button"><span>Данные для ИИ</span><span id="ai-context-count"></span></button><span id="ai-context-summary">Без записей Orvim</span></div>
-    <div class="ai-chat-scroll" id="ai-chat-scroll"><div id="ai-empty" class="ai-empty"><div class="ai-empty-symbol"></div><h3>Чем помочь?</h3><p>Пишите как в обычном разговоре.<br>Если нужны данные Orvim — добавьте контекст.</p><div class="ai-suggestions"><button type="button" data-ai-prompt="Помоги создать проект. Сначала уточни, что я хочу сделать.">Создать проект</button><button type="button" data-ai-prompt="Помоги спланировать день. Сначала уточни мои планы.">Спланировать день</button><button type="button" data-ai-prompt="Хочу записать мысль. Сначала спроси, какую.">Записать мысль</button></div></div><div id="ai-messages" class="ai-messages" role="log" aria-label="Переписка с ИИ" aria-live="polite" aria-relevant="additions text"></div><div id="ai-changes" class="ai-changes" hidden></div></div>
+    <div class="ai-chat-scroll" id="ai-chat-scroll"><div id="ai-empty" class="ai-empty"><div class="ai-empty-symbol"></div><h3>Чем помочь?</h3><p>Пишите как в обычном разговоре.<br>Помощник видит записи Orvim, только если выбрать их в «Данные для ИИ».</p><div class="ai-suggestions"><button type="button" data-ai-prompt="Помоги создать проект. Сначала уточни, что я хочу сделать.">Создать проект</button><button type="button" data-ai-prompt="Помоги спланировать день. Сначала уточни мои планы.">Спланировать день</button><button type="button" data-ai-prompt="Хочу записать мысль. Сначала спроси, какую.">Записать мысль</button></div></div><div id="ai-messages" class="ai-messages" role="log" aria-label="Переписка с ИИ" aria-live="polite" aria-relevant="additions text"></div><div id="ai-changes" class="ai-changes" hidden></div></div>
     <div class="ai-compose"><label class="ai-compose-label" for="ai-prompt">Сообщение ИИ</label><textarea id="ai-prompt" rows="2" maxlength="10000" required placeholder="Напишите сообщение…"></textarea><div class="ai-compose-actions"><button type="submit" id="ai-send" class="button button-primary" aria-label="Отправить сообщение"><span>Отправить</span></button></div></div>
     <small class="ai-compose-hint">Enter — отправить · Shift + Enter — новая строка</small>
   </div>
@@ -739,13 +760,7 @@ export function installAssistant(ctx, ui) {
       outgoingText.textContent = JSON.stringify(
         {
           message: $("#ai-prompt").value,
-          context: assistantContext(
-            ctx.snapshotData(),
-            selection(),
-            new Date(),
-            $("#ai-prompt").value,
-            selectedPeriod(),
-          ),
+          context: chosenContext($("#ai-prompt").value, selectedPeriod()),
           history: history()
             .slice(shareHistory.checked ? 0 : historyStart)
             .filter(
@@ -953,13 +968,7 @@ export function installAssistant(ctx, ui) {
       prefs().aiSelection = structuredClone(selection());
       ctx.persistState();
     }
-    const context = assistantContext(
-        ctx.snapshotData(),
-        selection(),
-        new Date(),
-        $("#ai-prompt").value,
-        selectedPeriod(),
-      ),
+    const context = chosenContext($("#ai-prompt").value, selectedPeriod()),
       count = [...editableCollections, "checkins"].reduce(
         (sum, key) => sum + (context[key]?.length || 0),
         0,
@@ -1634,6 +1643,8 @@ export function installAssistant(ctx, ui) {
         .filter(
           (key) =>
             !["ratingMax", record.amount ? "currency" : ""].includes(key) &&
+            // A thought belongs to no project, whatever the model writes there.
+            !(key === "context" && change.collection === "thoughts") &&
             // Empty fields say nothing, unless something is being cleared.
             (key === "date" ||
               ![undefined, null, ""].includes(record[key]) ||
@@ -1898,13 +1909,7 @@ export function installAssistant(ctx, ui) {
         throw Error(
           "Откройте «Настроить ИИ», сохраните ключ, проверьте соединение и выберите модель.",
         );
-      const context = assistantContext(
-        ctx.snapshotData(),
-        selection(),
-        new Date(),
-        prompt,
-        override,
-      );
+      const context = chosenContext(prompt, override);
       updateContext();
       const previous = history()
         .slice(shareHistory.checked ? 0 : historyStart)

@@ -5,6 +5,8 @@ import {
   installCollectionSettings,
   collectionRating,
   collectionStatus,
+  defaultCollection,
+  stageName,
   validateCollectionSettings,
 } from "./collection-settings.js";
 import { createRatingPicker } from "./rating.js";
@@ -79,34 +81,21 @@ export function installDatabase(ctx) {
     configOf(item).statuses.find((status) => status.id === statusOf(item))
       .phase;
   const ratingOf = (item) => collectionRating(item, configOf(item));
-  function statusLabel(status, kind) {
-    if (kind === "game")
-      return status === "active"
-        ? t("Играю", "Playing")
-        : status === "done"
-          ? t("Пройдено", "Completed")
-          : t("Не пройдено", "Not played");
-    if (status === "active")
-      return kind === "book"
-        ? t("Читаю", "Reading")
-        : ["film", "anime"].includes(kind)
-          ? t("Смотрю", "Watching")
-          : t("В работе", "In progress");
-    if (status === "done")
-      return kind === "book"
-        ? t("Прочитано", "Read")
-        : ["film", "anime"].includes(kind)
-          ? t("Просмотрено", "Watched")
-          : t("Готово", "Done");
-    return kind === "material" ? t("Сохранено", "Saved") : t("Хочу", "Want to");
-  }
   function statusName(status, config, kind = config.kind) {
-    return Array.isArray(state.uiPreferences.databaseCollections) &&
+    const saved =
+      Array.isArray(state.uiPreferences.databaseCollections) &&
       state.uiPreferences.databaseCollections.some(
         (row) => row.name === config.name,
-      )
-      ? status.label
-      : statusLabel(status.phase, kind);
+      );
+    return stageName(
+      ctx,
+      (saved
+        ? status
+        : defaultCollection("", kind).statuses.find(
+            (row) => row.phase === status.phase,
+          )
+      ).label,
+    );
   }
   let query = "",
     filter = "",

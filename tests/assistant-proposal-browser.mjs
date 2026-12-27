@@ -208,16 +208,45 @@ try {
   await page.close();
 
   const english = await open("en");
+  await english.page.evaluate(() => {
+    const next = JSON.parse(JSON.stringify(window.testRuntime.snapshot()));
+    next.data.archiveCategories = ["Книги"];
+    next.data.uiPreferences.databaseCollections = [
+      {
+        name: "Книги",
+        kind: "book",
+        ratingEnabled: true,
+        ratingMax: 5,
+        genres: [],
+        statuses: [
+          { id: "active", label: "Читаю", phase: "active" },
+          { id: "status-9", label: "Отложено", phase: "planned" },
+        ],
+      },
+    ];
+    window.testRuntime.applyRemote(next);
+  });
+  const book = (name, status) =>
+    upsert("archiveItems", {
+      name,
+      category: "Книги",
+      date: "2026-12-24",
+      status,
+    });
   await ask(english.page, [
     upsert("tasks", { title: "Купить молоко", date: "2027-01-03" }),
     upsert("thoughts", {
       title: "Идея",
       body: "Свет",
+      // The model is told to write it so.
+      context: "Личное",
       date: "2026-12-24",
       pinned: true,
       topic: "Дом",
     }),
     remove("foodLogs", 801),
+    book("Маяк", "active"),
+    book("Остров", "status-9"),
   ]);
   await english.page.locator("#ai-changes .ai-change").first().waitFor();
   await english.page
@@ -226,6 +255,16 @@ try {
     .filter({ hasText: "Add · Tasks" })
     .waitFor();
   equal((await heads(english.page))[0], "Add · Tasks · Купить молоко", "en");
+  const told = (index) =>
+    english.page
+      .locator("#ai-changes .ai-change")
+      .nth(index)
+      .locator("small")
+      .first()
+      .innerText();
+  ok(!/Личное|Project/.test(await told(1)), "a thought has no project");
+  ok((await told(3)).includes("Stage: Reading"), "a stage of the app");
+  ok((await told(4)).includes("Stage: Отложено"), "a stage of one's own");
   const russian = await english.page.evaluate(() => {
     const walker = document.createTreeWalker(
         document.querySelector("#ai-changes"),

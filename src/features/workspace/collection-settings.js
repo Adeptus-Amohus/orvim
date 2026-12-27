@@ -1,3 +1,23 @@
+// The stages a collection starts with. They are kept in Russian on every
+// device and shown in the language of the interface.
+const englishStages = {
+  Хочу: "Want to",
+  Читаю: "Reading",
+  Прочитано: "Read",
+  Смотрю: "Watching",
+  Просмотрено: "Watched",
+  "Не пройдено": "Not played",
+  Играю: "Playing",
+  Пройдено: "Completed",
+  Сохранено: "Saved",
+  "В работе": "In progress",
+  Готово: "Done",
+};
+/** A stage as people see it: a name of their own stays as it was typed. */
+export const stageName = (ctx, label) =>
+  Object.hasOwn(englishStages, label)
+    ? ctx.translate(label, englishStages[label])
+    : label;
 export function defaultCollection(name, preset) {
   const kind =
     preset ||
@@ -83,27 +103,6 @@ export function installCollectionSettings(ctx) {
     node.value = value;
     control.append(node);
   };
-  // Statuses become the person's own words, so a new collection gets them in
-  // the language of the interface.
-  const englishStatus = {
-    Хочу: "Want to",
-    Читаю: "Reading",
-    Прочитано: "Read",
-    Смотрю: "Watching",
-    Просмотрено: "Watched",
-    "Не пройдено": "Not played",
-    Играю: "Playing",
-    Пройдено: "Completed",
-    Сохранено: "Saved",
-    "В работе": "In progress",
-    Готово: "Done",
-  };
-  const freshCollection = (name, kind) => {
-    const fresh = defaultCollection(name, kind);
-    for (const status of fresh.statuses)
-      status.label = ctx.translate(status.label, englishStatus[status.label]);
-    return fresh;
-  };
   const form = $("#archive-category-form"),
     settings = make("section", "collection-settings");
   const preset = ctx.fieldControl(
@@ -186,7 +185,7 @@ export function installCollectionSettings(ctx) {
     error,
   );
   form.querySelector(".dialog-actions").before(settings);
-  let draft = freshCollection("", "material");
+  let draft = defaultCollection("", "material");
   function configs() {
     if (!Array.isArray(state.uiPreferences.databaseCollections))
       state.uiPreferences.databaseCollections = [];
@@ -197,8 +196,10 @@ export function installCollectionSettings(ctx) {
     for (const [index, status] of draft.statuses.entries()) {
       const row = make("div", "collection-status-row"),
         label = make("input"),
-        phase = make("select");
-      label.value = status.label;
+        phase = make("select"),
+        stored = status.label,
+        shown = stageName(ctx, stored);
+      label.value = shown;
       label.maxLength = 60;
       label.required = true;
       label.setAttribute("aria-label", t("Название статуса", "Status name"));
@@ -212,7 +213,8 @@ export function installCollectionSettings(ctx) {
         option(phase, value, caption);
       phase.value = status.phase;
       listen(label, "input", () => {
-        status.label = label.value;
+        // Left as shown, the app's own name stays the word kept with it.
+        status.label = label.value === shown ? stored : label.value;
         error.hidden = true;
       });
       listen(phase, "change", () => (status.phase = phase.value));
@@ -263,7 +265,7 @@ export function installCollectionSettings(ctx) {
   listen(preset.input, "change", () => {
     const kind =
       preset.input.value === "custom" ? "material" : preset.input.value;
-    draft = freshCollection($("#archive-category-name").value, kind);
+    draft = defaultCollection($("#archive-category-name").value, kind);
     if (preset.input.value === "custom") draft.ratingEnabled = true;
     populate();
   });
@@ -275,8 +277,8 @@ export function installCollectionSettings(ctx) {
     draft = structuredClone(
       name
         ? configs().find((config) => config.name === name) ||
-            freshCollection(name)
-        : { ...freshCollection("", "material"), ratingEnabled: true },
+            defaultCollection(name)
+        : { ...defaultCollection("", "material"), ratingEnabled: true },
     );
     preset.input.value = name ? draft.kind : "custom";
     populate();
@@ -293,7 +295,10 @@ export function installCollectionSettings(ctx) {
     form.closest(".overlay").hasUnsaved = () => shown() !== openedAs;
   }
   function save(name, oldName) {
-    const labels = draft.statuses.map((status) => status.label.trim());
+    const labels = draft.statuses.map((status) => status.label.trim()),
+      repeats = (names) =>
+        new Set(names.map((name) => name.toLocaleLowerCase())).size !==
+        names.length;
     const genreList = [
       ...new Set(
         genres.input.value
@@ -305,8 +310,8 @@ export function installCollectionSettings(ctx) {
     if (
       !labels.length ||
       labels.some((label) => !label) ||
-      new Set(labels.map((label) => label.toLocaleLowerCase())).size !==
-        labels.length ||
+      repeats(labels) ||
+      repeats(labels.map((label) => stageName(ctx, label))) ||
       genreList.length > 50 ||
       genreList.some((genre) => genre.length > 60)
     ) {

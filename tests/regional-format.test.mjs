@@ -52,6 +52,9 @@ for (const [value, text] of [
     value === undefined ? clockText() : plain(clockText(value)),
     text,
   );
+// A time already shown keeps its half of the day.
+for (const value of ["00:30", "06:09", "18:20"])
+  assert.equal(clockText(clockText(value)), clockText(value));
 for (const [start, end, text] of [
   ["10:00", "11:00", "10–11 AM"],
   ["12:00", "13:00", "12–1 PM"],

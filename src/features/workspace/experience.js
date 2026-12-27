@@ -1,7 +1,8 @@
 import { installBackdropClose } from "./backdrop-close.js";
 import { installProjectWorkflow } from "./project-workflow.js";
 import { currencyCodes, dateFormat, moneyText } from "./formatters.js";
-import { clockText, localClock } from "./regional-format.js";
+import { localTime } from "./changes.js";
+import { clockText, currentRegion } from "./regional-format.js";
 import { ledgerError, migrateFinance } from "./finance-ledger.js";
 import { revealInDialog } from "./interactions.js";
 import { inFinancePeriod } from "./finance-period.js";
@@ -41,7 +42,7 @@ export function installExperience(ctx) {
     "Найти задачу": ["Find a task"],
     "Очистить поиск": ["Clear search"],
     "Связанные мысли": ["Related thoughts"],
-    "Что происходило · по желанию": ["Context · optional"],
+    "Что происходило · по желанию": ["What was going on · optional"],
     Работа: ["Work"],
     Общение: ["Social time"],
     Боль: ["Pain"],
@@ -515,12 +516,13 @@ export function installExperience(ctx) {
     const data = ctx.snapshotData(),
       history = make("details", "experience-details experience-day");
     history.open = true;
+    history.classList.toggle("is-twelve-hour", currentRegion().twelveHour);
     history.append(make("summary", "", "История дня"));
     const rows = [];
     const add = (time, name, note, run, label = false, checkinAt = null) =>
       rows.push({ time, name, note, run, label, checkinAt });
     const clock = (at) =>
-      ctx.dateKey(new Date(at)) === day ? localClock(at) : "—";
+      ctx.dateKey(new Date(at)) === day ? localTime(new Date(at)) : "—";
     for (const sleep of data.sleepLogs.filter(
       (item) => ctx.lifeDay(item, "sleepLogs") === day,
     ))

@@ -39,7 +39,7 @@ const twelve = (hour) => hour % 12 || 12;
 const half = (hour) => (hour % 24 < 12 ? "AM" : "PM");
 /** @param {any} value */
 function clockParts(value) {
-  const match = /^(\d{1,2}):(\d{2})/.exec(value || "");
+  const match = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(value || "");
   return match && Number(match[1]) <= 24
     ? { hour: Number(match[1]), minute: match[2] }
     : null;

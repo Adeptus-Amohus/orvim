@@ -75,6 +75,124 @@ const middle = (locator) =>
     return (box.top + box.bottom) / 2;
   });
 
+// Stages of a saved collection: the app's own are shown in the language of the
+// interface, one's own stays, and the record keeps the words it had.
+const kept = ["Хочу", "Смотрю", "Просмотрено", "Отложено"];
+const withStages = (page) =>
+  page.evaluate((labels) => {
+    const snapshot = JSON.parse(JSON.stringify(window.testRuntime.snapshot())),
+      data = snapshot.data,
+      phases = ["planned", "active", "done", "planned"];
+    data.uiPreferences.databaseCollections = [
+      {
+        name: "Фильмы",
+        kind: "film",
+        ratingEnabled: true,
+        ratingMax: 5,
+        genres: [],
+        statuses: labels.map((label, index) => ({
+          id: ["planned", "active", "done", "status-77"][index],
+          label,
+          phase: phases[index],
+        })),
+      },
+    ];
+    data.selectedArchiveCategory = "Фильмы";
+    data.archiveItems = [
+      {
+        id: 970,
+        name: "Паразиты",
+        category: "Фильмы",
+        kind: "film",
+        status: "active",
+        statusPhase: "active",
+        date: new Date().toLocaleDateString("en-CA"),
+      },
+    ];
+    window.testRuntime.applyRemote(snapshot);
+  }, kept);
+const collectionLabels = (page) =>
+  page.evaluate(() =>
+    window.testRuntime
+      .snapshot()
+      .data.uiPreferences.databaseCollections.map((row) =>
+        row.statuses.map((status) => status.label),
+      ),
+  );
+async function collectionStages(page, shown, all) {
+  await withStages(page);
+  await goTo(page, "archive");
+  const names = (selector) => page.locator(selector).allTextContents();
+  assert.deepEqual(await names("#archive-items .db-status option"), shown);
+  assert.deepEqual(await names("#db-status-filter option"), [all, ...shown]);
+  await page.locator("#archive-category-title").click();
+  const fields = page.locator("#collection-status-rows input"),
+    submit = page.locator("#archive-category-form [type=submit]");
+  assert.deepEqual(
+    await fields.evaluateAll((nodes) => nodes.map((node) => node.value)),
+    shown,
+  );
+  await fields.first().fill("Another");
+  await fields.first().fill(shown[0]);
+  await submit.click();
+  assert.deepEqual(await collectionLabels(page), [kept]);
+  // Two stages must not look the same.
+  await page.locator("#archive-category-title").click();
+  await fields.last().fill(shown[2]);
+  await submit.click();
+  await page.locator("#collection-settings-error:visible").waitFor();
+  await fields.last().fill("Later");
+  await submit.click();
+  assert.deepEqual(await collectionLabels(page), [
+    [...kept.slice(0, 3), "Later"],
+  ]);
+}
+// The history of a day goes from morning to evening, each time in its half.
+async function dayHistory(page, times) {
+  await page.evaluate(() => {
+    const snapshot = JSON.parse(JSON.stringify(window.testRuntime.snapshot())),
+      data = snapshot.data,
+      day = new Date().toLocaleDateString("en-CA"),
+      at = (time) => new Date(day + "T" + time + ":00").getTime();
+    data.sleepLogs = [];
+    data.events = [];
+    data.workouts[0].time = "10:00";
+    data.foodLogs = [
+      {
+        id: 980,
+        date: day,
+        name: "Ужин",
+        calories: 500,
+        loggedAt: at("18:20"),
+      },
+      { id: 981, date: day, name: "Чай", calories: 40, loggedAt: at("00:30") },
+    ];
+    // A mark of this very hour, or the button would ask for a new one.
+    data.checkins = [{ at: Date.now(), mood: 4, energy: 4, stress: 2 }];
+    window.testRuntime.applyRemote(snapshot);
+  });
+  await goTo(page, "life");
+  await page.locator("#life-checkin-open").click();
+  const rows = page.locator(".experience-day-row:not(.life-checkin-entry)");
+  assert.deepEqual(
+    (await rows.locator("time").allTextContents()).map((text) =>
+      text.replaceAll("\u00a0", " "),
+    ),
+    times,
+  );
+  const gaps = await rows.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node.querySelector("time"));
+      return (
+        node.querySelector("strong").getBoundingClientRect().left -
+        range.getBoundingClientRect().right
+      );
+    }),
+  );
+  assert.ok(Math.min(...gaps) >= 10, "The time and the name do not touch");
+}
+
 async function deletionQuestion(page) {
   await goTo(page, "archive");
   await page.locator("#archive-category-title").click();
@@ -131,6 +249,12 @@ async function english() {
     "Рецепты",
   );
   await page.keyboard.press("Escape");
+  await collectionStages(
+    page,
+    ["Want to", "Watching", "Watched", "Отложено"],
+    "All statuses",
+  );
+  await dayHistory(page, ["12:30 AM", "10:00 AM", "6:20 PM"]);
 
   await page
     .locator('button[aria-label="AI assistant"]:visible')
@@ -163,6 +287,10 @@ async function russian() {
   ]) {
     const page = await open({ width: 1280, height: 800 }, "ru", count);
     assert.deepEqual(await deletionQuestion(page), [words, "Удалить"]);
+    if (!count) {
+      await collectionStages(page, kept, "Все статусы");
+      await dayHistory(page, ["00:30", "10:00", "18:20"]);
+    }
     await page.close();
   }
 }
