@@ -267,10 +267,10 @@ const translations = {
     privacy_s4_p2:
       "Standard JSON/CSV exports, separately saved attachments, and the browser preview remain unencrypted. Older external backups are not re-encrypted automatically. Securing your device and backup storage location remains essential.",
     privacy_s4_p3:
-      "External connections are enabled strictly by user choice. When sending a message to an AI provider, your prompt, conversation, and selected context are transmitted; other integrations transmit only the data required for their respective actions. Third-party services are governed by their own privacy policies.",
+      "External connections are enabled strictly by user choice. When sending a message to an AI provider, your prompt, conversation, selected context, and the contents of attached files are transmitted; other integrations transmit only the data required for their respective actions. Third-party services are governed by their own privacy policies.",
     privacy_s4_p4:
       '<a href="https://github.com/Adeptus-Amohus/orvim/blob/main/docs/INSTALLATION.en.md">Installation, backups, and safely upgrading from an old APK</a>.',
-    privacy_s4_p5: "Verified against Orvim 0.4.65. Updated: December 27, 2026.",
+    privacy_s4_p5: "Verified against Orvim 0.4.66. Updated: December 29, 2026.",
     privacy_back_home: 'Back to Orvim <span aria-hidden="true">↗</span>',
   },
 };
@@ -298,7 +298,7 @@ for (const el of document.querySelectorAll("[data-i18n-alt]")) {
   ruCache.alt.set(el.dataset.i18nAlt, el.getAttribute("alt") || "");
 }
 
-let currentReleaseVersion = "0.4.65";
+let currentReleaseVersion = "0.4.66";
 let currentReleaseNotes;
 let currentLang = "ru";
 
