@@ -402,8 +402,10 @@ export function syncDifferences(local, incoming, conflicts = []) {
     for (const uid of new Set([...a.keys(), ...b.keys()]))
       compare(collection, a.get(uid), b.get(uid), uid);
   }
-  return changes;
+  // What would disappear is seen first, not on the fifth page.
+  return changes.sort((a, b) => removal(b) - removal(a));
 }
+const removal = (change) => Number(Boolean(change.before && !change.after));
 export function installSyncReview(ctx, ui) {
   const { make, action } = ctx,
     form = ui.dialog("sync-review-dialog", "Сравнение устройств"),
@@ -467,7 +469,24 @@ export function installSyncReview(ctx, ui) {
     status.textContent = "";
     apply.disabled = false;
     const pageSize = 50,
-      start = page * pageSize;
+      start = page * pageSize,
+      removed = value.changes.filter(removal).length;
+    if (removed) {
+      const warning = make(
+        "p",
+        "sync-review-removed",
+        ctx.translate(
+          "С этого устройства исчезнет записей: " +
+            removed +
+            ". Они первые в списке. Чтобы оставить запись, снимите с неё отметку.",
+          "Records that will disappear from this device: " +
+            removed +
+            ". They come first in the list. Clear the check mark to keep one.",
+        ),
+      );
+      warning.setAttribute("role", "alert");
+      list.append(warning);
+    }
     if (value.changes.length > pageSize)
       list.append(
         make(

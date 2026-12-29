@@ -61,6 +61,10 @@ pub fn initialize_recovery(app: &tauri::AppHandle) -> Result<()> {
 pub fn active() -> bool {
     KEY.get().is_some()
 }
+/// Attached files are protected by the key of the database.
+pub fn file_key() -> Option<[u8; 32]> {
+    KEY.get().map(|key| **key)
+}
 fn key() -> Result<&'static [u8; 32]> {
     KEY.get()
         .map(|k| &**k)

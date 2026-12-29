@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { basename } from "@tauri-apps/api/path";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   open as openHandle,
@@ -12,6 +13,7 @@ import { createPersistence as queuePersistence } from "./persistence";
 import { reminderPlan } from "./reminders";
 import { errorText, interfaceLanguage, systemLanguage } from "./ui-language.js";
 import { widgetSnapshot } from "./widget-model.js";
+import { fileAllowed, PROGRAM_FILE } from "./attachments.js";
 
 const collections = [
   "tasks",
@@ -292,13 +294,6 @@ const fileKinds = {
     android: "",
     megabytes: 0, // readCover knows the limit and explains it
   },
-  document: {
-    ru: "Документы",
-    en: "Documents",
-    extensions: "pdf doc docx txt md",
-    android: "text/markdown application/octet-stream",
-    megabytes: 5,
-  },
   font: {
     ru: "Шрифты",
     en: "Fonts",
@@ -345,6 +340,8 @@ async function fileSize(path: string): Promise<number> {
     await file.close();
   }
 }
+const nameOf = async (path: string) =>
+  (await basename(path).catch(() => "")) || path.split(/[\\/]/).pop() || "";
 export async function openFile(kind: FileKind): Promise<File | null> {
   const wanted = fileKinds[kind],
     extensions = wanted.extensions.split(" ");
@@ -359,15 +356,23 @@ export async function openFile(kind: FileKind): Promise<File | null> {
       filters: [{ name: wanted[interfaceLanguage()], extensions }],
     });
     if (!path || Array.isArray(path)) return null;
+    // On Android the path is an address inside the system: only the system
+    // knows the name of the file behind it.
+    const name = await nameOf(path);
+    if (kind === "backup") {
+      // A copy with files may take gigabytes: only its records come here.
+      const copy = await invoke<{ content: string | null }>("file_action", {
+        operation: "openCopy",
+        args: { path },
+      });
+      if (copy.content) return new File([copy.content], name || kind);
+    }
     const limit = wanted.megabytes ? wanted.megabytes * 1024 * 1024 : Infinity;
     if (limit < Infinity && (await fileSize(path).catch(() => 0)) > limit)
       throw new Error("Файл слишком большой.");
     const bytes = await readFile(path);
     if (bytes.length > limit) throw new Error("Файл слишком большой.");
-    // On Android the path is an address inside the system: only the system
-    // knows the name of the file behind it.
-    const name = await basename(path).catch(() => "");
-    return new File([bytes], name || path.split(/[\\/]/).pop() || kind);
+    return new File([bytes], name || kind);
   }
   return new Promise((resolve) => {
     const input = document.createElement("input");
@@ -381,33 +386,234 @@ export async function openFile(kind: FileKind): Promise<File | null> {
     input.click();
   });
 }
+export type AttachedFile = {
+  name: string;
+  size: number;
+  hash?: string;
+  data?: string;
+  /** Was not on this device before. */
+  fresh?: boolean;
+  error?: string;
+};
+const dataUrl = (file: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(Error("Не удалось прочитать файл."));
+    reader.readAsDataURL(file);
+  });
+/** A file that came without the system window: dropped, pasted or shared. */
+export type GivenFile = string | File;
+/** Any files, of any size: the installed app reads them outside the page. */
+export async function attachFiles(
+  picked?: (count: number) => void,
+  given?: GivenFile[],
+): Promise<AttachedFile[]> {
+  const result: AttachedFile[] = [];
+  if (isTauri()) {
+    const chosen =
+        given ??
+        (await open({
+          multiple: true,
+          directory: false,
+          pickerMode: "document",
+        })),
+      paths = Array.isArray(chosen) ? chosen : chosen ? [chosen] : [];
+    if (paths.length) picked?.(paths.length);
+    for (const path of paths) {
+      const name =
+        (typeof path === "string" ? await nameOf(path) : path.name) || "file";
+      try {
+        if (!fileAllowed(name)) throw Error(PROGRAM_FILE);
+        type Added = { hash: string; size: number; new: boolean };
+        const added =
+          typeof path === "string"
+            ? await invoke<Added>("file_action", {
+                operation: "add",
+                args: { path },
+              })
+            : // A pasted picture has no place on the disk, only its bytes.
+              await invoke<Added>(
+                "file_put",
+                new Uint8Array(await path.arrayBuffer()),
+              );
+        result.push({
+          name,
+          size: added.size,
+          hash: added.hash,
+          fresh: added.new,
+        });
+      } catch (error) {
+        result.push({ name, size: 0, error: errorText(error) });
+      }
+    }
+    return result;
+  }
+  const files = given
+    ? given.filter((file) => file instanceof File)
+    : await new Promise<File[]>((resolve) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.multiple = true;
+        input.onchange = () => resolve([...(input.files || [])]);
+        input.addEventListener("cancel", () => resolve([]), { once: true });
+        input.click();
+      });
+  if (files.length) picked?.(files.length);
+  for (const file of files)
+    try {
+      if (!fileAllowed(file.name)) throw Error(PROGRAM_FILE);
+      if (!file.size) throw Error("Файл пустой.");
+      result.push({
+        name: file.name,
+        size: file.size,
+        data: await dataUrl(file),
+      });
+    } catch (error) {
+      result.push({ name: file.name, size: 0, error: errorText(error) });
+    }
+  return result;
+}
+/** Files dropped on the window, pasted or shared by another app are announced
+    to the page as "orvim:files": the open window decides where they belong. */
+export function watchGivenFiles(): () => void {
+  let stopped = false,
+    unlisten: (() => void) | undefined;
+  const give = (files: GivenFile[], text = "") => {
+      if (!stopped && (files.length || text))
+        window.dispatchEvent(
+          new CustomEvent("orvim:files", { detail: { files, text } }),
+        );
+    },
+    over = (shown: boolean) =>
+      document.documentElement.classList.toggle("orvim-files-over", shown),
+    withFiles = (event: DragEvent) =>
+      Boolean(event.dataTransfer?.types.includes("Files")),
+    dragged = (event: DragEvent) => {
+      if (!withFiles(event)) return;
+      event.preventDefault();
+      over(true);
+    },
+    left = (event: DragEvent) => {
+      if (!event.relatedTarget) over(false);
+    },
+    dropped = (event: DragEvent) => {
+      if (!withFiles(event)) return;
+      event.preventDefault();
+      over(false);
+      give([...(event.dataTransfer?.files || [])]);
+    },
+    pasted = (event: ClipboardEvent) => {
+      const clipboard = event.clipboardData;
+      // Word and Excel put a picture next to the copied text: the text wins.
+      if (
+        !clipboard?.files.length ||
+        clipboard.getData("text/plain") ||
+        !document.querySelector(
+          "#ai-dialog:not([hidden]), #archive-item-dialog:not([hidden])",
+        )
+      )
+        return;
+      event.preventDefault();
+      const now = new Date(),
+        two = (value: number) => String(value).padStart(2, "0"),
+        stamp = `${day()} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`;
+      give(
+        [...clipboard.files].map((file) =>
+          // Every screenshot arrives under the same name.
+          /^image\.\w+$/.test(file.name)
+            ? new File(
+                [file],
+                (interfaceLanguage() === "en" ? "Picture " : "Снимок ") +
+                  stamp +
+                  file.name.slice(5),
+                { type: file.type },
+              )
+            : file,
+        ),
+      );
+    },
+    shared = async () => {
+      const answer = await nativeServices
+        .platform("sharedFiles", {})
+        .catch(() => null);
+      give(answer?.files || [], answer?.text || "");
+    };
+  window.addEventListener("dragover", dragged);
+  window.addEventListener("dragleave", left);
+  window.addEventListener("drop", dropped);
+  window.addEventListener("paste", pasted);
+  if (isTauri() && onAndroid()) {
+    window.addEventListener("life-os:resume", shared);
+    void shared();
+  } else if (isTauri())
+    void getCurrentWebview()
+      .onDragDropEvent(({ payload }) => {
+        if (payload.type === "enter") over(payload.paths.length > 0);
+        else if (payload.type !== "over") over(false);
+        if (payload.type === "drop") give(payload.paths);
+      })
+      .then((stop) => (stopped ? stop() : (unlisten = stop)));
+  return () => {
+    stopped = true;
+    over(false);
+    unlisten?.();
+    window.removeEventListener("dragover", dragged);
+    window.removeEventListener("dragleave", left);
+    window.removeEventListener("drop", dropped);
+    window.removeEventListener("paste", pasted);
+    window.removeEventListener("life-os:resume", shared);
+  };
+}
+const decoded = (data: string) =>
+  Uint8Array.from(atob(data.slice(data.indexOf(",") + 1)), (char) =>
+    char.charCodeAt(0),
+  );
+export async function readAttached(file: AttachedFile): Promise<Uint8Array> {
+  return file.hash
+    ? new Uint8Array(
+        await invoke<ArrayBuffer>("file_read", { hash: file.hash }),
+      )
+    : decoded(file.data || "");
+}
+/** A file added to a message and not kept in any record. */
+export async function discardAttached(file: AttachedFile): Promise<void> {
+  if (file.hash && file.fresh && isTauri())
+    await invoke("file_action", {
+      operation: "discard",
+      args: { hash: file.hash },
+    });
+}
 export async function saveAttachment(
   name: string,
-  data: string,
+  data?: string,
+  hash?: string,
 ): Promise<boolean> {
-  const match = /^data:([\w.+/-]*);base64,([A-Za-z0-9+/=]+)$/.exec(data);
-  if (!match || !/\.(pdf|docx?|txt|md|zip)$/i.test(name))
+  const match = /^data:([\w.+/-]*);base64,/.exec(data || "");
+  if ((!match && !hash) || !fileAllowed(name))
     throw Error("Некорректный файл.");
-  const bytes = Uint8Array.from(atob(match[2]!), (char) => char.charCodeAt(0));
+  const extension = /\.(\w{1,12})$/.exec(name)?.[1]?.toLowerCase();
   if (isTauri()) {
     const path = await save({
       defaultPath: name.replace(/[\\/:*?"<>|]/g, "_"),
-      filters: [
-        {
-          name: /\.zip$/i.test(name)
-            ? "ZIP"
-            : fileKinds.document[interfaceLanguage()],
-          extensions: [name.split(".").pop()!.toLowerCase()],
-        },
-      ],
+      filters: extension
+        ? [{ name: extension.toUpperCase(), extensions: [extension] }]
+        : [],
     });
     if (!path) return false;
+    if (hash) {
+      await invoke("file_action", { operation: "save", args: { hash, path } });
+      return true;
+    }
+    const bytes = decoded(data!);
     if (onAndroid()) await writeInParts(path, bytes);
     else await writeFile(path, bytes);
     return true;
   }
   const url = URL.createObjectURL(
-    new Blob([bytes], { type: match[1] || "application/octet-stream" }),
+    new Blob([decoded(data || "")], {
+      type: match?.[1] || "application/octet-stream",
+    }),
   );
   const link = document.createElement("a");
   link.href = url;
@@ -435,6 +641,8 @@ export async function saveFile(
   name: string,
   type: string,
   content: string,
+  /** Files go into the copy after its records, written outside the page. */
+  token?: string | null,
 ): Promise<boolean> {
   if (isTauri()) {
     const path = await save({
@@ -447,7 +655,12 @@ export async function saveFile(
       ],
     });
     if (!path) return false;
-    if (onAndroid())
+    if (token)
+      await invoke("file_action", {
+        operation: "writeCopy",
+        args: { path, token },
+      });
+    else if (onAndroid())
       await writeInParts(path, new TextEncoder().encode(content));
     else await writeTextFile(path, content);
     return true;

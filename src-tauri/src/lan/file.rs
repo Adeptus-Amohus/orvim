@@ -15,6 +15,8 @@ struct Transfer {
     device: String,
     created_at: i64,
     hub: Hub,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    files: Option<crate::files::Contents>,
 }
 
 fn signature(e: &model::Entity) -> String {
@@ -209,6 +211,7 @@ pub(super) fn action(
     operation: &str,
     args: &Value,
     local: Option<&WorkspaceDocument>,
+    files: &dyn Fn(&Option<crate::files::Contents>) -> Result<()>,
 ) -> Result<Value> {
     let path = root.join("file-client.sqlite3");
     let mut state: FileState = store(&path, "file-client")?;
@@ -218,17 +221,27 @@ pub(super) fn action(
             let hub = state.client.snapshot_hub(local)?;
             let (canonical, receipt) = state.client.stage(hub.clone(), local)?;
             state.client.acknowledge(&receipt)?;
+            let names = named_files(&hub);
+            let files = if names.is_empty() {
+                None
+            } else {
+                crate::files::contents(crate::files::store()?, &names)?
+            };
             let transfer = Transfer {
                 format: "orvim-device-transfer".into(),
                 version: 2,
                 device: state.client.device.clone(),
                 created_at: now(),
                 hub,
+                files: files.clone(),
             };
             let bytes = serde_json::to_vec(&transfer).map_err(|e| e.to_string())?;
             let sealed =
                 crate::encryption::seal(&bytes, Some(args["password"].as_str().unwrap_or("")))?;
-            json!({"document":canonical,"content":String::from_utf8(sealed).map_err(|e|e.to_string())?})
+            let token = files
+                .map(|files| crate::files::prepare_export(sealed.clone(), files))
+                .transpose()?;
+            json!({"document":canonical,"content":String::from_utf8(sealed).map_err(|e|e.to_string())?,"token":token})
         }
         "fileImport" => {
             let content = args["content"]
@@ -241,6 +254,7 @@ pub(super) fn action(
             )?;
             let transfer: Transfer = serde_json::from_slice(&bytes)
                 .map_err(|_| "Это не файл переноса между устройствами Orvim.")?;
+            files(&transfer.files)?;
             let digest = model::hash(
                 &serde_json::from_slice::<Value>(&bytes).map_err(|_| "Файл повреждён.")?,
             );
@@ -337,6 +351,7 @@ mod tests {
             device: source.client.device.clone(),
             created_at: 1,
             hub,
+            files: None,
         };
         let wire: Transfer =
             serde_json::from_slice(&serde_json::to_vec(&transfer).unwrap()).unwrap();
@@ -367,6 +382,7 @@ mod tests {
             device: source.client.device.clone(),
             created_at: 1,
             hub: source.client.snapshot_hub(&doc).unwrap(),
+            files: None,
         };
         let result = import(&mut target, transfer, "stress".into(), &local).unwrap();
         assert_eq!(
@@ -395,6 +411,7 @@ mod tests {
             device: source.client.device.clone(),
             created_at: 1,
             hub: source.client.snapshot_hub(&doc).unwrap(),
+            files: None,
         };
         let result = import(&mut target, transfer, "same".into(), &local).unwrap();
         assert_eq!(
@@ -428,6 +445,7 @@ mod tests {
             "fileExport",
             &json!({"password":password}),
             Some(&doc),
+            &|_| Ok(()),
         )
         .unwrap();
         let content = exported["content"].as_str().unwrap();
@@ -440,7 +458,8 @@ mod tests {
             &target,
             "fileImport",
             &json!({"password":"incorrect passphrase","content":content}),
-            Some(&local)
+            Some(&local),
+            &|_| Ok(())
         )
         .is_err());
         let import = action(
@@ -448,6 +467,7 @@ mod tests {
             "fileImport",
             &json!({"password":password,"content":content}),
             Some(&local),
+            &|_| Ok(()),
         )
         .unwrap();
         assert_eq!(
@@ -463,6 +483,7 @@ mod tests {
             "fileReview",
             &json!({"receipt":import["receipt"],"rejected":[],"both":[]}),
             Some(&local),
+            &|_| Ok(()),
         )
         .unwrap();
         let merged: WorkspaceDocument =
@@ -472,6 +493,7 @@ mod tests {
             "fileAck",
             &json!({"receipt":reviewed["receipt"]}),
             None,
+            &|_| Ok(()),
         )
         .unwrap();
         assert_eq!(
@@ -479,7 +501,8 @@ mod tests {
                 &target,
                 "fileImport",
                 &json!({"password":password,"content":content}),
-                Some(&merged)
+                Some(&merged),
+                &|_| Ok(())
             )
             .unwrap()["unchanged"],
             true
@@ -499,6 +522,7 @@ mod tests {
             device: source.client.device.clone(),
             created_at: 1,
             hub,
+            files: None,
         };
         let value = import(&mut target, first, "first".into(), &canonical).unwrap();
         target
@@ -517,6 +541,7 @@ mod tests {
             device: source.client.device.clone(),
             created_at: 2,
             hub,
+            files: None,
         };
         let result = import(&mut target, second, "second".into(), &merged).unwrap();
         let preview: WorkspaceDocument =

@@ -1,4 +1,4 @@
-import { errorText } from "./ui-language.js";
+import { errorText, interfaceMessage } from "./ui-language.js";
 import { collectionSettings, stageName } from "./collection-settings.js";
 import { countedWord, moneyText, numberFormat } from "./formatters.js";
 import {
@@ -8,12 +8,25 @@ import {
   shownUnit,
 } from "./regional-format.js";
 import {
+  MOST_CHAT_FILES,
+  filesForAssistant,
+  isPicture,
+  unseenAmounts,
+  withFileIds,
+} from "./chat-files.js";
+import { fileSizeText, sameFile } from "./attachments.js";
+import { openingAmount } from "./finance-ledger.js";
+import {
+  balanceOn,
+  namedAccount,
   proposedSnapshot,
+  lossOf,
+  repeatedOperations,
   editableCollections,
   localDay,
   personalProject,
 } from "./changes.js";
-import { makeCover } from "./cover-image.js";
+import { makeCover, readCover } from "./cover-image.js";
 import { searchable } from "./search-highlight.js";
 import {
   lifeSettings,
@@ -292,6 +305,45 @@ export function assistantContext(
 }
 
 /** Markdown is constructed as DOM text; generated HTML is never interpreted. */
+/** What files need besides themselves: where a transaction, a document or a
+    poster can go. Names only, without notes, sums and balances. */
+export function filePlaces(data, files) {
+  const places = {
+    financeAccounts: (data.uiPreferences?.financeAccounts || []).map(
+      ({ key, name, currency, from }) => ({ key, name, currency, from }),
+    ),
+    financeCategories: (data.financeCategories || []).map(({ name }) => name),
+    projects: (data.projects || []).map(({ id, name }) => ({ id, name })),
+  };
+  if (files.some(({ name }) => isPicture(name))) {
+    const covers = new Set((data.covers || []).map(([id]) => id));
+    places.archiveCategories = data.archiveCategories || [];
+    places.archiveItems = (data.archiveItems || [])
+      .filter(({ category }) => category !== "@project-materials")
+      .slice(-3000)
+      .map(({ id, name, category }) => ({
+        id,
+        name,
+        category,
+        hasCover: covers.has(id),
+      }));
+  }
+  return places;
+}
+/** Records chosen by the person stay whole; the rest come by name. */
+const withPlaces = (context, places) => {
+  const result = { ...places, ...context };
+  for (const key of ["projects", "archiveItems"]) {
+    if (!context[key] || !places[key]) continue;
+    const known = new Set(context[key].map(({ id }) => id));
+    result[key] = [
+      ...context[key],
+      ...places[key].filter(({ id }) => !known.has(id)),
+    ];
+  }
+  if (places.financeAccounts) result.financeAccounts = places.financeAccounts;
+  return result;
+};
 export function renderAssistantMarkdown(host, text, openExternal) {
   host.replaceChildren();
   const doc = host.ownerDocument,
@@ -406,6 +458,11 @@ export function installAssistant(ctx, ui) {
     archiveItems: "База данных",
     exercises: "Упражнения",
     projects: "Проекты",
+  };
+  const changeLabels = {
+    ...labels,
+    financeAccounts: "Счёт",
+    projectFiles: "Файл в проект",
   };
   Object.assign(ctx.translations, {
     "Данные Жизни": "Life data",
@@ -534,6 +591,12 @@ export function installAssistant(ctx, ui) {
     type: "Вид операции",
     accountKey: "Счёт",
     toAccountKey: "На счёт",
+    from: "Учёт с",
+    opening: "Остаток на начало",
+    closing: "Остаток на конец",
+    file: "Файл",
+    project: "Проект",
+    coverFile: "Обложка из файла",
   };
   const fieldOrder = [
       "title",
@@ -596,8 +659,13 @@ export function installAssistant(ctx, ui) {
     return record.date ? dayName(record.date) : "Новая запись";
   }
   /** A value of a proposed record in words instead of its stored code. */
-  function proposedValue(change, key, record, data) {
+  function proposedValue(change, key, record, data, files) {
     const value = record[key];
+    if (key === "file" || key === "coverFile")
+      return own(files.get(value)?.name || value);
+    if (["opening", "closing"].includes(key) && value != null)
+      return moneyText(value, record.currency, ctx.displayLocale());
+    if (key === "from" && value) return dayName(value);
     if (typeof value === "boolean") return value ? "Да" : "Нет";
     if (value == null || (value === "" && key !== "date")) return "—";
     if (key === "date") return value === "" ? "без даты" : dayName(value);
@@ -620,7 +688,7 @@ export function installAssistant(ctx, ui) {
       const account = data.uiPreferences?.financeAccounts?.find(
         (row) => row.key === value,
       );
-      return own(account?.name || value);
+      return own(account?.name || record.accountName || value);
     }
     if (codeNames[key]?.[value]) return codeNames[key][value];
     return ["category", "unit"].includes(key) || value === personalProject
@@ -659,6 +727,7 @@ export function installAssistant(ctx, ui) {
       editableCollections.map((key) => snapshot.data[key]),
       snapshot.covers,
       snapshot.data.archiveCategories,
+      snapshot.data.uiPreferences?.financeAccounts,
     ]);
   const form = ui.dialog("ai-dialog", "ИИ-помощник");
   form.classList.add("ai-dialog");
@@ -669,7 +738,7 @@ export function installAssistant(ctx, ui) {
   <div id="ai-chat-view" class="ai-chat-view">
     <div class="ai-context-bar"><button type="button" id="ai-context-open" class="ai-context-button"><span>Данные для ИИ</span><span id="ai-context-count"></span></button><span id="ai-context-summary">Без записей Orvim</span></div>
     <div class="ai-chat-scroll" id="ai-chat-scroll"><div id="ai-empty" class="ai-empty"><div class="ai-empty-symbol"></div><h3>Чем помочь?</h3><p>Пишите как в обычном разговоре.<br>Помощник видит записи Orvim, только если выбрать их в «Данные для ИИ».</p><div class="ai-suggestions"><button type="button" data-ai-prompt="Помоги создать проект. Сначала уточни, что я хочу сделать.">Создать проект</button><button type="button" data-ai-prompt="Помоги спланировать день. Сначала уточни мои планы.">Спланировать день</button><button type="button" data-ai-prompt="Хочу записать мысль. Сначала спроси, какую.">Записать мысль</button></div></div><div id="ai-messages" class="ai-messages" role="log" aria-label="Переписка с ИИ" aria-live="polite" aria-relevant="additions text"></div><div id="ai-changes" class="ai-changes" hidden></div></div>
-    <div class="ai-compose"><label class="ai-compose-label" for="ai-prompt">Сообщение ИИ</label><textarea id="ai-prompt" rows="2" maxlength="10000" required placeholder="Напишите сообщение…"></textarea><div class="ai-compose-actions"><button type="submit" id="ai-send" class="button button-primary" aria-label="Отправить сообщение"><span>Отправить</span></button></div></div>
+    <div class="ai-compose" id="ai-compose"><div id="ai-files" class="ai-files" hidden></div><small id="ai-files-note" class="ai-files-note" hidden></small><label class="ai-compose-label" for="ai-prompt">Сообщение ИИ</label><textarea id="ai-prompt" rows="2" maxlength="10000" required placeholder="Напишите сообщение…"></textarea><div class="ai-compose-actions"><button type="button" id="ai-attach" class="button ai-attach"><span>Файлы</span></button><button type="submit" id="ai-send" class="button button-primary" aria-label="Отправить сообщение"><span>Отправить</span></button></div></div>
     <small class="ai-compose-hint">Enter — отправить · Shift + Enter — новая строка</small>
   </div>
   <section id="ai-context-panel" class="ai-context-view" aria-labelledby="ai-context-title" hidden><div class="ai-context-heading"><button type="button" id="ai-context-back" class="text-button">К чату</button><h3 id="ai-context-title">Данные для ИИ</h3></div><div class="ai-context-body"><p class="ai-context-help">Выберите, что ИИ сможет прочитать. Проект добавляется вместе с его задачами. Остальные данные останутся на устройстве.</p><div id="ai-context-selected" class="ai-context-selected"></div><div class="ai-context-sources"><button type="button" data-ai-source="projectTasks">Проекты</button><button type="button" data-ai-source="tasks">Задачи</button><button type="button" data-ai-source="thoughts">Мысли</button><button type="button" data-ai-source="events">Расписание</button><button type="button" data-ai-source="other">Ещё</button></div><label id="ai-context-other" class="ai-context-other" hidden>Какие данные добавить<select id="ai-context-kind" aria-label="Источник контекста"></select></label><input id="ai-context-search" type="search" placeholder="Найти проект" aria-label="Найти запись"><div id="ai-context-items"></div><details class="ai-context-presets"><summary>Сохранённые наборы</summary><p class="ai-context-help">Чтобы не выбирать записи заново. Их содержимое обновляется перед каждым запросом.</p><select id="ai-context-preset" aria-label="Сохранённый контекст"><option value="">Выбрать набор</option></select><div class="ai-preset-save"><input id="ai-context-name" maxlength="80" placeholder="Название, например «Работа»" aria-label="Название набора контекста"><button type="button" id="ai-context-save" class="button">Сохранить</button></div><p id="ai-context-notice" role="status" hidden></p></details><details class="ai-context-preview-panel"><summary>Что увидит ИИ</summary><div id="ai-context-preview"></div></details></div><div class="ai-context-footer"><button type="button" id="ai-context-clear" class="text-button">Убрать всё</button><button type="button" id="ai-context-done" class="button button-primary">Готово</button></div></section>
@@ -700,7 +769,8 @@ export function installAssistant(ctx, ui) {
     "lifeData",
   ];
   for (const [id, icon] of [
-    ["ai-context-open", "paperclip"],
+    ["ai-context-open", "database"],
+    ["ai-attach", "paperclip"],
     ["ai-send", "arrow-up"],
     ["ai-context-back", "chevron-left"],
   ])
@@ -718,6 +788,7 @@ export function installAssistant(ctx, ui) {
       )
         return;
       prefs().aiHistory = [];
+      dropFiles();
       historyStart = 0;
       sessionSelection = {};
       prefs().aiDraft = "";
@@ -809,6 +880,184 @@ export function installAssistant(ctx, ui) {
     services.refreshIcons(send);
     clear.disabled = value;
   }
+  // Files stay with the conversation until the changes are applied: the next
+  // message may be an answer to a question about them.
+  let chatFiles = [],
+    fileNumber = 0,
+    addingFiles = false;
+  $("#ai-attach").setAttribute(
+    "aria-label",
+    ctx.translate("Прикрепить файлы", "Attach files"),
+  );
+  function discard(file) {
+    void services.discardAttached?.(file)?.catch(() => {});
+  }
+  function dropFiles(sent = chatFiles) {
+    for (const file of sent) discard(file);
+    chatFiles = chatFiles.filter((file) => !sent.includes(file));
+    renderFiles();
+  }
+  function fileNote(message = "", error = false) {
+    const note = $("#ai-files-note"),
+      text =
+        message ||
+        (chatFiles.length
+          ? ctx.translate(
+              "ИИ получит содержимое файлов и названия ваших счетов, категорий и проектов, а с картинками ещё и названия записей базы. Номера карт и счетов в документах скрываются, на фото — нет.",
+              "AI will receive the contents of the files and the names of your accounts, categories and projects; with pictures, also the names of database entries. Card and account numbers are hidden in documents, but not in photos.",
+            )
+          : "");
+    note.textContent = text;
+    note.classList.toggle("ai-files-error", error);
+    note.hidden = !text;
+  }
+  /** Which files the assistant will not see in full, and what helps. */
+  function readingNote({ unread, why, cut }) {
+    const advice = {
+        password: ctx.translate(
+          "Файл под паролем. Сохраните его без пароля: ",
+          "The file has a password. Save it without one: ",
+        ),
+        old: ctx.translate(
+          "Старый формат Office. Сохраните как DOCX, XLSX или PDF: ",
+          "An old Office format. Save it as DOCX, XLSX or PDF: ",
+        ),
+        heic: ctx.translate(
+          "Фото HEIC не читается. Сохраните его как JPG: ",
+          "HEIC photos cannot be read. Save it as JPG: ",
+        ),
+        large: ctx.translate(
+          "Файл больше 60 МБ, ИИ узнает только название: ",
+          "The file is over 60 MB, AI will know only the name: ",
+        ),
+        "": ctx.translate(
+          "Не удалось прочитать содержимое, ИИ узнает только название: ",
+          "The contents could not be read, AI will know only the name: ",
+        ),
+      },
+      lines = Object.entries(advice).map(([reason, text]) => {
+        const names = unread.filter((name) => (why[name] || "") === reason);
+        return names.length ? text + names.join(", ") : "";
+      });
+    if (cut.length)
+      lines.push(
+        ctx.translate(
+          "Файл большой, ИИ получит только часть: ",
+          "The file is large, AI will receive only a part of it: ",
+        ) + cut.join(", "),
+      );
+    return lines.filter(Boolean).join("\n");
+  }
+  function renderFiles() {
+    const host = $("#ai-files");
+    host.replaceChildren();
+    for (const file of chatFiles) {
+      const chip = make("span", "ai-file-chip"),
+        name = make("span", "ai-file-name", file.name),
+        remove = action(
+          "",
+          () => {
+            if (!busy) dropFiles([file]);
+          },
+          "text-button",
+        );
+      name.dataset.userContent = "true";
+      name.title = file.name;
+      remove.setAttribute(
+        "aria-label",
+        ctx.translate("Убрать файл: ", "Remove file: ") + file.name,
+      );
+      remove.append(ui.icon("x"));
+      chip.append(
+        name,
+        make(
+          "small",
+          "",
+          fileSizeText(file.size, ctx.effectiveLanguage() === "en"),
+        ),
+        remove,
+      );
+      host.append(chip);
+    }
+    host.hidden = !chatFiles.length;
+    $("#ai-prompt").required = !chatFiles.length;
+    services.refreshIcons(host);
+    fileNote();
+  }
+  async function attach(given) {
+    if (busy || addingFiles || !services.attachFiles) return;
+    addingFiles = true;
+    $("#ai-attach").disabled = true;
+    try {
+      const problems = [];
+      const chosen = await services.attachFiles(
+        () => fileNote(ctx.translate("Добавляю файлы…", "Adding files…")),
+        given,
+      );
+      for (const file of chosen) {
+        if (disposed) discard(file);
+        else if (file.error)
+          problems.push(
+            file.name +
+              ": " +
+              interfaceMessage(file.error, ctx.effectiveLanguage()),
+          );
+        else if (chatFiles.some((known) => sameFile(known, file))) continue;
+        else if (chatFiles.length >= MOST_CHAT_FILES) {
+          discard(file);
+          problems[0] = ctx.translate(
+            "За один раз можно приложить до 40 файлов.",
+            "You can attach up to 40 files at a time.",
+          );
+        } else chatFiles.push({ ...file, id: "f" + ++fileNumber });
+      }
+      if (disposed) return;
+      renderFiles();
+      // The files took a part of the conversation: its end stays in sight.
+      scrollChat();
+      if (problems.length) fileNote(problems.join("\n"), true);
+    } catch (error) {
+      fileNote(errorText(error), true);
+    } finally {
+      addingFiles = false;
+      $("#ai-attach").disabled = false;
+    }
+  }
+  $("#ai-attach").hidden = !services.attachFiles;
+  listen($("#ai-attach"), "click", () => attach());
+  // Dropped, pasted or shared files. The window of a record takes its own.
+  listen(window, "orvim:files", async (event) => {
+    const { files, text } = event.detail;
+    if (!services.attachFiles || !$("#archive-item-dialog").hidden) return;
+    if (form.parentElement.hidden) {
+      if (ctx.root.querySelector(".overlay:not([hidden])")) {
+        ctx.notify(
+          ctx.translate(
+            "Файлы не добавлены. Закройте это окно и повторите.",
+            "The files were not added. Close this window and try again.",
+          ),
+        );
+        return;
+      }
+      openAssistant($(".ai-open"));
+    }
+    if (busy || addingFiles) {
+      status(
+        ctx.translate(
+          "Файлы не добавлены. Дождитесь ответа и повторите.",
+          "The files were not added. Wait for the answer and try again.",
+        ),
+        true,
+      );
+      return;
+    }
+    if (text && !$("#ai-prompt").value.trim()) {
+      $("#ai-prompt").value = text;
+      resizeComposer();
+      saveDraft();
+    }
+    if (files.length) await attach(files);
+  });
   function scrollChat() {
     const host = $("#ai-chat-scroll");
     host.scrollTop = host.scrollHeight;
@@ -1255,12 +1504,13 @@ export function installAssistant(ctx, ui) {
       renderPicker();
     }
   });
-  function chatMessage(role, text, remember = true, saved = null) {
+  function chatMessage(role, text, remember = true, saved = null, files = []) {
     const record = saved || {
       id: crypto.randomUUID(),
       role,
       content: String(text).slice(0, 100000),
       at: new Date().toISOString(),
+      ...(files.length ? { files: files.map(({ name }) => name) } : {}),
     };
     const item = make("article", "ai-message");
     item.dataset.role = role;
@@ -1286,6 +1536,15 @@ export function installAssistant(ctx, ui) {
     if (role === "user") body.textContent = text;
     else renderAssistantMarkdown(body, text, services.openExternal);
     item.append(header, body);
+    if (Array.isArray(record.files) && record.files.length) {
+      const names = make(
+        "small",
+        "ai-message-files",
+        record.files.map(String).join(" · "),
+      );
+      names.dataset.userContent = "true";
+      item.append(names);
+    }
     $("#ai-messages").append(item);
     if (record.error) messageFailure(item, record);
     updateEmpty();
@@ -1427,6 +1686,7 @@ export function installAssistant(ctx, ui) {
     changes,
     cachedCovers = new Map(),
     approvedCoverRequests = new Set(),
+    { files = new Map(), skipped = null, sent = [], text = "" } = {},
   ) {
     const run = ++proposalRun;
     pending = null;
@@ -1435,9 +1695,60 @@ export function installAssistant(ctx, ui) {
     panel.hidden = !changes.length;
     if (!changes.length) return;
     const before = structuredClone(ctx.documentSnapshot()),
-      coverData = new Map(cachedCovers);
-    let preview = proposedSnapshot(before, changes, coverData);
-    checkProposal(preview);
+      coverData = new Map(cachedCovers),
+      repeated = repeatedOperations(before.data, changes),
+      several = changes.length > 1,
+      unseen = unseenAmounts(changes, text),
+      // One or two sums may be counted by request; a list is only copied.
+      copied =
+        changes.filter((change) => change.collection === "financeLogs")
+          .length >= 5;
+    // What is already written down is offered without the mark.
+    skipped ||= new Set(
+      several ? [...repeated, ...(copied ? unseen : [])] : [],
+    );
+    const options = { files, skipped, sent, text };
+    let preview = null,
+      problem = "";
+    function review() {
+      preview = null;
+      problem = "";
+      if (skipped.size === changes.length) return;
+      try {
+        preview = proposedSnapshot(before, changes, coverData, options);
+        checkProposal(preview);
+      } catch (error) {
+        preview = null;
+        // One change has nothing to choose from: the message says it all.
+        if (!several) throw error;
+        problem = errorText(error);
+      }
+    }
+    review();
+    for (const [index, change] of changes.entries()) {
+      if (change.collection !== "archiveItems" || coverData.has(index))
+        continue;
+      const wanted = JSON.parse(change.data || "{}").coverFile,
+        file = files.get(wanted);
+      if (!file) {
+        if (wanted)
+          coverData.set(index, {
+            error: "ИИ назвал файл, которого нет в сообщении.",
+          });
+        continue;
+      }
+      try {
+        const bytes = await services.readAttached(file);
+        coverData.set(index, {
+          image: await readCover(new File([bytes], file.name)),
+          title: file.name,
+          catalog: ctx.translate("ваш файл", "your file"),
+        });
+      } catch (error) {
+        coverData.set(index, { error: errorText(error) });
+      }
+      if (run !== proposalRun || disposed) return;
+    }
     let requested = 0;
     for (const [index, change] of changes.entries()) {
       if (
@@ -1497,14 +1808,13 @@ export function installAssistant(ctx, ui) {
       }
     }
     if (run !== proposalRun || disposed) return;
-    preview = proposedSnapshot(before, changes, coverData);
-    checkProposal(preview);
+    review();
     panel.replaceChildren();
     pending = {
       changes,
       before,
-      preview,
       coverData,
+      options,
       fingerprint: recordsSignature(before),
     };
     panel.append(
@@ -1518,6 +1828,14 @@ export function installAssistant(ctx, ui) {
           "Калории и БЖУ могут быть оценкой. Проверьте порцию и данные с упаковки.",
         ),
       );
+    const summary = make("div", "ai-proposal-summary"),
+      newAccounts = new Map();
+    if (several || files.size) panel.append(summary);
+    for (const change of changes)
+      if (change.collection === "financeAccounts") {
+        const account = JSON.parse(change.data);
+        newAccounts.set(account.key, account.name);
+      }
     for (const [index, change] of changes.entries()) {
       const values = change.data ? JSON.parse(change.data) : {},
         row = make("div", "ai-change"),
@@ -1531,21 +1849,70 @@ export function installAssistant(ctx, ui) {
                 (item) => item[byDay ? "date" : "id"] === target,
               ),
         record = { ...previous, ...values };
-      row.append(
-        line("strong", "", [
-          change.operation === "delete"
-            ? "Удалить"
-            : previous
-              ? "Изменить"
+      if (change.collection === "financeLogs")
+        record.accountName = newAccounts.get(record.accountKey);
+      const heading = line("strong", "", [
+        change.operation === "delete"
+          ? "Удалить"
+          : previous
+            ? "Изменить"
+            : change.collection === "financeAccounts" &&
+                namedAccount(
+                  before.data.uiPreferences?.financeAccounts || [],
+                  values,
+                )
+              ? ctx.translate("Уже есть", "Already there")
               : "Добавить",
-          " · ",
-          labels[change.collection] || change.collection,
-          " · ",
-          recordName(change.collection, previous || record),
-        ]),
-      );
+        " · ",
+        changeLabels[change.collection] || change.collection,
+        " · ",
+        change.collection === "projectFiles"
+          ? own(files.get(values.file)?.name || values.title || values.file)
+          : recordName(change.collection, previous || record),
+      ]);
+      if (several) {
+        const label = make("label", "ai-change-choice"),
+          box = make("input");
+        box.type = "checkbox";
+        box.checked = !skipped.has(index);
+        box.dataset.aiChange = String(index);
+        box.addEventListener("change", () => {
+          if (box.checked) skipped.delete(index);
+          else skipped.add(index);
+          row.classList.toggle("ai-change-skipped", !box.checked);
+          sure.hidden = true;
+          apply.hidden = false;
+          review();
+          showSummary();
+        });
+        row.classList.toggle("ai-change-skipped", !box.checked);
+        label.append(box, heading);
+        row.append(label);
+      } else row.append(heading);
+      if (repeated.has(index))
+        row.append(
+          make(
+            "small",
+            "ai-change-repeated",
+            ctx.translate(
+              "Такая операция уже записана",
+              "This transaction is already recorded",
+            ),
+          ),
+        );
+      if (unseen.has(index))
+        row.append(
+          make(
+            "small",
+            "ai-cover-warning",
+            ctx.translate(
+              "Такой суммы в файле нет, проверьте её",
+              "This amount is not in the file, please check it",
+            ),
+          ),
+        );
       if (change.collection === "foodLogs" && change.operation === "upsert") {
-        const food = preview.data.foodLogs.find(
+        const food = preview?.data.foodLogs.find(
           (item) => item.id === change.id,
         ) || { ...previous, ...values };
         const moment = foodRecordDateTime(food);
@@ -1597,7 +1964,7 @@ export function installAssistant(ctx, ui) {
             if (busy) return;
             setBusy(true);
             try {
-              await showChanges(changes, coverData, new Set([index]));
+              await showChanges(changes, coverData, new Set([index]), options);
             } catch (error) {
               status(String(error.message || error), true);
             } finally {
@@ -1642,7 +2009,12 @@ export function installAssistant(ctx, ui) {
       )
         .filter(
           (key) =>
-            !["ratingMax", record.amount ? "currency" : ""].includes(key) &&
+            ![
+              "ratingMax",
+              record.amount ? "currency" : "",
+              change.collection === "financeAccounts" ? "key" : "",
+              change.collection === "projectFiles" ? "file" : "",
+            ].includes(key) &&
             // A thought belongs to no project, whatever the model writes there.
             !(key === "context" && change.collection === "thoughts") &&
             // Empty fields say nothing, unless something is being cleared.
@@ -1667,18 +2039,81 @@ export function installAssistant(ctx, ui) {
               ...(place ? [" · "] : []),
               fieldNames[key] || key,
               ": ",
-              proposedValue(change, key, record, before.data),
+              proposedValue(change, key, record, before.data, files),
             ]),
           ),
         );
       panel.append(row);
     }
+    // Many records at once are changed only after a second, separate answer.
+    let agreed = false;
+    const sure = make("div", "ai-loss");
+    sure.hidden = true;
+    sure.setAttribute("role", "alert");
+    function askLoss(loss) {
+      const facts = [
+        [loss.deleted, "Удалить записей: ", "Records to delete: "],
+        [loss.emptied, "Стереть текст в записях: ", "Records to empty: "],
+        [loss.edited, "Изменить записей: ", "Records to change: "],
+      ]
+        .filter(([count]) => count)
+        .map(([count, ru, en]) => ctx.translate(ru, en) + count);
+      const yes = action(
+          loss.deleted
+            ? ctx.translate("Да, удалить", "Yes, delete")
+            : loss.emptied
+              ? ctx.translate("Да, стереть", "Yes, erase")
+              : ctx.translate("Да, изменить", "Yes, change"),
+          () => {
+            if (busy) return;
+            agreed = true;
+            sure.hidden = true;
+            apply.click();
+          },
+          "button button-danger",
+        ),
+        no = action(
+          ctx.translate("Не менять", "Keep my records"),
+          () => {
+            sure.hidden = true;
+            apply.hidden = false;
+          },
+          "button",
+        );
+      yes.id = "ai-loss-yes";
+      no.id = "ai-loss-no";
+      sure.replaceChildren(
+        make("strong", "", facts.join(" · ")),
+        make(
+          "p",
+          "aux-note",
+          ctx.translate(
+            "Это ваши записи. Перед изменением Orvim сохранит резервную копию.",
+            "These are your records. Orvim will save a backup before the change.",
+          ),
+        ),
+        no,
+        yes,
+      );
+      sure.hidden = false;
+      apply.hidden = true;
+      sure.scrollIntoView({ block: "nearest" });
+      no.focus({ preventScroll: true });
+    }
     const apply = action(
       "Применить изменения",
       async () => {
         if (!pending || busy) return;
+        const loss = lossOf(before.data, changes, skipped);
+        if (loss.ask && !agreed) return askLoss(loss);
+        agreed = false;
+        apply.hidden = false;
         if (recordsSignature(ctx.documentSnapshot()) !== pending.fingerprint) {
-          await showChanges(pending.changes, pending.coverData);
+          await showChanges(pending.changes, pending.coverData, new Set(), {
+            files: pending.options.files,
+            sent: pending.options.sent,
+            text: pending.options.text,
+          });
           status(
             "Данные изменились. Проверьте обновлённый список и подтвердите ещё раз.",
             true,
@@ -1687,16 +2122,17 @@ export function installAssistant(ctx, ui) {
         }
         setBusy(true);
         apply.disabled = true;
-        const plan = pending;
+        const plan = pending,
+          taken = plan.changes.filter((_, index) => !skipped.has(index));
         try {
           await services.flush();
-          if (services.validateActions)
-            await services.validateActions(plan.changes);
+          if (services.validateActions) await services.validateActions(taken);
           if (services.backups) await services.backups("create");
           const fresh = proposedSnapshot(
             ctx.documentSnapshot(),
             plan.changes,
             plan.coverData,
+            plan.options,
           );
           checkProposal(fresh);
           const untouched = structuredClone(ctx.documentSnapshot());
@@ -1730,7 +2166,7 @@ export function installAssistant(ctx, ui) {
             const old = beforeFood.find((row) => row.id === item.id);
             return !old || JSON.stringify(old) !== JSON.stringify(item);
           });
-          if (plan.changes.some((change) => change.collection === "foodLogs")) {
+          if (taken.some((change) => change.collection === "foodLogs")) {
             const removed = beforeFood.filter(
               (item) => !appliedFood.some((row) => row.id === item.id),
             );
@@ -1811,6 +2247,21 @@ export function installAssistant(ctx, ui) {
               ? "Сохранено, но повторно прочитать данные не удалось."
               : "Изменения сохранены.",
           );
+          // The files have done their work; those kept in projects stay. A long
+          // statement comes in parts, so its file waits for the next one.
+          if (
+            plan.changes.filter(
+              ({ collection }) => collection === "financeLogs",
+            ).length < 100
+          )
+            dropFiles(plan.options.sent);
+          else if (plan.options.sent.length)
+            fileNote(
+              ctx.translate(
+                "Файл оставлен в чате: если в выписке есть ещё операции, напишите «продолжи». Если всё записано, уберите его.",
+                "The file is still in the chat: if the statement has more transactions, write “continue”. If everything is recorded, remove it.",
+              ),
+            );
           const after = recordsSignature(ctx.documentSnapshot());
           panel.append(
             action(
@@ -1832,6 +2283,9 @@ export function installAssistant(ctx, ui) {
                   current.data.archiveCategories = structuredClone(
                     plan.before.data.archiveCategories,
                   );
+                  current.data.uiPreferences.financeAccounts = structuredClone(
+                    plan.before.data.uiPreferences?.financeAccounts || [],
+                  );
                   ctx.applyDocument(current);
                   ctx.persistState();
                   await services.flush();
@@ -1844,7 +2298,8 @@ export function installAssistant(ctx, ui) {
               "text-button",
             ),
           );
-          const created = plan.changes.find(
+          // One new project is opened at once; a pile of papers is not.
+          const created = (files.size ? [] : taken).find(
             (c) =>
               c.collection === "projects" &&
               c.id === null &&
@@ -1867,7 +2322,101 @@ export function installAssistant(ctx, ui) {
       },
       "button button-primary",
     );
+    /** How much is chosen, whether it fits, and how it agrees with the bank. */
+    function showSummary() {
+      summary.replaceChildren();
+      apply.disabled = !preview;
+      const say = (text, kind = "") => summary.append(make("p", kind, text)),
+        money = (value, currency) =>
+          moneyText(value, currency, ctx.displayLocale());
+      if (several)
+        say(
+          ctx.translate("Отмечено: ", "Selected: ") +
+            (changes.length - skipped.size) +
+            ctx.translate(" из ", " of ") +
+            changes.length,
+        );
+      if (several && repeated.size)
+        say(
+          ctx.translate(
+            "Уже записаны раньше, поэтому не отмечены: ",
+            "Already recorded, so not selected: ",
+          ) + repeated.size,
+        );
+      if (several && copied && unseen.size)
+        say(
+          ctx.translate(
+            "Сумм, которых нет в файле: ",
+            "Amounts that are not in the file: ",
+          ) +
+            unseen.size +
+            ctx.translate(
+              ". Они не отмечены: ИИ мог ошибиться в цифре.",
+              ". They are not selected: AI may have misread a digit.",
+            ),
+          "ai-cover-warning",
+        );
+      if (problem)
+        say(
+          interfaceMessage(problem, ctx.effectiveLanguage()),
+          "ai-cover-warning",
+        );
+      if (!preview) return;
+      const accounts = preview.data.uiPreferences?.financeAccounts || [];
+      for (const old of before.data.uiPreferences?.financeAccounts || []) {
+        const now = accounts.find((account) => account.key === old.key);
+        if (now && now.from !== old.from)
+          say(
+            ctx.translate("Учёт счёта «", "Account “") +
+              old.name +
+              ctx.translate("» начнётся с ", "” will start on ") +
+              // A short month ends with its own full stop.
+              dayName(now.from).replace(/\.$/, "") +
+              ctx.translate(
+                ". Остаток на этот день: ",
+                ". Balance on that day: ",
+              ) +
+              money(openingAmount(preview.data.financeLogs, now), now.currency),
+          );
+      }
+      for (const change of changes) {
+        if (change.collection !== "financeAccounts") continue;
+        const wanted = JSON.parse(change.data),
+          account = namedAccount(accounts, wanted),
+          days = changes
+            .filter((row) => row.collection === "financeLogs" && row.data)
+            .map((row) => JSON.parse(row.data))
+            .filter((row) => row.accountKey === wanted.key)
+            .map((row) => row.date)
+            .sort();
+        if (!account || wanted.closing == null || !days.length) continue;
+        const day = days.at(-1),
+          mine = balanceOn(preview.data, account, day),
+          gap = Math.round((mine - wanted.closing) * 100) / 100;
+        say(
+          account.name +
+            " · " +
+            dayName(day) +
+            ": " +
+            (gap
+              ? ctx.translate(
+                  "остаток не сходится с выпиской. В Orvim ",
+                  "the balance does not match the statement. In Orvim ",
+                ) +
+                money(mine, account.currency) +
+                ctx.translate(", в выписке ", ", in the statement ") +
+                money(wanted.closing, account.currency)
+              : ctx.translate(
+                  "остаток сходится с выпиской, ",
+                  "the balance matches the statement, ",
+                ) + money(mine, account.currency)),
+          gap ? "ai-cover-warning" : "ai-proposal-match",
+        );
+      }
+    }
+    showSummary();
     panel.append(
+      sure,
       apply,
       action(
         "Отклонить",
@@ -1881,8 +2430,17 @@ export function installAssistant(ctx, ui) {
   }
   listen(form, "submit", async (event) => {
     event.preventDefault();
-    const prompt = $("#ai-prompt").value.trim();
-    if (!prompt || busy) return;
+    if (busy || addingFiles) return;
+    const files = [...chatFiles],
+      prompt =
+        $("#ai-prompt").value.trim() ||
+        (files.length
+          ? ctx.translate(
+              "Посмотри файлы и скажи, что с ними можно сделать.",
+              "Look at these files and tell me what can be done with them.",
+            )
+          : "");
+    if (!prompt) return;
     saveDraft();
     const analysis = requestPeriod(prompt),
       override = selectedPeriod(),
@@ -1909,7 +2467,15 @@ export function installAssistant(ctx, ui) {
         throw Error(
           "Откройте «Настроить ИИ», сохраните ключ, проверьте соединение и выберите модель.",
         );
-      const context = chosenContext(prompt, override);
+      let context = chosenContext(prompt, override);
+      if (files.length)
+        context = withPlaces(
+          context,
+          filePlaces(
+            { ...ctx.snapshotData(), covers: ctx.documentSnapshot().covers },
+            files,
+          ),
+        );
       updateContext();
       const previous = history()
         .slice(shareHistory.checked ? 0 : historyStart)
@@ -1933,7 +2499,7 @@ export function installAssistant(ctx, ui) {
         form
           .querySelector(`[data-message-id="${sent.id}"] .ai-message-error`)
           ?.remove();
-      } else sent = chatMessage("user", prompt);
+      } else sent = chatMessage("user", prompt, true, null, files);
       sent.delivery = "pending";
       run.sent = sent;
       $("#ai-prompt").value = "";
@@ -1950,6 +2516,20 @@ export function installAssistant(ctx, ui) {
         }
       }, 20000);
       status("");
+      let read = null;
+      if (files.length) {
+        fileNote(ctx.translate("Читаю файлы…", "Reading files…"));
+        read = await filesForAssistant(
+          files,
+          services.readAttached,
+          () => run.cancelled || disposed,
+        );
+        if (disposed || run.cancelled || activeRequest !== run) return;
+        fileNote(
+          readingNote(read),
+          Boolean(read.unread.length || read.cut.length),
+        );
+      }
       const response = await services.request({
         operation: "assistant",
         provider: settings().aiProvider,
@@ -1957,6 +2537,8 @@ export function installAssistant(ctx, ui) {
         prompt,
         context,
         history: previous,
+        language: ctx.effectiveLanguage(),
+        ...(read ? { files: read.files } : {}),
         requestId: run.id,
       });
       if (disposed || run.cancelled || activeRequest !== run) return;
@@ -1974,7 +2556,22 @@ export function installAssistant(ctx, ui) {
       requesting = false;
       showWaiting();
       chatMessage("assistant", answer.message);
-      await showChanges(answer.changes);
+      // Only a text read to the end can prove that a sum is not there.
+      const whole =
+        read &&
+        !read.unread.length &&
+        !read.cut.length &&
+        read.files.every((file) => !file.images?.length);
+      await showChanges(
+        withFileIds(answer.changes, files),
+        new Map(),
+        new Set(),
+        {
+          files: new Map(files.map((file) => [file.id, file])),
+          sent: files,
+          text: whole ? read.files.map((file) => file.text).join("\n") : "",
+        },
+      );
       if (!answer.changes.length) {
         const notice = make(
           "p",
@@ -1983,6 +2580,14 @@ export function installAssistant(ctx, ui) {
         );
         $("#ai-changes").replaceChildren(notice);
         $("#ai-changes").hidden = false;
+        // Otherwise yesterday's receipt goes along with every new question.
+        if (files.length && !read.unread.length && !read.cut.length)
+          fileNote(
+            ctx.translate(
+              "Файлы уйдут и со следующим сообщением. Ненужные уберите крестиком.",
+              "The files will go with the next message too. Remove those you no longer need.",
+            ),
+          );
       }
       if (disposed || run.cancelled || activeRequest !== run) return;
       ctx.persistState();

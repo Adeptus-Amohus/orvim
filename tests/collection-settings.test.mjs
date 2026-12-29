@@ -7,10 +7,8 @@ import {
   collectionStatus,
   validateCollectionSettings,
 } from "../src/features/workspace/collection-settings.js";
-import {
-  attachmentName,
-  validateDatabaseExtras,
-} from "../src/features/workspace/database.js";
+import { validateDatabaseExtras } from "../src/features/workspace/database.js";
+import { attachmentName } from "../src/features/workspace/attachments.js";
 
 test("collection defaults provide useful game statuses and optional ratings", () => {
   assert.deepEqual(
@@ -155,6 +153,22 @@ test("a long file name keeps its extension and passes the backup check", () => {
   accepts(attachmentName(long));
   // Earlier versions cut the extension off: such a backup still opens.
   accepts(long.slice(0, 180));
-  assert.throws(() => accepts("x".repeat(179)), /Некорректные материалы/);
+  accepts("Чертёж.dwg");
+  assert.throws(() => accepts("setup.exe"), /Некорректные материалы/);
   assert.throws(() => accepts("x".repeat(181)), /Некорректные материалы/);
+});
+
+test("a file kept outside the record is named by its hash", () => {
+  const accepts = (file) =>
+      validateDatabaseExtras({ archiveItems: [{ attachments: [file] }] }),
+    file = { name: "Смета.xlsx", size: 90_000_000, hash: "ab".repeat(32) };
+  accepts(file);
+  for (const bad of [
+    { hash: "ab" },
+    { hash: "AB".repeat(32) },
+    { size: 0 },
+    { data: "data:;base64,YQ==" },
+    { name: "a.bat" },
+  ])
+    assert.throws(() => accepts({ ...file, ...bad }), /Некорректные материалы/);
 });

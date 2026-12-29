@@ -454,6 +454,14 @@ const tutorialSteps = [
         "Answers using your records and suggests changes. It changes nothing without your approval.",
       ],
       [
+        "Кнопка «Файлы» в чате прикрепляет выписку банка, фото чеков, документы или постеры.",
+        "The Files button in the chat attaches a bank statement, photos of receipts, documents or posters.",
+      ],
+      [
+        "Напишите, что с ними сделать: «запиши траты», «разложи по проектам», «поставь обложки».",
+        "Say what to do with them: “record my spending”, “sort into projects” or “set as covers”.",
+      ],
+      [
         "Нужен свой ключ OpenAI, DeepSeek или Gemini. Без ключа всё остальное работает как обычно.",
         "It needs your own OpenAI, DeepSeek or Gemini key. Without one, everything else works as usual.",
       ],

@@ -18,7 +18,7 @@ body:
     id: version
     attributes:
       label: Какую версию ставите и какая стояла раньше
-      placeholder: Например, 0.4.65 поверх 0.4.64
+      placeholder: Например, 0.4.66 поверх 0.4.65
     validations:
       required: true
   - type: textarea

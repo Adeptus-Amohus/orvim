@@ -19,7 +19,7 @@ pub fn registry() -> Value {
 pub fn validate(changes: &Value, document: Option<&WorkspaceDocument>) -> Result<(), String> {
     let actions: Vec<Action> = serde_json::from_value(changes.clone())
         .map_err(|_| "ИИ вернул некорректную структуру команд.")?;
-    if actions.len() > 100 {
+    if actions.len() > 500 {
         return Err("ИИ предложил слишком много изменений.".into());
     }
     let registry = registry();
@@ -57,7 +57,12 @@ pub fn validate(changes: &Value, document: Option<&WorkspaceDocument>) -> Result
         if !["upsert", "delete"].contains(&action.operation.as_str()) {
             return Err("Неподдерживаемое действие ИИ.".into());
         }
-        if let Some(doc) = document {
+        // An account or a file in a project is only added, never replaced.
+        if ["financeAccounts", "projectFiles"].contains(&action.collection.as_str()) {
+            if action.operation != "upsert" || action.id.as_ref().is_some_and(|id| !id.is_null()) {
+                return Err("Неподдерживаемое действие ИИ.".into());
+            }
+        } else if let Some(doc) = document {
             if let Some(id) = &action.id {
                 let field = if ["sleepLogs", "stepLogs"].contains(&action.collection.as_str()) {
                     "date"
@@ -366,6 +371,35 @@ mod tests {
             let command = json!([{"operation":"upsert","collection":collection,"id":null,"data":data.to_string()}]);
             assert!(validate(&command, None).is_err(), "{data}");
         }
+    }
+    #[test]
+    fn accounts_and_project_files_are_only_added() {
+        let change = |collection: &str, id: Value, operation: &str, data: Value| json!([{"operation":operation,"collection":collection,"id":id,"data":data.to_string()}]);
+        let account = json!({"key":"new-1","name":"Kaspi *1234","currency":"KZT","from":"2026-12-01","opening":84300.5,"closing":null});
+        let file = json!({"file":"f1","project":"Ремонт","title":"Смета","note":""});
+        for (collection, data) in [("financeAccounts", &account), ("projectFiles", &file)] {
+            assert!(validate(
+                &change(collection, Value::Null, "upsert", data.clone()),
+                None
+            )
+            .is_ok());
+            assert!(validate(&change(collection, json!(1), "upsert", data.clone()), None).is_err());
+            assert!(validate(
+                &change(collection, Value::Null, "delete", data.clone()),
+                None
+            )
+            .is_err());
+        }
+        assert!(validate(
+            &change(
+                "financeAccounts",
+                Value::Null,
+                "upsert",
+                json!({"key":"x","opening":-1})
+            ),
+            None
+        )
+        .is_err());
     }
     #[test]
     fn rejects_invented_fields_and_commands() {

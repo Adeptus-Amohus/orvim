@@ -7,6 +7,7 @@ mod commands;
 mod connections;
 mod domain;
 mod encryption;
+mod files;
 mod integrations;
 mod lan;
 mod media;
@@ -98,6 +99,7 @@ pub fn run() {
                     }
                 }
             }
+            files::initialize(app.path().app_local_data_dir()?.join("files"));
             app.manage(database);
             app.manage(lan::Lan::new(
                 app.path().app_local_data_dir()?.join("local-sync"),
@@ -110,6 +112,9 @@ pub fn run() {
             commands::backup_action,
             updates::update_action,
             commands::validate_assistant_actions,
+            files::file_action,
+            files::file_put,
+            files::file_read,
             lan::lan_sync,
             connections::connection_credential,
             connections::connection_request,

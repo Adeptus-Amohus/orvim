@@ -135,6 +135,7 @@ class OrvimPlugin(private var activity: Activity): Plugin(activity) {
           startActivityForResult(invoke,intent,"speechResult")
         }
         "pairingLink" -> {pairingReady=true;val link=pendingPairingLink ?: activity.intent.dataString ?: "";pendingPairingLink=null;activity.intent.data=null;resolve(invoke,JSONObject().put("link",link))}
+        "sharedFiles" -> resolve(invoke,takeShared())
         "notificationClick" -> {notificationReady=true;val kind=activity.intent.getStringExtra("lifeKind") ?: "";activity.intent.removeExtra("lifeKind");resolve(invoke,JSONObject().put("kind",kind))}
         else -> Thread {
           try {
@@ -217,6 +218,22 @@ class OrvimPlugin(private var activity: Activity): Plugin(activity) {
     val kind=intent.getStringExtra("lifeKind") ?: return
     intent.removeExtra("lifeKind")
     webView?.post {webView?.evaluateJavascript("window.dispatchEvent(new CustomEvent('life-os:notification',{detail:{kind:${JSONObject.quote(kind)}}}))",null)}
+  }
+  /** What another app shared. It is handed over once: the window keeps its intent. */
+  @Suppress("DEPRECATION")
+  private fun takeShared():JSONObject {
+    val intent=activity.intent
+    val several=intent.action==Intent.ACTION_SEND_MULTIPLE
+    if(!several && intent.action!=Intent.ACTION_SEND)return JSONObject()
+    val uris=try {
+      if(several)intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty()
+      else listOfNotNull(intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM))
+    } catch(_:Exception) {emptyList()}
+    val text=if(uris.isEmpty())intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.take(10000) ?: "" else ""
+    intent.action=Intent.ACTION_MAIN;intent.removeExtra(Intent.EXTRA_STREAM);intent.removeExtra(Intent.EXTRA_TEXT);intent.clipData=null
+    // Another app must not point at the files of Orvim itself.
+    val files=uris.filter{it.scheme=="content" && it.authority?.startsWith(activity.packageName)==false}
+    return JSONObject().put("files",JSONArray(files.map{it.toString()})).put("text",text)
   }
   /** Only for the deletion of all data: nothing is left that the keys kept by [credential] could open. */
   private fun forgetKeptKeys() {

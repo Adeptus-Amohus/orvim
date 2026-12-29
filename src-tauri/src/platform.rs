@@ -117,6 +117,7 @@ pub async fn platform_action(
         "widgetPending",
         "widgetAck",
         "pairingLink",
+        "sharedFiles",
         "scanPairingCode",
         "lanFirewallStatus",
         "lanFirewallRepair",

@@ -36,6 +36,8 @@ pub struct WorkspaceDocument {
     pub covers: Vec<(i64, String)>,
 }
 
+/// So many records gone in one save leave a backup first.
+const MANY_REMOVED: usize = 5;
 fn invalid(message: &str) -> Error {
     Error::Validation(message.to_owned())
 }
@@ -879,10 +881,36 @@ impl Repository {
     pub fn save_workspace_records(&mut self, document: &WorkspaceDocument) -> Result<u64> {
         self.write_workspace(document, false)
     }
+    /// How many stored records the new document no longer has.
+    fn records_missing_from(&self, document: &WorkspaceDocument) -> Result<usize> {
+        let mut missing = 0;
+        let mut statement = self
+            .connection
+            .prepare("SELECT record_key FROM workspace_records WHERE collection=?1")?;
+        for collection in COLLECTIONS {
+            let kept = document.data[collection]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|value| record_key(collection, value))
+                .collect::<Result<HashSet<_>>>()?;
+            for key in statement.query_map([collection], |row| row.get::<_, String>(0))? {
+                missing += usize::from(!kept.contains(&key?));
+            }
+        }
+        Ok(missing)
+    }
     fn write_workspace(&mut self, document: &WorkspaceDocument, with_covers: bool) -> Result<u64> {
         validate_content(document)?;
         let size = workspace_size(document)?;
         within_limit(size)?;
+        // Whoever takes many records away at once (a person, AI or the other
+        // device), a fresh copy of them stays. A full disk does not stop saving.
+        if self.records_missing_from(document)? >= MANY_REMOVED {
+            if let Err(error) = self.backup_now("before-removal") {
+                self.backup_error = Some(error.to_string());
+            }
+        }
         let mut settings = document.data.as_object().unwrap().clone();
         for collection in COLLECTIONS {
             settings.remove(collection);

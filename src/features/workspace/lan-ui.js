@@ -55,6 +55,7 @@ export function installLanSettings(ctx, panel, ui) {
     "Одновременные изменения": "Concurrent changes",
     "Оставить эту версию": "Keep this version",
     "Выбрать другую": "Choose alternative",
+    "Оставить всё как сейчас": "Keep everything as it is now",
     "Удалить запись": "Delete record",
     "Сохранить запись": "Keep record",
     "Обе версии сохранены. Выберите нужную.":
@@ -346,6 +347,18 @@ export function installLanSettings(ctx, panel, ui) {
     addDevice.hidden = state.mode !== "host";
     exchangeButton.hidden = state.mode === "off";
     reviewButton.hidden = !state.review;
+    // Nothing moves until this is answered, and Settings are rarely open.
+    for (const button of ctx.root?.querySelectorAll(
+      '[data-open="settings-dialog"]',
+    ) || []) {
+      button.classList.toggle("has-waiting", Boolean(state.review));
+      if (state.review)
+        button.title = ctx.translate(
+          "Есть изменения с другого устройства: Данные → Синхронизация",
+          "Changes from another device are waiting: Data → Sync",
+        );
+      else button.removeAttribute("title");
+    }
     hostDetails.hidden = state.mode !== "host" || !available;
     if (state.mode === "client") clientOptions.append(stopButton);
     else hostDetails.append(stopButton);
@@ -368,6 +381,14 @@ export function installLanSettings(ctx, panel, ui) {
         document.createTextNode(" · " + time),
       );
     }
+    if (available && state.filesLeft)
+      lastSync.append(
+        document.createTextNode(
+          " · " +
+            ctx.translate("осталось файлов: ", "files left: ") +
+            state.filesLeft,
+        ),
+      );
     error.textContent = state.error || "";
     error.hidden = !state.error;
     if (detail.devices) {
@@ -460,6 +481,16 @@ export function installLanSettings(ctx, panel, ui) {
           "Выберите, какое значение использовать на обоих устройствах.",
         ),
       );
+      // A removal against an edit is answered one by one.
+      if (state.conflicts.filter((c) => c.field !== "_deleted").length > 1) {
+        const all = action(
+          "Оставить всё как сейчас",
+          () => emit("resolve", { id: "*", alternative: false }),
+          "button",
+        );
+        all.id = "lan-keep-all";
+        conflicts.append(all);
+      }
       for (const conflict of state.conflicts) {
         const row = make("div", "lan-conflict"),
           words = conflictWords(ctx, conflict),

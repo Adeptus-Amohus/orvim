@@ -68,8 +68,9 @@ export const englishLabels = {
   "Общий остаток по валютам": "Total balance by currency",
   "Добавьте счёт, чтобы начать учёт": "Add an account to start tracking",
   "Добавьте доход или расход.": "Add income or an expense.",
-  "Новый счёт начинается с нуля. Деньги добавляются операцией «Доход».":
-    "A new account starts at zero. Add money with an Income transaction.",
+  "Записываете траты задним числом? Поставьте дату первой из них и остаток на то утро: он есть в выписке банка. Остаток не считается доходом.":
+    "Adding past expenses? Set the date of the first one and the balance that morning: it is in your bank statement. The balance is not counted as income.",
+  "Сколько денег было в этот день": "Balance on that day",
   "Период, валюта и счета": "Period, currency and accounts",
   "Настройки финансов: период, валюта и счета":
     "Finance settings: period, currency and accounts",

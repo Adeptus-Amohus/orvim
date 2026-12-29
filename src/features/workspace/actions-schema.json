@@ -32,7 +32,8 @@
     "genre",
     "kind",
     "coverUrl",
-    "coverQuery"
+    "coverQuery",
+    "coverFile"
   ],
   "sleepLogs": ["date", "hours", "quality", "note"],
   "foodLogs": ["date", "time", "name", "calories", "protein", "fat", "carbs"],
@@ -49,9 +50,27 @@
     "accountKey",
     "toAccountKey"
   ],
+  "financeAccounts": ["key", "name", "currency", "from", "opening", "closing"],
+  "projectFiles": ["file", "project", "title", "note"],
   "exercises": ["name", "duration", "description"],
   "stepLogs": ["date", "count"],
   "_constraints": {
+    "coverFile": { "type": "string", "maxLength": 20, "nullable": true },
+    "file": { "type": "string", "maxLength": 20 },
+    "project": { "type": "string", "maxLength": 200 },
+    "from": { "type": "date" },
+    "opening": {
+      "type": "number",
+      "min": 0,
+      "max": 1000000000000,
+      "nullable": true
+    },
+    "closing": {
+      "type": "number",
+      "min": 0,
+      "max": 1000000000000,
+      "nullable": true
+    },
     "coverUrl": { "type": "string", "maxLength": 2048, "nullable": true },
     "coverQuery": { "type": "string", "maxLength": 200, "nullable": true },
     "date": {
@@ -161,6 +180,10 @@
     }
   },
   "_collectionConstraints": {
+    "financeAccounts": {
+      "name": { "type": "string", "maxLength": 80 },
+      "currency": { "type": "string", "maxLength": 3 }
+    },
     "archiveItems": {
       "kind": {
         "type": "string",

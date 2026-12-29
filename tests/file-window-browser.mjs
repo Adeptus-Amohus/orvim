@@ -78,6 +78,25 @@ async function open(android) {
           system.asked.push(args.options);
           return system.path;
         }
+        // Files of records are read and written by the core, outside the page.
+        if (command === "file_action") {
+          const { path, hash } = args.args;
+          if (path !== system.path) throw Error("another file: " + command);
+          if (args.operation === "add") {
+            const size = (await window.contents[system.look]()).byteLength;
+            system.kept = "ab".repeat(32);
+            return {
+              hash: size === 13 ? system.kept : "cd".repeat(32),
+              size,
+              new: true,
+            };
+          }
+          if (args.operation === "save") {
+            system.written = [path, hash];
+            return { saved: true };
+          }
+          if (args.operation === "openCopy") return { content: null };
+        }
         if (command === "plugin:fs|write_file") {
           system.written = [
             decodeURIComponent(options.headers.path),
@@ -206,16 +225,8 @@ try {
       "pdf",
       "Договор аренды.pdf",
     );
-    assert.deepEqual(
-      asked.filters[0].extensions.slice(0, 5),
-      ["pdf", "doc", "docx", "txt", "md"],
-      "documents",
-    );
-    assert.equal(
-      asked.filters[0].extensions.includes("application/octet-stream"),
-      android,
-      "a phone may not know the type of a document; Windows goes by names",
-    );
+    assert.equal(asked.filters, undefined, "every file is offered");
+    assert.equal(asked.multiple, true);
     await page.locator(".db-file-row").waitFor({ state: "attached" });
     assert.equal(
       await page.locator(".db-file-row span").first().textContent(),
@@ -230,15 +241,15 @@ try {
       await page.locator(".db-file-row small").first().textContent(),
       "1\u00a0КБ",
     );
-    await choose(page, "#db-file-add", at("том.pdf"), "tooLong", "том.pdf");
+    await choose(page, "#db-file-add", at("игра.exe"), "page", "игра.exe");
     await page.waitForFunction(() =>
-      /слишком большой/.test(
+      /Программы и скрипты/.test(
         document.querySelector("#db-file-error").textContent,
       ),
     );
     if (!android) {
       // The system did not tell the name: the end of the path is the name.
-      await choose(page, "#db-file-add", at("смета.txt"), "pdf");
+      await choose(page, "#db-file-add", at("смета.txt"), "tooLong");
       await page.waitForFunction(
         () => document.querySelectorAll(".db-file-row").length === 2,
       );
@@ -260,9 +271,9 @@ try {
       await page.evaluate(() => {
         const file =
           window.testRuntime.snapshot().data.archiveItems[0].attachments[0];
-        return [file.name, atob(file.data.split(",")[1])];
+        return [file.name, file.size, file.hash, file.data];
       }),
-      ["Договор аренды.pdf", "%PDF-1.4 test"],
+      ["Договор аренды.pdf", 13, "ab".repeat(32), undefined],
     );
 
     // The document comes back untouched, and the person is told about it.
@@ -274,9 +285,7 @@ try {
     const notice = page.locator(".global-notice");
     const wanted = await choose(page, ".db-file-download", null, "pdf");
     assert.equal(wanted.defaultPath, "Договор аренды.pdf");
-    assert.deepEqual(wanted.filters, [
-      { name: "Документы", extensions: ["pdf"] },
-    ]);
+    assert.deepEqual(wanted.filters, [{ name: "PDF", extensions: ["pdf"] }]);
     await page.waitForTimeout(60);
     assert.equal(await notice.isVisible(), false, "nothing was saved");
     await choose(page, ".db-file-download", at("копия.pdf"), "pdf");
@@ -287,7 +296,7 @@ try {
     );
     assert.deepEqual(await page.evaluate(() => window.system.written), [
       at("копия.pdf"),
-      "%PDF-1.4 test",
+      "ab".repeat(32),
     ]);
 
     // A font of one's own.

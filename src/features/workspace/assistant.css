@@ -717,3 +717,104 @@
   overflow-wrap: anywhere;
   margin: 6px 0;
 }
+/* Files of the message sit above the words, each with its own cross. */
+#life-os-workspace #ai-dialog .ai-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 112px;
+  overflow: auto;
+  padding-bottom: 6px;
+}
+#life-os-workspace #ai-dialog .ai-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline-start: 10px;
+  border-radius: 8px;
+  background: var(--lo-accent-soft);
+  color: var(--lo-ink);
+  font-size: 12px;
+}
+#life-os-workspace #ai-dialog .ai-file-name {
+  min-width: 0;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#life-os-workspace #ai-dialog .ai-file-chip small {
+  flex-shrink: 0;
+  color: var(--lo-muted);
+}
+#life-os-workspace #ai-dialog .ai-file-chip button {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 6px;
+}
+#life-os-workspace #ai-dialog .ai-file-chip svg {
+  width: 14px;
+  height: 14px;
+}
+#life-os-workspace #ai-dialog .ai-files-note {
+  display: block;
+  padding-bottom: 6px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--lo-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#life-os-workspace #ai-dialog .ai-files-note.ai-files-error {
+  color: var(--lo-ink);
+}
+#life-os-workspace #ai-dialog .ai-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  font-size: 12px;
+}
+#life-os-workspace #ai-dialog .ai-message-files {
+  display: block;
+  margin-top: 6px;
+  color: var(--lo-muted);
+  overflow-wrap: anywhere;
+}
+#life-os-workspace #ai-dialog .ai-change-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 28px;
+  cursor: pointer;
+}
+#life-os-workspace #ai-dialog .ai-change-choice input {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+#life-os-workspace #ai-dialog .ai-change-skipped > :not(label) {
+  opacity: 0.6;
+}
+#life-os-workspace #ai-dialog .ai-change-skipped .ai-change-repeated {
+  opacity: 1;
+}
+#life-os-workspace #ai-dialog .ai-proposal-summary p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+#life-os-workspace #ai-dialog .ai-loss:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 12px;
+}
+#life-os-workspace #ai-dialog .ai-loss > :is(strong, p) {
+  flex: 1 0 100%;
+  margin: 0;
+}

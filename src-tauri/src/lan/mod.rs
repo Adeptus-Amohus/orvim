@@ -26,7 +26,26 @@ use tauri::State;
 use uuid::Uuid;
 use wire::{Peer, Profile};
 
-const PROTOCOL: u64 = 4;
+/// Version 4 devices read everything but records with separate files.
+const PROTOCOL: u64 = 5;
+const PLAIN_PROTOCOL: u64 = 4;
+/// Files that the records of the exchange name.
+fn named_files(hub: &Hub) -> std::collections::BTreeSet<String> {
+    let mut found = Default::default();
+    for entity in hub.entities.values() {
+        for (field, cell) in &entity.fields {
+            crate::files::named_in_field(field, cell.value.as_ref(), &mut found);
+        }
+    }
+    found
+}
+fn names_files(patches: &[Patch]) -> bool {
+    let mut found = Default::default();
+    for patch in patches {
+        crate::files::named_in_field(&patch.field, patch.value.as_ref(), &mut found);
+    }
+    !found.is_empty()
+}
 fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -101,6 +120,7 @@ impl Default for HostProfile {
         }
     }
 }
+type FileStore = fn() -> Result<&'static crate::files::Store>;
 type PersistHost = Arc<dyn Fn(&HostProfile) -> Result<()> + Send + Sync>;
 struct HostData {
     profile: HostProfile,
@@ -245,6 +265,7 @@ impl Lan {
             stop.clone(),
             self.hub_path(),
             persist,
+            crate::files::store,
         );
         *slot = Some(Host { data, stop });
         Ok(())
@@ -359,7 +380,16 @@ impl Lan {
             .map_err(|_| "Синхронизация занята.")?;
         std::fs::create_dir_all(&self.0.root).map_err(|e| e.to_string())?;
         if operation.starts_with("file") {
-            return file::action(&self.0.root, operation, &args, document.as_ref());
+            return file::action(
+                &self.0.root,
+                operation,
+                &args,
+                document.as_ref(),
+                &|files| {
+                    let files = serde_json::to_value(files).map_err(|e| e.to_string())?;
+                    crate::files::take_opened(app, &files)
+                },
+            );
         }
         if operation != "stop" {
             self.resume(app)?;
@@ -459,6 +489,20 @@ impl Lan {
                     None
                 },
             ),
+            "moveFiles" => {
+                let client: Client = store(&self.client_path(), "client")?;
+                let names = named_files(&client.received);
+                if names.is_empty() {
+                    return Ok(json!({"left":0}));
+                }
+                let files = crate::files::store()?;
+                let Some(profile) = credential::<Profile>(app, "lan-peer")? else {
+                    // The PC only waits: devices bring and take files themselves.
+                    let left = names.iter().filter(|hash| !files.has(hash)).count();
+                    return Ok(json!({"left":left,"waiting":true}));
+                };
+                wire::exchange_files(&profile, files, &names, Duration::from_secs(20))
+            }
             "ack" => {
                 let mut client: Client = store(&self.client_path(), "client")?;
                 client.acknowledge(args["receipt"].as_str().unwrap_or(""))?;
@@ -558,6 +602,8 @@ fn seed() -> WorkspaceDocument {
         covers: vec![],
     }
 }
+/// Stands for every open difference in a `resolve` request.
+const ALL_CONFLICTS: &str = "*";
 fn apply_hub(
     path: &Path,
     hub: &mut Hub,
@@ -568,38 +614,76 @@ fn apply_hub(
     let mut next = hub.clone();
     let mut changes = patches.to_vec();
     if let Some((id, alternative)) = resolve {
-        let conflict = next
+        // Every difference at once keeps the values both sides already show.
+        // An entry removed on one device and edited on the other waits for its
+        // own answer: the edit would be lost otherwise.
+        let all = id == ALL_CONFLICTS && !alternative;
+        let conflicts: Vec<_> = next
             .conflicts
             .iter()
-            .find(|c| c.id == id && !c.resolved)
+            .filter(|c| {
+                !c.resolved
+                    && if all {
+                        c.field != "_deleted"
+                    } else {
+                        c.id == id
+                    }
+            })
             .cloned()
-            .ok_or("Конфликт уже разобран.")?;
-        let entity = next
-            .entities
-            .get(&format!("{}/{}", conflict.collection, conflict.uid))
-            .ok_or("Запись не найдена.")?;
-        changes.push(Patch {
-            collection: conflict.collection.clone(),
-            uid: conflict.uid.clone(),
-            field: conflict.field.clone(),
-            value: if alternative {
-                conflict.alternative
-            } else {
-                conflict.kept
-            },
-            stamp: Stamp {
-                clock: next
-                    .clock
-                    .max(patches.iter().map(|p| p.stamp.clock).max().unwrap_or(0))
-                    + 1,
-                device: device.into(),
-            },
-            observed: next.clock,
-            base: entity.fields.get(&conflict.field).map(|c| c.stamp.clone()),
-        });
+            .collect();
+        if conflicts.is_empty() {
+            return Err("Конфликт уже разобран.".into());
+        }
+        let mut clock = next
+            .clock
+            .max(patches.iter().map(|p| p.stamp.clock).max().unwrap_or(0));
+        for conflict in conflicts {
+            let Some(entity) = next
+                .entities
+                .get(&format!("{}/{}", conflict.collection, conflict.uid))
+            else {
+                if all {
+                    continue;
+                }
+                return Err("Запись не найдена.".into());
+            };
+            // An edit that comes along with the answer is newer than it.
+            if all
+                && patches.iter().any(|p| {
+                    p.collection == conflict.collection
+                        && p.uid == conflict.uid
+                        && p.field == conflict.field
+                })
+            {
+                continue;
+            }
+            clock += 1;
+            changes.push(Patch {
+                collection: conflict.collection.clone(),
+                uid: conflict.uid.clone(),
+                field: conflict.field.clone(),
+                value: if alternative {
+                    conflict.alternative
+                } else {
+                    conflict.kept
+                },
+                stamp: Stamp {
+                    clock,
+                    device: device.into(),
+                },
+                observed: next.clock,
+                base: entity.fields.get(&conflict.field).map(|c| c.stamp.clone()),
+            });
+        }
         next.conflicts
             .iter_mut()
-            .filter(|c| c.id == id)
+            .filter(|c| {
+                if all {
+                    c.field != "_deleted"
+                } else {
+                    c.id == id
+                }
+            })
             .for_each(|c| c.resolved = true);
         next.generation += 1;
     }
@@ -617,6 +701,7 @@ fn spawn_server(
     stop: Arc<AtomicBool>,
     path: PathBuf,
     persist: PersistHost,
+    files: FileStore,
 ) {
     let active = Arc::new(AtomicUsize::new(0));
     thread::spawn(move || {
@@ -638,7 +723,17 @@ fn spawn_server(
                         let result = (|| -> Result<()> {
                             wire::timeouts(&stream)?;
                             let hello = wire::read_small(&mut stream)?;
-                            if hello["protocol"].as_u64() != Some(PROTOCOL) {
+                            let protocol = hello["protocol"].as_u64();
+                            // An older app would refuse records with separate
+                            // files, so it is told to update instead.
+                            let older = protocol == Some(PLAIN_PROTOCOL)
+                                && (hello["files"] == true
+                                    || hello["operation"] == "pair"
+                                    || named_files(
+                                        &data.lock().map_err(|_| "Недоступна синхронизация.")?.hub,
+                                    )
+                                    .is_empty());
+                            if protocol != Some(PROTOCOL) && !older {
                                 return Err(
                                     "Нужна одинаковая версия Orvim на обоих устройствах.".into()
                                 );
@@ -748,6 +843,21 @@ fn spawn_server(
                                         &response,
                                     )?,
                                 )?;
+                            } else if hello["operation"] == "files" {
+                                let (peer, names) = {
+                                    let d = data.lock().map_err(|_| "Недоступна синхронизация.")?;
+                                    let peer = d
+                                        .profile
+                                        .peers
+                                        .iter()
+                                        .find(|p| Some(p.id.as_str()) == hello["peer"].as_str())
+                                        .cloned()
+                                        .ok_or(
+                                            "Устройство отключено. Выполните сопряжение заново.",
+                                        )?;
+                                    (peer, named_files(&d.hub))
+                                };
+                                wire::serve_files(&mut stream, &peer, files()?, &names)?;
                             } else {
                                 return Err("Неизвестный запрос.".into());
                             }

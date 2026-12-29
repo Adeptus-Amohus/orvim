@@ -166,7 +166,7 @@ export function installFinanceJournal(ctx, api) {
     matchedCount = rows.length;
     const sum = (type) =>
       rows
-        .filter((row) => row.type === type)
+        .filter((row) => row.type === type && !row.openingCredit)
         .reduce((n, row) => n + Math.round(row.amount * 100), 0) / 100;
     totals.textContent =
       t("Расходы ", "Expenses ") +
@@ -776,28 +776,40 @@ export function installFinanceJournal(ctx, api) {
       remaining += type === "income" ? amount : -amount;
     // Fractions of money add up with a tiny error, and -0 is not a shortage.
     remaining = Math.round(remaining * 100) / 100 || 0;
+    // Before the first day of the account: the first day moves back instead.
+    const earlier =
+      account && ($("#finance-date").value || today()) < account.from;
     const short =
-      Boolean(account) && type === "expense" && amount > 0 && remaining < 0;
+      Boolean(account) &&
+      !earlier &&
+      type === "expense" &&
+      amount > 0 &&
+      remaining < 0;
     effect.dataset.short = String(short);
     effect.hidden = !account;
-    effect.textContent = account
-      ? (type === "income"
-          ? t("Зачисление на ", "Credit to ")
-          : t("Списание со счёта ", "Pay from ")) +
-        account.name +
-        " · " +
-        money(Number.isFinite(amount) ? amount : 0, account.currency) +
-        " · " +
-        t("Остаток после: ", "Balance after: ") +
-        money(remaining, account.currency) +
-        (short
-          ? ". " +
-            ctx.translate(
-              "На счёте не хватает денег. Сначала внесите доход.",
-              "There is not enough money in this account. Record income first.",
-            )
-          : "")
-      : "";
+    effect.textContent = earlier
+      ? t(
+          "Операция раньше начала учёта. Счёт начнётся с её даты, а сегодняшний остаток не изменится.",
+          "This is before the account starts. It will start on this date, and the balance of today will stay the same.",
+        )
+      : account
+        ? (type === "income"
+            ? t("Зачисление на ", "Credit to ")
+            : t("Списание со счёта ", "Pay from ")) +
+          account.name +
+          " · " +
+          money(Number.isFinite(amount) ? amount : 0, account.currency) +
+          " · " +
+          t("Остаток после: ", "Balance after: ") +
+          money(remaining, account.currency) +
+          (short
+            ? ". " +
+              ctx.translate(
+                "На счёте не хватает денег. Сначала внесите доход.",
+                "There is not enough money in this account. Record income first.",
+              )
+            : "")
+        : "";
   }
   listen($("#finance-date"), "change", renderPayment);
   return {

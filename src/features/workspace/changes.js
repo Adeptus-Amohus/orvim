@@ -1,5 +1,6 @@
 import assistantFields from "./actions-schema.json" with { type: "json" };
 import { goalState } from "./training-model.js";
+import { backdateAccounts, setOpening } from "./finance-ledger.js";
 import {
   stampLifeRecord,
   foodRecordDateTime,
@@ -56,6 +57,122 @@ export function storedCategory(kind, name, taken) {
     (Object.hasOwn(names, key) ? names[key] : written)
   );
 }
+/** Answers may also hold these two: they are not lists of their own. */
+export const assistantOnly = ["financeAccounts", "projectFiles"];
+export const changeLimit = 500;
+const sameName = (left, right) =>
+  String(left ?? "")
+    .trim()
+    .toLocaleLowerCase("ru") ===
+  String(right ?? "")
+    .trim()
+    .toLocaleLowerCase("ru");
+/** The account an answer means: by its key, otherwise by name and currency. */
+export const namedAccount = (accounts, record) =>
+  accounts.find((account) => account.key === record.key) ||
+  accounts.find(
+    (account) =>
+      account.currency === record.currency &&
+      sameName(account.name, record.name),
+  );
+/**
+ * Transactions of an answer that are already written down: the same account,
+ * day, kind and sum. Two equal purchases in a statement against one saved
+ * entry leave the second one new. Returns the places in `changes`.
+ */
+export function repeatedOperations(data, changes) {
+  const accounts = data.uiPreferences?.financeAccounts || [],
+    keys = new Map(),
+    known = new Map(),
+    repeated = new Set();
+  const sign = (row) =>
+    [
+      row.accountKey,
+      row.toAccountKey || "",
+      row.date,
+      row.type,
+      Math.round(row.amount * 100),
+      row.currency,
+    ].join("|");
+  for (const row of data.financeLogs || [])
+    if (!row.openingCredit && !row.legacyFinance) {
+      known.set(sign(row), (known.get(sign(row)) || 0) + 1);
+      // The other side of a transfer between two accounts of the person.
+      if (row.type === "transfer")
+        for (const [accountKey, type] of [
+          [row.accountKey, "expense"],
+          [row.toAccountKey, "income"],
+        ]) {
+          const side = sign({ ...row, accountKey, toAccountKey: "", type });
+          known.set(side, (known.get(side) || 0) + 1);
+        }
+    }
+  for (const change of changes)
+    if (
+      change?.collection === "financeAccounts" &&
+      change.operation === "upsert"
+    ) {
+      const record = JSON.parse(change.data),
+        account = namedAccount(accounts, record);
+      if (account) keys.set(record.key, account.key);
+    }
+  for (const [index, change] of changes.entries()) {
+    if (
+      change?.collection !== "financeLogs" ||
+      change.operation !== "upsert" ||
+      (change.id !== null && change.id !== undefined)
+    )
+      continue;
+    const record = JSON.parse(change.data),
+      mark = sign({
+        ...record,
+        accountKey: keys.get(record.accountKey) || record.accountKey,
+      }),
+      left = known.get(mark) || 0;
+    if (!left) continue;
+    known.set(mark, left - 1);
+    repeated.add(index);
+  }
+  return repeated;
+}
+/**
+ * What an answer takes away from the records that exist: how many it deletes,
+ * how many lose a written text and how many are rewritten. `ask` says that one
+ * press of a button is not enough for that.
+ */
+export function lossOf(data, changes, skipped = new Set()) {
+  const loss = { deleted: 0, emptied: 0, edited: 0, ask: false };
+  let project = false;
+  for (const [index, change] of changes.entries()) {
+    if (skipped.has(index) || !Array.isArray(data[change?.collection]))
+      continue;
+    const byDay = ["sleepLogs", "stepLogs"].includes(change.collection),
+      values = change.data ? JSON.parse(change.data) : {},
+      target = byDay ? change.id || values?.date : change.id,
+      old =
+        target == null
+          ? null
+          : data[change.collection].find(
+              (row) => row[byDay ? "date" : "id"] === target,
+            );
+    if (!old) continue;
+    if (change.operation === "delete") {
+      loss.deleted++;
+      project ||= change.collection === "projects";
+    } else if (
+      ["title", "name", "body", "description", "review", "note"].some(
+        (key) =>
+          Object.hasOwn(values, key) &&
+          String(old[key] ?? "").trim() &&
+          !String(values[key] ?? "").trim(),
+      )
+    )
+      loss.emptied++;
+    else loss.edited++;
+  }
+  loss.ask = project || loss.deleted + loss.emptied >= 2 || loss.edited >= 10;
+  return loss;
+}
 const forbidden = new Set(["__proto__", "prototype", "constructor"]);
 export function safeObject(value) {
   if (!value || typeof value !== "object") return true;
@@ -67,12 +184,27 @@ export function proposedSnapshot(
   snapshot,
   changes,
   resolvedCovers = new Map(),
+  { skipped = new Set(), files = new Map() } = {},
 ) {
-  if (!Array.isArray(changes) || changes.length > 100)
+  if (!Array.isArray(changes) || changes.length > changeLimit)
     throw Error("Слишком много изменений за один запрос.");
   const result = structuredClone(snapshot),
-    data = result.data;
-  for (const [changeIndex, change] of changes.entries()) {
+    data = result.data,
+    accountKeys = new Map(),
+    chosen = changes.filter((_, index) => !skipped.has(index));
+  let posted = Date.now();
+  // Whatever order an answer has: an account comes before its transactions,
+  // a file goes to a project that is already there.
+  const place = (change) =>
+    change?.collection === "financeAccounts"
+      ? 0
+      : change?.collection === "projectFiles"
+        ? 2
+        : 1;
+  for (const [changeIndex, change] of [...changes.entries()].sort(
+    (a, b) => place(a[1]) - place(b[1]),
+  )) {
+    if (skipped.has(changeIndex)) continue;
     if (
       !change ||
       typeof change !== "object" ||
@@ -83,11 +215,14 @@ export function proposedSnapshot(
     )
       throw Error("Некорректная структура команды ИИ.");
     if (
-      !editableCollections.includes(change.collection) ||
-      !["upsert", "delete"].includes(change.operation)
+      ![...editableCollections, ...assistantOnly].includes(change.collection) ||
+      !["upsert", "delete"].includes(change.operation) ||
+      (assistantOnly.includes(change.collection) &&
+        (change.operation !== "upsert" || change.id))
     )
       throw Error("ИИ предложил неподдерживаемое действие.");
-    const rows = data[change.collection];
+    const special = assistantOnly.includes(change.collection);
+    const rows = special ? [] : data[change.collection];
     if (!Array.isArray(rows)) throw Error("Не найдена коллекция.");
     const idField = ["sleepLogs", "stepLogs"].includes(change.collection)
       ? "date"
@@ -150,6 +285,14 @@ export function proposedSnapshot(
         typeof record !== "object")
     )
       throw Error("Некорректные данные изменения.");
+    if (change.collection === "financeAccounts") {
+      addAccount(data, record, accountKeys);
+      continue;
+    }
+    if (change.collection === "projectFiles") {
+      addProjectFile(data, record, files);
+      continue;
+    }
     const id = idField === "date" ? change.id || record?.date : change.id;
     const index = rows.findIndex((row) => row[idField] === id);
     if (change.operation === "delete") {
@@ -185,15 +328,18 @@ export function proposedSnapshot(
     const coverRequest =
       change.collection === "archiveItems" &&
       (Object.hasOwn(record, "coverUrl") ||
-        Object.hasOwn(record, "coverQuery"));
+        Object.hasOwn(record, "coverQuery") ||
+        record.coverFile);
     const removeCover =
       coverRequest &&
       Object.hasOwn(record, "coverUrl") &&
       !record.coverUrl &&
-      !record.coverQuery;
+      !record.coverQuery &&
+      !record.coverFile;
     if (change.collection === "archiveItems") {
       delete record.coverUrl;
       delete record.coverQuery;
+      delete record.coverFile;
     }
     const nutritionChanged =
       change.collection === "foodLogs" &&
@@ -245,7 +391,15 @@ export function proposedSnapshot(
         record.titleAuto = true;
       }
     }
-    if (change.collection === "financeLogs") record.note ??= "";
+    if (change.collection === "financeLogs") {
+      record.note ??= "";
+      record.accountKey =
+        accountKeys.get(record.accountKey) || record.accountKey;
+      // Banks list a day from the end. Money received that day goes first, or
+      // an ordinary purchase would look like one made without money.
+      if (!old)
+        record.postedAt = posted++ + (record.type === "income" ? 0 : 100000);
+    }
     const answer = JSON.parse(change.data);
     if (answer.category && change.collection === "archiveItems")
       record.category = storedCategory(
@@ -378,6 +532,9 @@ export function proposedSnapshot(
         });
     }
   }
+  const accounts = data.uiPreferences?.financeAccounts;
+  if (accounts?.length && chosen.some((c) => c.collection === "financeLogs"))
+    backdateAccounts(accounts, data.financeLogs, () => data.nextId++);
   const names = new Set();
   for (const goal of data.trainingGoals)
     goal.current = goalState(goal, data.workouts, data).current;
@@ -393,7 +550,7 @@ export function proposedSnapshot(
     ...snapshot.data.events.map((t) => t.context),
     ...names,
   ]);
-  for (const change of changes.filter(
+  for (const change of chosen.filter(
     (c) =>
       c.operation === "upsert" && ["tasks", "events"].includes(c.collection),
   )) {
@@ -406,6 +563,91 @@ export function proposedSnapshot(
       );
   }
   return result;
+}
+function addAccount(data, record, keys) {
+  const accounts = ((data.uiPreferences ||= {}).financeAccounts ||= []),
+    known = namedAccount(accounts, record);
+  if (known) {
+    keys.set(record.key, known.key);
+    return;
+  }
+  if (
+    !record.name?.trim() ||
+    !/^[A-Z]{3}$/.test(record.currency || "") ||
+    !record.from
+  )
+    throw Error(
+      "В предложении ИИ не хватает данных. Ничего не изменено: повторите запрос или уточните его.",
+    );
+  if (accounts.length >= 100) throw Error("Можно добавить до 100 счетов.");
+  const account = {
+    key: crypto.randomUUID(),
+    name: record.name.trim(),
+    currency: record.currency,
+    opening: 0,
+    from: record.from,
+  };
+  keys.set(record.key, account.key);
+  accounts.push(account);
+  setOpening(
+    data.financeLogs,
+    account,
+    Math.round((record.opening || 0) * 100) / 100,
+    () => data.nextId++,
+  );
+}
+/** The balance of an account at the end of a day, in the same exact cents. */
+export function balanceOn(data, account, day) {
+  let cents = 0;
+  for (const row of data.financeLogs) {
+    if (row.legacyFinance || row.date > day) continue;
+    const amount = Math.round(row.amount * 100);
+    if (row.toAccountKey === account.key) cents += amount;
+    else if (row.accountKey === account.key)
+      cents += row.type === "income" ? amount : -amount;
+  }
+  return cents / 100;
+}
+export const materialCategory = "@project-materials";
+function addProjectFile(data, record, files) {
+  const file = files.get(record.file),
+    project = data.projects.find((row) => sameName(row.name, record.project));
+  if (!file) throw Error("ИИ назвал файл, которого нет в сообщении.");
+  if (!project)
+    throw Error(
+      "Проект «" +
+        (record.project || "") +
+        "» не существует. Сначала создайте проект.",
+    );
+  const attached = data.archiveItems.some(
+    (item) =>
+      project.materialIds?.includes(item.id) &&
+      item.attachments?.some((row) =>
+        file.hash ? row.hash === file.hash : row.data === file.data,
+      ),
+  );
+  if (attached) return;
+  const item = {
+    id: data.nextId++,
+    name: String(record.title || file.name)
+      .trim()
+      .slice(0, 200),
+    category: materialCategory,
+    date: localDay(new Date()),
+    rating: null,
+    review: record.note || "",
+    kind: "material",
+    status: "planned",
+    statusPhase: "planned",
+    originProjectId: project.id,
+    attachments: [
+      file.hash
+        ? { name: file.name, size: file.size, hash: file.hash }
+        : { name: file.name, size: file.size, data: file.data },
+    ],
+  };
+  data.archiveItems.push(item);
+  project.materialIds = [...(project.materialIds || []), item.id];
 }
 function endTime(start, duration) {
   const [h, m] = String(start).split(":").map(Number),
@@ -446,7 +688,8 @@ export function financialSummary(rows, month, currency) {
       row.currency === currency,
   );
   const income = items
-    .filter((row) => row.type === "income")
+    // Money that was there before the first day is not earned this month.
+    .filter((row) => row.type === "income" && !row.openingCredit)
     .reduce((sum, row) => sum + Math.round(row.amount * 100), 0);
   const expenses = items
     .filter((row) => row.type === "expense")

@@ -169,8 +169,17 @@ try {
   ok(facts.includes("Счёт: Наличные"), "an account by its name");
   ok(/Шаги: 12\s500/.test(facts), "grouped thousands");
   ok(!/expense|cash|KZT|801/.test(facts), "no stored codes");
+  // Two records and a project would go: one more question before that.
+  const projects = () =>
+    page.evaluate(() => window.testRuntime.snapshot().data.projects.length);
+  const before = await projects();
   await page.getByRole("button", { name: "Применить изменения" }).click();
+  await page.locator("#ai-loss-no").click();
+  equal(await projects(), before, "nothing changes without the second yes");
+  await page.getByRole("button", { name: "Применить изменения" }).click();
+  await page.locator("#ai-loss-yes").click();
   await page.getByText("Сохранено · проверено в базе").waitFor();
+  equal(await projects(), before - 1, "the project goes after the second yes");
   const saved = await page.evaluate(() =>
     window.testRuntime
       .snapshot()

@@ -3,7 +3,14 @@ import { installProjectWorkflow } from "./project-workflow.js";
 import { currencyCodes, dateFormat, moneyText } from "./formatters.js";
 import { localTime } from "./changes.js";
 import { clockText, currentRegion } from "./regional-format.js";
-import { ledgerError, migrateFinance } from "./finance-ledger.js";
+import {
+  backdateAccounts,
+  ledgerError,
+  migrateFinance,
+  openingAmount,
+  setOpening,
+} from "./finance-ledger.js";
+import { parseAmount, plainAmount } from "./amount.js";
 import { revealInDialog } from "./interactions.js";
 import { inFinancePeriod } from "./finance-period.js";
 import { installFinanceJournal } from "./finance-journal.js";
@@ -805,6 +812,15 @@ export function installExperience(ctx) {
       "date",
       today(),
     );
+  const accountOpening = field(
+    accountForm,
+    "Сколько денег было в этот день",
+    "account-opening",
+  );
+  accountOpening.inputMode = "decimal";
+  accountOpening.autocomplete = "off";
+  accountOpening.placeholder = "0";
+  accountOpening.maxLength = 30;
   accountName.required = true;
   accountName.maxLength = 80;
   accountFrom.required = true;
@@ -828,7 +844,7 @@ export function installExperience(ctx) {
     make(
       "p",
       "aux-note",
-      "Новый счёт начинается с нуля. Деньги добавляются операцией «Доход».",
+      "Записываете траты задним числом? Поставьте дату первой из них и остаток на то утро: он есть в выписке банка. Остаток не считается доходом.",
     ),
   );
   saveButton(accountForm, "Добавить счёт");
@@ -853,6 +869,10 @@ export function installExperience(ctx) {
     editingAccount = item?.key || null;
     accountName.value = item?.name || "";
     accountFrom.value = item?.from || today();
+    const opening = item ? openingAmount(state.financeLogs, item) : 0;
+    accountOpening.value = opening
+      ? plainAmount(opening, ctx.effectiveLanguage() === "en")
+      : "";
     accountCurrency.value = item?.currency || state.financeCurrency;
     accountCurrency.disabled = Boolean(
       item &&
@@ -1016,6 +1036,18 @@ export function installExperience(ctx) {
       accountList.append(row);
     }
   }
+  /** Entries keep their identity: open windows and undo buttons hold them. */
+  function takeRows(rows) {
+    const kept = new Map(state.financeLogs.map((row) => [row.id, row]));
+    state.financeLogs.splice(
+      0,
+      state.financeLogs.length,
+      ...rows.map((row) => {
+        const old = kept.get(row.id);
+        return old ? Object.assign(old, row) : row;
+      }),
+    );
+  }
   listen(accountForm, "submit", (event) => {
     event.preventDefault();
     if (!accountForm.reportValidity() || !accountName.value.trim()) return;
@@ -1052,15 +1084,31 @@ export function installExperience(ctx) {
       opening: 0,
       from: accountFrom.value,
     };
+    const opening = accountOpening.value.trim()
+      ? parseAmount(accountOpening.value, ctx.effectiveLanguage() === "en")
+      : 0;
+    if (opening === null || opening < 0 || opening > 1e12) {
+      ctx.notify(
+        ctx.translate(
+          "Проверьте остаток: нужно число от нуля.",
+          "Check the opening balance: it has to be zero or more.",
+        ),
+      );
+      accountOpening.focus();
+      return;
+    }
     const next = editingAccount
       ? accounts().map((item) => (item.key === editingAccount ? record : item))
       : [...accounts(), record];
-    const error = ledgerError(next, state.financeLogs);
+    const rows = structuredClone(state.financeLogs);
+    setOpening(rows, record, opening, ctx.createId);
+    const error = ledgerError(next, rows);
     if (error) {
       ctx.notify(error);
       return;
     }
     prefs().financeAccounts = next;
+    takeRows(rows);
     ctx.renderFinances();
     ctx.persistState();
     ctx.closeDialog();
@@ -1161,6 +1209,27 @@ export function installExperience(ctx) {
       );
     financeJournal?.opened(copy ? null : item);
   }
+  // The first day of an account moved by the latest entry, for its undo.
+  let lastShift = null;
+  const shiftText = (moved) =>
+    moved
+      .map((account) =>
+        ctx.translate(
+          "Учёт счёта «" +
+            account.name +
+            "» теперь с " +
+            ctx.datedLabel(account.from) +
+            ", остаток на начало: " +
+            money(account.opening, account.currency),
+          "“" +
+            account.name +
+            "” is now tracked from " +
+            ctx.datedLabel(account.from) +
+            ", opening balance: " +
+            money(account.opening, account.currency),
+        ),
+      )
+      .join(". ");
   function readFinanceRecord(record, editing = null) {
     if (
       record.type === "transfer" &&
@@ -1211,13 +1280,18 @@ export function installExperience(ctx) {
       ...result,
       id: editing?.id || ctx.createId(),
     };
-    const rows = state.financeLogs.filter((item) => item !== editing);
+    const rows = structuredClone(
+      state.financeLogs.filter((item) => item !== editing),
+    );
     rows.push(candidate);
-    const error = ledgerError(accounts(), rows);
+    const movedAccounts = structuredClone(accounts()),
+      moved = backdateAccounts(movedAccounts, rows, ctx.createId);
+    const error = ledgerError(movedAccounts, rows);
     if (error) {
       showFinanceError(error);
       return null;
     }
+    lastShift = null;
     prefs().lastFinanceAccount = financeAccount.value;
     // The saved entry has to be seen: stop showing another account only.
     if (![result.accountKey, result.toAccountKey].includes(selectedAccount))
@@ -1246,6 +1320,21 @@ export function installExperience(ctx) {
         )
       )
         prefs().financeTemplates = [...templates, template];
+    }
+    if (moved.length) {
+      lastShift = {
+        postedAt: result.postedAt,
+        text: shiftText(moved),
+        accounts: accounts(),
+        after: JSON.stringify(movedAccounts),
+        openings: moved.map((account) => [
+          account.key,
+          openingAmount(state.financeLogs, account),
+        ]),
+      };
+      prefs().financeAccounts = movedAccounts;
+      const others = rows.filter((row) => row !== candidate);
+      takeRows(editing ? [...others, editing] : others);
     }
     return result;
   }
@@ -1582,13 +1671,36 @@ export function installExperience(ctx) {
     readFinanceAmount: () => financeJournal.readAmount(),
     renderFinance,
     canRemoveFinance,
+    /** What the saved entry changed besides itself, in words. */
+    financeShift: (row) =>
+      lastShift?.postedAt === row.postedAt ? lastShift.text : "",
     canUndoFinance(current, before) {
-      const rows = state.financeLogs.filter((row) => row !== current);
+      const shift =
+          lastShift?.postedAt === current.postedAt &&
+          JSON.stringify(accounts()) === lastShift.after
+            ? lastShift
+            : null,
+        next = shift ? shift.accounts : accounts();
+      const rows = structuredClone(
+        state.financeLogs.filter((row) => row !== current),
+      );
       if (before) rows.push(before);
-      const error = ledgerError(accounts(), rows);
+      for (const [key, amount] of shift?.openings || [])
+        setOpening(
+          rows,
+          next.find((account) => account.key === key),
+          amount,
+          ctx.createId,
+        );
+      const error = ledgerError(next, rows);
       if (error) {
         ctx.notify(error);
         return false;
+      }
+      if (shift) {
+        lastShift = null;
+        prefs().financeAccounts = next;
+        takeRows([...rows.filter((row) => row !== before), current]);
       }
       return true;
     },

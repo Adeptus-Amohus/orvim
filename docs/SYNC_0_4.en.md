@@ -11,7 +11,7 @@ English | [Русский](SYNC_0_4.md)
 
 ## Review changes before applying them
 
-Compare incoming additions, edits, and deletions with your local records. Select the changes you want to apply. If a task, event, thought, or material has a conflict, you can keep the local version as a separate copy. Orvim creates a backup before applying changes. Local settings, API keys, and appearance preferences stay on each device.
+Compare incoming additions, edits, and deletions with your local records. Select the changes you want to apply. If a task, event, thought, or material has a conflict, you can keep the local version as a separate copy. Orvim creates a backup before applying changes. Removals come first in the list, with the number of records that will disappear from this device above them; clear the mark to keep a record. While changes wait for your review, the settings button shows a dot. **Keep everything as it is now** settles all listed differences with the values shown, but never accepts a removal. Local settings, API keys, and appearance preferences stay on each device.
 
 Pairing protects the exchange and the contents are encrypted. Network addresses and traffic timing are still visible to others on the network. Share pairing codes only between your own devices and revoke pairings you no longer use. Sync is available on a local network. Older WebDAV settings no longer sync records.
 

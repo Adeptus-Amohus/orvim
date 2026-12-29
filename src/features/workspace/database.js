@@ -1,4 +1,11 @@
-import { errorText } from "./ui-language.js";
+import { errorText, interfaceMessage } from "./ui-language.js";
+import {
+  MOST_FILES,
+  fileSizeText,
+  sameFile,
+  storedFile,
+  validAttachment,
+} from "./attachments.js";
 import { installBackdropClose } from "./backdrop-close.js";
 import { numberFormat } from "./formatters.js";
 import {
@@ -223,7 +230,9 @@ export function installDatabase(ctx) {
   fileError.id = "db-file-error";
   fileError.hidden = true;
   fileError.setAttribute("role", "alert");
-  const fileAdd = button(t("Прикрепить файл", "Attach file"), addFile);
+  const fileAdd = button(t("Прикрепить файлы", "Attach files"), () =>
+    addFile(),
+  );
   fileAdd.id = "db-file-add";
   resources.append(
     fileList,
@@ -232,8 +241,8 @@ export function installDatabase(ctx) {
       "small",
       "subtle",
       t(
-        "PDF, DOCX, DOC, TXT, MD · до 5 МБ на файл",
-        "PDF, DOCX, DOC, TXT, MD · up to 5 MB each",
+        "Любые файлы, кроме программ · до 2 ГБ каждый",
+        "Any files except programs · up to 2 GB each",
       ),
     ),
     fileError,
@@ -1189,7 +1198,9 @@ export function installDatabase(ctx) {
     return (
       a.length === b.length &&
       a.every((file, index) =>
-        ["name", "size", "data"].every((key) => file[key] === b[index][key]),
+        ["name", "size", "data", "hash"].every(
+          (key) => file[key] === b[index][key],
+        ),
       )
     );
   }
@@ -1524,7 +1535,7 @@ export function installDatabase(ctx) {
         make(
           "small",
           "subtle",
-          Math.ceil(file.size / 1024) + t("\u00a0КБ", "\u00a0KB"),
+          fileSizeText(file.size, ctx.effectiveLanguage() === "en"),
         ),
         iconButton("x", t("Убрать файл: ", "Remove file: ") + file.name, () => {
           attachments.splice(index, 1);
@@ -1537,84 +1548,57 @@ export function installDatabase(ctx) {
     // Files are added while the window is open: nothing else draws their icons.
     ctx.services.refreshIcons(fileList);
   }
-  async function addFile() {
+  async function addFile(given) {
+    if (pendingFile) return;
     const token = ++fileToken;
     fileError.hidden = true;
+    const problem = (message) => {
+      fileError.textContent = interfaceMessage(
+        message,
+        ctx.effectiveLanguage(),
+      );
+      fileError.hidden = false;
+    };
     try {
-      const file = await ctx.services.openFile("document");
-      if (!file || token !== fileToken || editor === undefined) return;
-      if (
-        !/\.(pdf|docx?|txt|md)$/i.test(file.name) ||
-        file.size > 5 * 1024 * 1024 ||
-        !file.size
-      )
-        throw Error(
-          t(
-            "Выберите PDF, DOCX, DOC, TXT или MD до 5 МБ.",
-            "Choose a PDF, DOCX, DOC, TXT or MD file up to 5 MB.",
-          ),
-        );
-      if (attachments.length >= 6)
-        throw Error(
-          t("До 6 файлов в одной записи.", "Up to 6 files per entry."),
-        );
-      const name = attachmentName(file.name);
-      if (
-        attachments.some((row) => row.name === name && row.size === file.size)
-      )
-        throw Error(
-          t("Этот файл уже прикреплён.", "This file is already attached."),
-        );
-      pendingFile = true;
-      fileAdd.disabled = true;
-      form.querySelector('[type="submit"]').disabled = true;
-      const data = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () =>
-          reject(
-            Error(t("Не удалось прочитать файл.", "Could not read the file.")),
-          );
-        reader.readAsDataURL(file);
-      });
+      const chosen = await ctx.services.attachFiles(() => {
+        if (token !== fileToken || editor === undefined) return;
+        // A large file takes a while: the entry waits for it.
+        pendingFile = true;
+        fileAdd.disabled = true;
+        form.querySelector('[type="submit"]').disabled = true;
+        fileError.textContent = t("Добавляю файлы…", "Adding files…");
+        fileError.hidden = false;
+      }, given);
       if (token !== fileToken || editor === undefined) return;
-      const bytes =
-        items.reduce(
-          (sum, item) =>
-            sum + (item.attachments || []).reduce((n, row) => n + row.size, 0),
-          0,
-        ) + attachments.reduce((sum, row) => sum + row.size, 0);
-      if (bytes + file.size > 20 * 1024 * 1024)
-        throw Error(
-          t(
-            "Лимит файлов — 20 МБ. Удалите ненужные файлы или сохраните ссылку.",
-            "The file limit is 20 MB. Remove unused files or save a link.",
-          ),
-        );
-      if (
-        new TextEncoder().encode(JSON.stringify(ctx.documentSnapshot()))
-          .length +
-          data.length >
-        90 * 1024 * 1024
-      )
-        throw Error(
-          t(
-            "Недостаточно места в рабочем пространстве. Сохраните ссылку на файл.",
-            "There is not enough space for the file. Save a link to it instead.",
-          ),
-        );
-      attachments.push({
-        name,
-        size: file.size,
-        data,
-      });
+      fileError.hidden = true;
+      for (const file of chosen) {
+        if (file.error) {
+          problem(
+            file.name +
+              ": " +
+              interfaceMessage(file.error, ctx.effectiveLanguage()),
+          );
+          continue;
+        }
+        const row = storedFile(file);
+        if (attachments.some((known) => sameFile(known, row))) {
+          problem(
+            t("Этот файл уже прикреплён.", "This file is already attached."),
+          );
+          continue;
+        }
+        if (attachments.length >= MOST_FILES) {
+          problem(
+            t("До 100 файлов в одной записи.", "Up to 100 files per entry."),
+          );
+          break;
+        }
+        attachments.push(row);
+      }
       renderFiles();
       saveDraft();
     } catch (error) {
-      if (token === fileToken) {
-        fileError.textContent = error.message;
-        fileError.hidden = false;
-      }
+      if (token === fileToken) problem(errorText(error));
     } finally {
       if (token === fileToken) {
         pendingFile = false;
@@ -1623,6 +1607,13 @@ export function installDatabase(ctx) {
       }
     }
   }
+  listen(window, "orvim:files", async (event) => {
+    if (editor === undefined || $("#archive-item-dialog").hidden) return;
+    if (!event.detail.files.length) return;
+    detailFields.open = resources.open = true;
+    await addFile(event.detail.files);
+    fileList.lastElementChild?.scrollIntoView({ block: "nearest" });
+  });
   listen(fields.current, "input", () => fields.current.setCustomValidity(""));
   listen(fields.total, "input", () => fields.current.setCustomValidity(""));
   listen(fields.url, "input", () => fields.url.setCustomValidity(""));
@@ -1670,10 +1661,18 @@ export function installDatabase(ctx) {
           t("Сохранить файл: ", "Save file: ") + file.name,
           async () => {
             try {
-              if (await ctx.services.saveAttachment(file.name, file.data))
+              if (
+                await ctx.services.saveAttachment(
+                  file.name,
+                  file.data,
+                  file.hash,
+                )
+              )
                 ctx.notify(t("Файл сохранён: ", "File saved: ") + file.name);
             } catch (error) {
-              ctx.notify(String(error.message || error));
+              ctx.notify(
+                interfaceMessage(errorText(error), ctx.effectiveLanguage()),
+              );
             }
           },
           "db-file-download",
@@ -2059,47 +2058,9 @@ export function installDatabase(ctx) {
       render();
     },
     flush: saveDraft,
-    canDuplicate(item) {
-      const fileBytes =
-        items.reduce(
-          (sum, row) =>
-            sum +
-            (row.attachments || []).reduce(
-              (total, file) => total + file.size,
-              0,
-            ),
-          0,
-        ) + (item.attachments || []).reduce((sum, file) => sum + file.size, 0);
-      if (
-        fileBytes > 20 * 1024 * 1024 ||
-        new TextEncoder().encode(JSON.stringify(ctx.documentSnapshot()))
-          .length +
-          new TextEncoder().encode(JSON.stringify(item)).length +
-          (ctx.databaseCover(item.id)?.length || 0) >
-          90 * 1024 * 1024
-      ) {
-        ctx.notify(
-          t(
-            "Для копии недостаточно места. Можно сослаться на эту запись из мысли или проекта.",
-            "There is not enough space for a copy. You can link to this entry from a thought or project.",
-          ),
-        );
-        return false;
-      }
-      return true;
-    },
   };
 }
 
-/** A long name is cut before its extension: a backup refuses files without one. */
-export function attachmentName(name) {
-  if (name.length <= 180) return name;
-  const extension = /\.\w+$/.exec(name)?.[0] || "";
-  return (
-    name.slice(0, 180 - extension.length).replace(/[\ud800-\udbff]$/, "") +
-    extension
-  );
-}
 // Backups keep the optional fields and reject unsafe/malformed references or files.
 export function validateDatabaseExtras(data) {
   validateCollectionSettings(data);
@@ -2114,32 +2075,8 @@ export function validateDatabaseExtras(data) {
   const attachments = (value) =>
     value === undefined ||
     (Array.isArray(value) &&
-      value.length <= 6 &&
-      value.every((file) => {
-        if (
-          !file ||
-          typeof file.name !== "string" ||
-          file.name.length > 180 ||
-          // Names of exactly 180 characters were once cut with the extension.
-          (file.name.length < 180 &&
-            !/\.(pdf|docx?|txt|md)$/i.test(file.name)) ||
-          !Number.isInteger(file.size) ||
-          file.size < 1 ||
-          file.size > 5 * 1024 * 1024 ||
-          typeof file.data !== "string"
-        )
-          return false;
-        const payload = /^data:[\w.+/-]*;base64,([A-Za-z0-9+/]*={0,2})$/.exec(
-          file.data,
-        )?.[1];
-        return Boolean(
-          payload &&
-          payload.length % 4 === 0 &&
-          (payload.length / 4) * 3 -
-            (payload.endsWith("==") ? 2 : payload.endsWith("=") ? 1 : 0) ===
-            file.size,
-        );
-      }));
+      value.length <= MOST_FILES &&
+      value.every(validAttachment));
   const extra = (item, draft = false) => {
     if (
       !string(item.creator, 140) ||

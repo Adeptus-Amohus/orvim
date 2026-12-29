@@ -20,6 +20,8 @@ module.exports = function fixture() {
     "finance-period",
     "changes",
     "cover-image",
+    "attachments",
+    "chat-files",
     "completion-icon",
     "calendar-display",
     "scroll-chain",

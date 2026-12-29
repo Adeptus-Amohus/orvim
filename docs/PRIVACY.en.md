@@ -2,7 +2,7 @@
 
 English | [Русский](PRIVACY.md)
 
-Checked against Orvim 0.4.65 on December 27, 2026. Third-party services have their own terms.
+Checked against Orvim 0.4.66 on December 29, 2026. Third-party services have their own terms.
 
 ## What stays on your device
 
@@ -11,6 +11,8 @@ Orvim stores tasks, projects, thoughts, daily logs, finances, workout records, s
 Orvim caches the interface language in localStorage (`orvim-interface-language`) so that startup and database errors appear in the chosen language. The cache contains an unencrypted `ru`, `en`, or `system` value. The theme is cached in the same way (`orvim-interface-appearance`: `light`, `dark`, or `system`). On Windows, the last look of the window (`light` or `dark`) is also kept in `desktop-appearance.json`, so that the window and the loading screen open in the right color.
 
 The assistant’s **Data for AI** panel remembers the sections or records you select, including the chosen date range. These are sent when you next submit a message. Selecting an entire section also includes newly added records in that section. Use **Remove all** to clear the selection. Clearing the conversation clears the selection too. The panel shows a preview of what the AI provider will receive. Opening the chat by itself sends nothing.
+
+The Files button in the chat attaches up to 40 files to a message. On a computer you can also drop files on the window or paste them with Ctrl+V, on a phone use Share → Orvim: they stay on the device until you send the message. Orvim reads them on the device: it takes the text of PDF, DOCX, XLSX, PPTX, ODT, RTF, CSV and text files and makes photos and scans smaller. The AI provider receives that text and those pictures, plus the names of your accounts, categories and projects; with pictures, also the names of your database entries. In text, long numbers (cards, accounts, personal IDs, phones) are replaced by their last four digits; in photos and scans they stay visible. Pictures need a model that can see them. Changes are saved only after you approve them.
 
 Tauri uses the operating system’s `app_local_data_dir` for `local.lifeos.client`. A new database is named `orvim.sqlite3`. If `life-os.sqlite3` already exists, Orvim continues to use it. The browser preview uses its own `life-os-preview` IndexedDB database, which can be lost if you clear browser data.
 

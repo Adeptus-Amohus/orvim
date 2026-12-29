@@ -17,11 +17,15 @@ import { startLanSync } from "../features/workspace/lan";
 import {
   createPersistence,
   loadDocument,
+  attachFiles,
+  discardAttached,
   openFile,
+  readAttached,
   saveFile,
   saveAttachment,
   openExternal,
   nativeServices,
+  watchGivenFiles,
 } from "../features/workspace/native";
 import "../features/workspace/workspace.css";
 import "../features/workspace/appearance.css";
@@ -105,6 +109,7 @@ export default function FullApp({
     let unlistenNotifications: (() => void) | undefined;
     let unlistenUpdates: (() => void) | undefined;
     let stopWidgets: (() => void) | undefined;
+    let stopFiles: (() => void) | undefined;
     setReady(false);
     setError(null);
     void (async () => {
@@ -121,6 +126,9 @@ export default function FullApp({
           ...persistence,
           ...nativeServices,
           readDocument: loadDocument,
+          attachFiles,
+          discardAttached,
+          readAttached,
           openFile,
           saveFile,
           saveAttachment,
@@ -141,6 +149,7 @@ export default function FullApp({
         setReady(true);
         runtime.startTutorialIfNew();
         runtime.enableOverdueOffer();
+        stopFiles = watchGivenFiles();
         if (isTauri()) {
           if (nativeServices.mobile) {
             let importing = false;
@@ -291,6 +300,7 @@ export default function FullApp({
       unlistenNotifications?.();
       unlistenUpdates?.();
       stopWidgets?.();
+      stopFiles?.();
       dispose?.();
       flushRef.current = null;
     };

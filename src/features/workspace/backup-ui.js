@@ -47,7 +47,8 @@ export function installBackupSettings(ctx, panel, ui) {
       "For Excel · no images or settings",
     "Скачать CSV": "Download CSV",
     "История восстановления": "Restore history",
-    "Управлять копиями": "Manage backups",
+    "Вернуть прежние записи": "Go back to earlier records",
+    "Открыть копии": "Open backups",
     "Дополнительные форматы": "Other formats",
     "Как работает история восстановления?": "How does restore history work?",
     "Копий пока нет — появятся после изменений":
@@ -124,11 +125,18 @@ export function installBackupSettings(ctx, panel, ui) {
     try {
       const result = await services.backups("list");
       encrypted = Boolean(result.encrypted);
-      historyInfo.textContent = result.copies[0]
-        ? "Копий: " +
-          result.copies.length +
-          " · последняя " +
-          new Date(result.copies[0].at).toLocaleDateString(ctx.displayLocale())
+      const count = result.copies.length;
+      historyInfo.textContent = count
+        ? ctx.translate(
+            "Orvim сам сохраняет копии после изменений и перед большим удалением. Копий: " +
+              count +
+              ", последняя: " +
+              momentText(result.copies[0].at, ctx.displayLocale()),
+            "Orvim saves backups by itself after changes and before a large deletion. Backups: " +
+              count +
+              ", latest: " +
+              momentText(result.copies[0].at, ctx.displayLocale()),
+          )
         : "Копий пока нет — появятся после изменений";
       external = services.mobile
         ? await services.platform("backupFolderStatus", {})
@@ -278,7 +286,7 @@ export function installBackupSettings(ctx, panel, ui) {
   );
   folder.hidden = !services.mobile;
   const manageCopies = action(
-    "Управлять копиями",
+    "Открыть копии",
     async () => {
       await refresh();
       ctx.openDialog("backup-manager-dialog");
@@ -286,6 +294,7 @@ export function installBackupSettings(ctx, panel, ui) {
     },
     "button",
   );
+  manageCopies.id = "open-own-backups";
   function row(title, description, control, glyph, info) {
     const entry = make("div", "settings-action-row"),
       copy = make("div", "settings-action-copy"),
@@ -511,7 +520,20 @@ export function installBackupSettings(ctx, panel, ui) {
             "Orvim-protected-" + ctx.dateKey(new Date()) + ".json",
             "application/json",
             result.content,
+            result.token,
           );
+          // The file is already written: offer only to close the dialog, so a
+          // second press does not save another copy.
+          const finish = (text) => {
+            mode = "saved";
+            passwordField.hidden =
+              repeatField.hidden =
+              hintField.hidden =
+              fingerprintField.hidden =
+                true;
+            protectedGo.textContent = ctx.translate("Закрыть", "Close");
+            protectedStatus.textContent = text;
+          };
           if (saved) {
             remember(backupAtKey, String(Date.now()));
             showLastBackup();
@@ -524,24 +546,32 @@ export function installBackupSettings(ctx, panel, ui) {
                   english: english(),
                 });
               } catch (error) {
-                // The file is already written: offer only to close the
-                // dialog, so a second press does not save another copy.
-                mode = "saved";
-                passwordField.hidden =
-                  repeatField.hidden =
-                  hintField.hidden =
-                  fingerprintField.hidden =
-                    true;
-                protectedGo.textContent = ctx.translate("Закрыть", "Close");
-                protectedStatus.textContent =
+                finish(
                   ctx.translate(
                     "Копия сохранена. Отпечаток не подключён: ",
                     "Backup saved. Fingerprint not turned on: ",
-                  ) + errorText(error);
+                  ) + errorText(error),
+                );
                 await refresh().catch(() => undefined);
                 ctx.fitDialog();
                 return;
               }
+            }
+            if (result.missing) {
+              finish(
+                ctx.translate(
+                  "Копия сохранена, но файлов в ней не хватает: ",
+                  "Backup saved, but some files are missing from it: ",
+                ) +
+                  result.missing +
+                  ctx.translate(
+                    ". Их ещё нет на этом устройстве. Выполните обмен с тем, где их добавили, и сохраните копию заново.",
+                    ". They are not on this device yet. Sync with the device where they were added and save the backup again.",
+                  ),
+              );
+              await refresh().catch(() => undefined);
+              ctx.fitDialog();
+              return;
             }
             ctx.closeDialog();
           } else
@@ -698,6 +728,8 @@ export function installBackupSettings(ctx, panel, ui) {
       lastBackup,
     ),
     restoreRow,
+    // Copies the app makes by itself, also right before a large deletion.
+    row("Вернуть прежние записи", "", manageCopies, "history", historyInfo),
     row(
       "Выгрузка для ИИ",
       "Текст за период в архиве ZIP с паролем — для итоговой оценки",
@@ -779,6 +811,7 @@ export function installBackupSettings(ctx, panel, ui) {
   ctx.openEncryptedBackup = openProtected;
   card.append(importStatus);
   saveProtected.disabled = !services.localSync;
+  manageCopies.disabled = !services.localSync;
   form.append(
     managerSummary,
     action(

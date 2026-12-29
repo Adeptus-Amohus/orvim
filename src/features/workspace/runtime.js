@@ -2734,12 +2734,12 @@ export function mountWorkspace(root, initialDocument, services) {
       covers: [...archiveCovers],
     };
   }
-  async function downloadData(name, type, content) {
+  async function downloadData(name, type, content, notice = "") {
     try {
       const saved = await services.saveFile(name, type, content);
       if (!disposed)
         $("#backup-status").textContent = saved
-          ? "Файл сохранён: " + name
+          ? notice || "Файл сохранён: " + name
           : "Сохранение отменено.";
     } catch (error) {
       if (!disposed)
@@ -2750,10 +2750,13 @@ export function mountWorkspace(root, initialDocument, services) {
   function downloadBackup() {
     upgrades?.flushThoughts();
     database?.flush();
-    downloadData(
+    void downloadData(
       "orvim-" + dateKey(new Date()) + ".json",
       "application/json;charset=utf-8",
       JSON.stringify(makeBackup(), null, 2),
+      archiveItems.some((item) => item.attachments?.some((file) => file.hash))
+        ? "Копия сохранена без прикреплённых файлов. Вместе с файлами их сохраняет «Защищённая копия»."
+        : "",
     );
   }
   function csvCell(value) {
@@ -8992,7 +8995,7 @@ export function mountWorkspace(root, initialDocument, services) {
       upgrades.openFinance(item, opener, true);
       return;
     }
-    if (kind === "database" && database && !database.canDuplicate(item)) return;
+
     const collection = {
       task: tasks,
       event: events,

@@ -9,7 +9,7 @@ body:
     id: version
     attributes:
       label: Версия Orvim и устройство
-      placeholder: Например, 0.4.65, Windows 11
+      placeholder: Например, 0.4.66, Windows 11
     validations:
       required: true
   - type: textarea

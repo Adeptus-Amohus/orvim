@@ -40,7 +40,12 @@
       import markup from "../src/features/workspace/markup.html?raw";
       import { mountWorkspace } from "../src/features/workspace/runtime.js";
       import { startLanSync } from "../src/features/workspace/lan.ts";
-      import { openFile } from "../src/features/workspace/native.ts";
+      import {
+        attachFiles,
+        openFile,
+        readAttached,
+        watchGivenFiles,
+      } from "../src/features/workspace/native.ts";
       import { createIcons } from "lucide";
       import { workspaceIcons as icons } from "../src/features/workspace/icons.ts";
       const root = document.querySelector("#life-os-workspace");
@@ -256,6 +261,11 @@
         },
         refreshIcons: (element) => createIcons({ icons, root: element }),
         openFile,
+        attachFiles,
+        readAttached,
+        discardAttached: async (file) => {
+          (window.testDiscarded ||= []).push(file.name);
+        },
         saveFile: async () => true,
         saveAttachment: async () => true,
         openExternal: async () => {},
@@ -326,6 +336,7 @@
           return { mode: "off" };
         },
       };
+      watchGivenFiles();
       window.testRuntime = mountWorkspace(
         root,
         { ...stored, revision: 0 },

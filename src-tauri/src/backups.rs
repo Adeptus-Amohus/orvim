@@ -264,7 +264,11 @@ fn protect(path: &Path) -> Result<(), String> {
     written
 }
 
-pub fn decode_portable(content: &str, password: &str) -> Result<WorkspaceDocument, String> {
+/// The records and what the copy says about its files.
+pub fn decode_portable(
+    content: &str,
+    password: &str,
+) -> Result<(WorkspaceDocument, Value), String> {
     let bytes = crate::encryption::unseal(content.as_bytes(), Some(password))?;
     let value: Value = serde_json::from_slice(&bytes).map_err(|_| "Повреждена копия.")?;
     if value["format"] != "life-os-backup" || value["schemaVersion"] != 1 {
@@ -277,7 +281,7 @@ pub fn decode_portable(content: &str, password: &str) -> Result<WorkspaceDocumen
             .map_err(|_| "Повреждены обложки.")?,
     };
     validate_workspace(&document).map_err(|e| e.to_string())?;
-    Ok(sanitized(&document))
+    Ok((sanitized(&document), value["files"].clone()))
 }
 
 #[cfg(test)]

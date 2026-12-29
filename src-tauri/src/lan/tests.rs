@@ -273,6 +273,55 @@ fn independent_fields_merge_same_field_conflicts_keep_both() {
     assert!([conflict.kept.clone(), conflict.alternative.clone()].contains(&Some(json!("Телефон"))));
 }
 #[test]
+fn one_answer_keeps_every_shown_value_but_not_a_removal() {
+    let (mut a, mut b, mut hub) = (Client::default(), Client::default(), Hub::default());
+    let mut first = document("Первая");
+    for (id, title) in [(9001, "Вторая"), (9002, "Третья")] {
+        let mut task = first.data["tasks"][0].clone();
+        task["id"] = json!(id);
+        task["title"] = json!(title);
+        first.data["tasks"].as_array_mut().unwrap().push(task);
+    }
+    let mut da = roundtrip(&mut a, &mut hub, &first);
+    let mut db = roundtrip(&mut b, &mut hub, &da);
+    da.data["tasks"][0]["title"] = json!("ПК 1");
+    da.data["tasks"][1]["title"] = json!("ПК 2");
+    da.data["tasks"].as_array_mut().unwrap().remove(2);
+    for n in 0..3 {
+        db.data["tasks"][n]["title"] = json!(format!("Телефон {n}"));
+    }
+    roundtrip(&mut a, &mut hub, &da);
+    roundtrip(&mut b, &mut hub, &db);
+    let titles = |hub: &Hub| {
+        hub.document(&seed()).unwrap().data["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["title"].clone())
+            .collect::<Vec<_>>()
+    };
+    let shown = titles(&hub);
+    let open = |hub: &Hub| {
+        hub.conflicts
+            .iter()
+            .filter(|c| !c.resolved)
+            .map(|c| c.field.clone())
+            .collect::<Vec<_>>()
+    };
+    assert!(open(&hub).iter().filter(|f| *f == "title").count() >= 2);
+    assert!(open(&hub).contains(&"_deleted".to_owned()));
+    let folder = std::env::temp_dir().join(format!("life-lan-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = folder.join("hub.json");
+    apply_hub(&path, &mut hub, &[], &a.device, Some(("*".into(), false))).unwrap();
+    assert_eq!(titles(&hub), shown);
+    assert_eq!(open(&hub), ["_deleted"]);
+    // Nothing is left for one answer, and "take every other one" is not a thing.
+    assert!(apply_hub(&path, &mut hub, &[], &a.device, Some(("*".into(), false))).is_err());
+    assert!(apply_hub(&path, &mut hub, &[], &a.device, Some(("*".into(), true))).is_err());
+    std::fs::remove_dir_all(folder).unwrap();
+}
+#[test]
 fn delete_edit_conflict_restores_preserved_contents_in_both_orders() {
     for deleting_first in [true, false] {
         let (mut a, mut b, mut hub) = (Client::default(), Client::default(), Hub::default());
@@ -439,6 +488,7 @@ fn actual_tcp_pair_sync_revoke_and_single_use_code() {
         stop.clone(),
         folder.join("hub.sqlite3"),
         Arc::new(|_| Ok(())),
+        test_files,
     );
     assert!(wire::pair_client(address, "87654321", "Bad").is_err());
     let peer = wire::pair_client(address, "12345678", "Phone").unwrap();
@@ -712,6 +762,7 @@ fn device_that_does_not_read_the_answer_does_not_block_the_others() {
         stop.clone(),
         std::env::temp_dir().join(format!("orvim-unread-{}.sqlite3", Uuid::new_v4())),
         Arc::new(|_| Ok(())),
+        test_files,
     );
     let mut stream = wire::connect(address).unwrap();
     let hello = json!({"protocol":PROTOCOL,"operation":"sync","peer":peer.id});
@@ -734,4 +785,86 @@ fn device_that_does_not_read_the_answer_does_not_block_the_others() {
     assert!(u32::from_be_bytes(length) > 12 * 1024 * 1024);
     assert!(data.try_lock().is_ok());
     stop.store(true, Ordering::SeqCst);
+}
+
+static TEST_FILES: std::sync::OnceLock<crate::files::Store> = std::sync::OnceLock::new();
+fn test_files() -> Result<&'static crate::files::Store> {
+    Ok(TEST_FILES.get_or_init(|| crate::files::Store::new(crate::files::tests::folder(), [3; 32])))
+}
+#[test]
+fn files_travel_both_ways_and_an_older_app_is_told_to_update() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let data = Arc::new(Mutex::new(HostData {
+        profile: HostProfile::default(),
+        code: Some("12345678".into()),
+        expires: now() + 300000,
+        attempts: 0,
+        hub: Hub::default(),
+    }));
+    let folder = std::env::temp_dir().join(format!("orvim-lan-files-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&folder).unwrap();
+    spawn_server(
+        listener,
+        data.clone(),
+        stop.clone(),
+        folder.join("hub.sqlite3"),
+        Arc::new(|_| Ok(())),
+        test_files,
+    );
+    let peer = wire::pair_client(address, "12345678", "Phone").unwrap();
+    let phone = crate::files::Store::new(folder.join("files"), [4; 32]);
+    let pc = test_files().unwrap();
+    let large = crate::files::tests::bytes(3 * crate::files::PART + 17);
+    let (mine, _) = phone.add(&mut &large[..]).unwrap();
+    let (theirs, _) = pc.add(&mut &crate::files::tests::bytes(500)[..]).unwrap();
+    let absent = "ab".repeat(32);
+    let mut client = Client {
+        device: peer.peer.id.clone(),
+        ..Client::default()
+    };
+    let mut doc = document("Телефон");
+    // Records without files are still read by the previous version.
+    let hello = |files: Option<bool>| {
+        let mut stream = wire::connect(address).unwrap();
+        wire::write(
+            &mut stream,
+            &json!({"protocol":4,"files":files,"operation":"sync","peer":peer.peer.id}),
+        )
+        .unwrap();
+        wire::read_small(&mut stream)
+    };
+    assert!(hello(None).is_ok());
+    let row = |id: i64, hash: &str| json!({"id":id,"name":"Документ","category":"Книги","date":"2026-10-29","rating":null,"review":"","attachments":[{"name":"a.pdf","size":500,"hash":hash}]});
+    doc.data["archiveItems"] =
+        json!([row(80, &mine.hash), row(81, &theirs.hash), row(82, &absent)]);
+    let patches = client.export(&doc).unwrap();
+    assert!(names_files(&patches));
+    let received = wire::exchange(&peer, &client.device, 0, patches, None)
+        .unwrap()
+        .hub
+        .unwrap();
+    assert!(hello(None).unwrap_err().contains("одинаковая версия"));
+    assert!(hello(Some(true)).is_ok());
+    let names = named_files(&received);
+    assert_eq!(names.len(), 3);
+    let time = Duration::from_secs(20);
+    let result = wire::exchange_files(&peer, &phone, &names, time).unwrap();
+    assert_eq!(result, json!({"left":0,"moved":2,"absent":1}));
+    let mut copy = vec![];
+    pc.copy(&mine.hash, &mut copy).unwrap();
+    assert!(copy == large);
+    assert!(phone.has(&theirs.hash) && !phone.has(&absent));
+    let again = wire::exchange_files(&peer, &phone, &names, time).unwrap();
+    assert_eq!(again["moved"], 0);
+    // A file that no record names is neither given nor taken.
+    let (secret, _) = pc.add(&mut &b"not shared"[..]).unwrap();
+    let asked = std::collections::BTreeSet::from([secret.hash.clone()]);
+    let refused = wire::exchange_files(&peer, &phone, &asked, time).unwrap();
+    assert_eq!(refused["absent"], 1);
+    stop.store(true, Ordering::SeqCst);
+    let _ = std::fs::remove_dir_all(folder);
+    pc.clear().unwrap();
 }

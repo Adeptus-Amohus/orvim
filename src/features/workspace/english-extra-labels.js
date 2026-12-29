@@ -1146,4 +1146,48 @@ export const englishExtraLabels = {
   "Нет доступа: тренировки": "No access: workouts",
   "Так приложение называет задачи без проекта. Выберите другое название, например «Личные дела».":
     "The app uses this name for tasks without a project. Choose another name, for example “Personal tasks”.",
+  "Программы и скрипты прикреплять нельзя. Подойдут документы, картинки, таблицы и архивы.":
+    "Programs and scripts cannot be attached. Documents, pictures, spreadsheets and archives can.",
+  "На устройстве не хватает места для файла. Освободите место и повторите.":
+    "There is not enough space for the file on this device. Free up some space and try again.",
+  "Файл больше 2 ГБ. Сохраните ссылку на него.":
+    "The file is larger than 2 GB. Save a link to it instead.",
+  "Файл пустой.": "The file is empty.",
+  "Файл повреждён при передаче. Повторите.":
+    "The file was damaged in transfer. Try again.",
+  "Файл повреждён или записан другим устройством.":
+    "The file is damaged or was written by another device.",
+  "Файла ещё нет на этом устройстве. Откройте Orvim на том, где его добавили, и выполните обмен.":
+    "The file is not on this device yet. Open Orvim on the device where it was added and sync.",
+  "Хранилище файлов недоступно. Перезапустите Orvim.":
+    "File storage is unavailable. Restart Orvim.",
+  "В копии не хватает файлов. Выберите её заново.":
+    "The backup is missing its files. Select it again.",
+  "Копия скачана или передана не целиком.":
+    "The backup was not downloaded or transferred completely.",
+  "Файл не выбран.": "No file selected.",
+  "Не удалось открыть файл. Если он в облаке, сначала скачайте его на устройство.":
+    "Could not open the file. If it is in the cloud, download it to the device first.",
+  "Папку прикрепить нельзя. Выберите файлы внутри неё.":
+    "A folder cannot be attached. Choose the files inside it.",
+  "Подготовьте копию заново.": "Prepare the backup again.",
+  "Файл слишком большой для ИИ: можно до 60 МБ.":
+    "The file is too large for AI: the limit is 60 MB.",
+  "За один раз можно приложить до 60 файлов.":
+    "You can attach up to 60 files at a time.",
+  "Сервис не принял картинки. Скорее всего, выбранная модель их не видит: выберите другую модель в «Настроить ИИ». Записи не изменены.":
+    "The service did not accept the pictures. The selected model most likely cannot see them: choose another model in AI settings. No records were changed.",
+  "ИИ назвал файл, которого нет в сообщении.":
+    "AI named a file that is not in the message.",
+  Файлы: "Files",
+  Счёт: "Account",
+  "Файл в проект": "File for a project",
+  "Учёт с": "Tracked from",
+  "Остаток на начало": "Opening balance",
+  "Остаток на конец": "Closing balance",
+  Файл: "File",
+  "Обложка из файла": "Cover from a file",
+  "Копия сохранена без прикреплённых файлов. Вместе с файлами их сохраняет «Защищённая копия».":
+    "The backup was saved without attached files. A protected backup includes them.",
+  "Можно добавить до 100 счетов.": "You can add up to 100 accounts.",
 };

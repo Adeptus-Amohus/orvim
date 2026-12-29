@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "application": { "name": "orvim", "version": "0.4.65" },
+  "application": { "name": "orvim", "version": "0.4.66" },
   "cargoTargets": ["x86_64-pc-windows-msvc", "aarch64-linux-android"],
   "npmScope": "Installed lockfile-matched packages, including development tools and host-specific optional packages.",
   "androidScope": "Direct dependencies checked; cached Maven notices may include extra versions. Audit releaseRuntimeClasspath separately.",
@@ -127,6 +127,24 @@
       "license": "OFL-1.1",
       "source": "https://www.npmjs.com/package/@fontsource/nunito/v/5.3.1",
       "noticeFiles": ["LICENSE"]
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@napi-rs/canvas",
+      "version": "1.2.1",
+      "license": "MIT",
+      "source": "https://www.npmjs.com/package/@napi-rs/canvas/v/1.2.1",
+      "noticeFiles": ["LICENSE"]
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@napi-rs/canvas-win32-x64-msvc",
+      "version": "1.2.1",
+      "license": "MIT",
+      "source": "https://www.npmjs.com/package/@napi-rs/canvas-win32-x64-msvc/v/1.2.1",
+      "noticeFiles": [
+        "third-party/notices/_napi-rs_canvas-win32-x64-msvc-1.2.1.txt"
+      ]
     },
     {
       "ecosystem": "npm",
@@ -402,6 +420,14 @@
       "version": "8.0.1",
       "license": "MIT",
       "source": "https://www.npmjs.com/package/parse5/v/8.0.1",
+      "noticeFiles": ["LICENSE"]
+    },
+    {
+      "ecosystem": "npm",
+      "name": "pdfjs-dist",
+      "version": "6.5.438",
+      "license": "Apache-2.0",
+      "source": "https://www.npmjs.com/package/pdfjs-dist/v/6.5.438",
       "noticeFiles": ["LICENSE"]
     },
     {

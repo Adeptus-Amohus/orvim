@@ -63,6 +63,13 @@ export function startLanSync(
     pendingFileReceipt: string | undefined,
     cached: Record<string, any> = { mode: "off", conflicts: [] };
   let review: any;
+  /** Files follow the records. A long queue is moved in parts, so that notes
+   * written meanwhile do not wait for the last gigabyte. */
+  async function moveFiles() {
+    const result = await services.lan!("moveFiles");
+    publish({ filesLeft: result?.left || 0 });
+    return Boolean(result?.left && result?.moved);
+  }
 
   function publish(detail: Record<string, any>) {
     if (disposed || resetting) return;
@@ -110,6 +117,7 @@ export function startLanSync(
       return;
     }
     busy = true;
+    let more = false;
     publish({ busy: true });
     try {
       if (pendingFileReceipt) {
@@ -158,6 +166,7 @@ export function startLanSync(
               ".json",
             "application/json",
             response.content,
+            response.token,
           );
           publish({
             fileMessage: saved
@@ -259,6 +268,7 @@ export function startLanSync(
         });
         if (file) pendingFileReceipt = undefined;
         else pendingReceipt = undefined;
+        if (!file) more = true;
         review = undefined;
         publish({
           review: null,
@@ -340,6 +350,7 @@ export function startLanSync(
           lastSync: response.syncedAt,
           error: "",
         });
+        more = await moveFiles();
       }
       if (!disposed) await status();
       publish({ error: "" });
@@ -360,7 +371,7 @@ export function startLanSync(
     } finally {
       busy = false;
       publish({ busy: false });
-      schedule();
+      schedule(more ? 500 : undefined);
     }
   }
   const action = (event: Event) => {

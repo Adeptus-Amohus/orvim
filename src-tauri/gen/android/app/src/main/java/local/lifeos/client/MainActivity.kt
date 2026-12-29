@@ -69,6 +69,7 @@ class MainActivity : TauriActivity() {
     if (savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
       intent.data = null
       intent.removeExtra("lifeKind")
+      if (intent.action in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) intent.action = Intent.ACTION_MAIN
     }
     appearanceMode = appearancePreferences.getString("mode", "system") ?: "system"
     enableEdgeToEdge()

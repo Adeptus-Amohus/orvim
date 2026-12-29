@@ -98,7 +98,7 @@ throws(() => proposedSnapshot(snapshot(), "x"));
 throws(() =>
   proposedSnapshot(
     snapshot(),
-    Array.from({ length: 101 }, () =>
+    Array.from({ length: 501 }, () =>
       upsert("thoughts", {
         title: "x",
         body: "",

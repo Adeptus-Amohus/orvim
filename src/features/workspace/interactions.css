@@ -767,3 +767,34 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#life-os-workspace .sync-review-removed {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--lo-accent);
+  border-radius: 12px;
+}
+#life-os-workspace [data-open="settings-dialog"].has-waiting {
+  position: relative;
+}
+#life-os-workspace [data-open="settings-dialog"].has-waiting::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--lo-accent, #e0a100);
+}
+
+/* Files are held over the window: letting them go adds them. */
+.orvim-files-over body::after {
+  content: "";
+  position: fixed;
+  inset: 6px;
+  z-index: 2147483647;
+  border: 2px dashed var(--lo-accent, #2f6f5e);
+  border-radius: 14px;
+  pointer-events: none;
+}

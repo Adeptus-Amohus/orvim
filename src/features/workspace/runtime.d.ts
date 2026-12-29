@@ -1,3 +1,4 @@
+import type { AttachedFile, GivenFile } from "./native";
 export interface WorkspaceSnapshot {
   data: Record<string, unknown>;
   covers: [number, string][];
@@ -10,11 +11,20 @@ export interface WorkspaceServices {
   flush(): Promise<void>;
   readDocument?(): Promise<WorkspaceDocument>;
   refreshIcons(root: HTMLElement): void;
-  openFile(
-    kind: "backup" | "image" | "document" | "font",
-  ): Promise<File | null>;
-  saveFile(name: string, type: string, content: string): Promise<boolean>;
-  saveAttachment(name: string, data: string): Promise<boolean>;
+  openFile(kind: "backup" | "image" | "font"): Promise<File | null>;
+  saveFile(
+    name: string,
+    type: string,
+    content: string,
+    token?: string | null,
+  ): Promise<boolean>;
+  attachFiles?(
+    picked?: (count: number) => void,
+    given?: GivenFile[],
+  ): Promise<AttachedFile[]>;
+  readAttached?(file: AttachedFile): Promise<Uint8Array>;
+  discardAttached?(file: AttachedFile): Promise<void>;
+  saveAttachment(name: string, data?: string, hash?: string): Promise<boolean>;
   openExternal(url: string): Promise<void>;
   mobile?: boolean;
   setAndroidAppearance?(mode: string): void;

@@ -18,7 +18,13 @@ pub async fn load_workspace(
         if let Some(database) = app.try_state::<Database>() {
             // The retry button calls this again after a failed start.
             database.reopen(&app).await;
-            return database.run(|repository| repository.load_workspace()).await;
+            let document = database
+                .run(|repository| repository.load_workspace())
+                .await?;
+            let root = database.0.backups.clone();
+            let data = document.data.clone();
+            std::thread::spawn(move || crate::files::tidy(&data, &root));
+            return Ok(document);
         }
         if started.elapsed() >= std::time::Duration::from_secs(120) {
             return Err(
@@ -190,7 +196,7 @@ pub async fn backup_action(
     if operation == "recoverEncrypted" {
         let database = Arc::clone(&database.0);
         return tauri::async_runtime::spawn_blocking(move || {
-            let document = crate::backups::decode_portable(
+            let (document, files) = crate::backups::decode_portable(
                 content.as_deref().ok_or("Выберите копию.")?,
                 &password,
             )?;
@@ -208,6 +214,8 @@ pub async fn backup_action(
             *state = Err(failure);
             crate::encryption::initialize_recovery(&app)?;
             let root = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+            crate::files::initialize(root.join("files"));
+            crate::files::take_opened(&app, &files)?;
             let temporary = root.join(format!("recovery-{}.sqlite3", uuid::Uuid::new_v4()));
             let mut repo = Repository::open_with_backups(&temporary, &database.backups)
                 .map_err(|e| e.to_string())?;
@@ -263,21 +271,31 @@ pub async fn backup_action(
                 crate::connections::forget_replaced_keys(&app).map_err(fail)?;
                 crate::backups::clear(&root.join("automatic-backups")).map_err(fail)?;
                 repo.wipe_personal_data()?;
+                if let Ok(files) = crate::files::store() {
+                    files.clear().map_err(fail)?;
+                }
                 Ok(serde_json::json!({"deleted":true}))
             })
             .await;
     }
+    let handle = app.clone();
     let result=database.run(move |repo| {
         let fail = crate::domain::Error::Validation;
         match operation.as_str() {
             "list" => Ok(serde_json::json!({"folder":repo.backup_root.to_string_lossy(),"copies":crate::backups::list(&repo.backup_root).map_err(fail)?,"error":repo.backup_error,"keep":crate::backups::KEEP,"keepDays":crate::backups::KEEP_DAYS,"keepWeeks":crate::backups::KEEP_WEEKS,"intervalHours":1,"encrypted":crate::encryption::active()})),
             "exportEncrypted" => {
                 let document=crate::backups::sanitized(&repo.load_workspace()?);
-                let bytes=serde_json::to_vec(&serde_json::json!({"format":"life-os-backup","schemaVersion":1,"data":document.data,"covers":document.covers})).map_err(|e|fail(e.to_string()))?;
+                let names=crate::files::named(&document.data);
+                let files=if names.is_empty() {None} else {crate::files::contents(crate::files::store().map_err(fail)?,&names).map_err(fail)?};
+                let missing=names.len()-files.as_ref().map_or(0,|files|files.count());
+                let mut copy=serde_json::json!({"format":"life-os-backup","schemaVersion":1,"data":document.data,"covers":document.covers});
+                if let Some(files)=&files {copy["files"]=serde_json::to_value(files).map_err(|e|fail(e.to_string()))?;}
+                let bytes=serde_json::to_vec(&copy).map_err(|e|fail(e.to_string()))?;
                 // `name` carries the optional password hint for this operation.
                 let hint=crate::encryption::check_hint(name.as_deref(),&password).map_err(fail)?;
                 let protected=crate::encryption::seal_with_hint(&bytes,Some(&password),hint.as_deref()).map_err(fail)?;
-                Ok(serde_json::json!({"content":String::from_utf8(protected).map_err(|e|fail(e.to_string()))?}))
+                let token=files.map(|files|crate::files::prepare_export(protected.clone(),files)).transpose().map_err(fail)?;
+                Ok(serde_json::json!({"content":String::from_utf8(protected).map_err(|e|fail(e.to_string()))?,"token":token,"missing":missing}))
             },
             "exportAi" => {
                 use base64::Engine;
@@ -293,7 +311,8 @@ pub async fn backup_action(
                 Ok(serde_json::json!({"content":base64::engine::general_purpose::STANDARD.encode(bytes),"records":records}))
             },
             "importEncrypted" => {
-                let restored=crate::backups::decode_portable(content.as_deref().ok_or_else(||fail("Выберите копию.".into()))?,&password).map_err(fail)?;
+                let (restored,files)=crate::backups::decode_portable(content.as_deref().ok_or_else(||fail("Выберите копию.".into()))?,&password).map_err(fail)?;
+                crate::files::take_opened(&handle,&files).map_err(fail)?;
                 repo.backup_now("before-protected-restore")?;
                 Ok(serde_json::to_value(restored).map_err(|e|fail(e.to_string()))?)
             },

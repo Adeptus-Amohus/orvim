@@ -96,3 +96,83 @@ export function migrateFinance(accounts, rows, createId) {
   }
   return changed;
 }
+
+export const openingCategory = "Начальный остаток";
+const openingOf = (rows, account) =>
+  rows.find(
+    (row) =>
+      row.openingCredit && !row.legacyFinance && row.accountKey === account.key,
+  );
+/** The money an account already had on its first day. */
+export const openingAmount = (rows, account) =>
+  openingOf(rows, account)?.amount || 0;
+/** Writes the money of the first day as one income entry, or removes it. */
+export function setOpening(rows, account, amount, createId) {
+  const row = openingOf(rows, account);
+  if (!(amount > 0)) {
+    if (row) rows.splice(rows.indexOf(row), 1);
+    return;
+  }
+  if (row) Object.assign(row, { amount, date: account.from });
+  else
+    rows.push({
+      id: createId(),
+      date: account.from,
+      type: "income",
+      amount,
+      currency: account.currency,
+      category: openingCategory,
+      note: "",
+      accountKey: account.key,
+      toAccountKey: "",
+      openingCredit: true,
+      legacyFinance: false,
+      postedAt: 1,
+    });
+}
+/**
+ * An entry older than its account moves the first day of the account back. The
+ * opening balance is counted again so that the balance of today stays the same;
+ * it only grows when the older entries need more money than that.
+ * Changes `accounts` and `rows` in place and returns what was moved.
+ */
+export function backdateAccounts(accounts, rows, createId) {
+  const moved = [];
+  for (const account of accounts) {
+    const early = ordered(
+      rows.filter(
+        (row) =>
+          !row.legacyFinance &&
+          !row.openingCredit &&
+          row.currency === account.currency &&
+          row.date < account.from &&
+          (row.accountKey === account.key || row.toAccountKey === account.key),
+      ),
+    );
+    if (!early.length) continue;
+    const before = Math.round(openingAmount(rows, account) * 100);
+    let sum = 0,
+      lowest = 0;
+    for (const row of early) {
+      const cents = Math.round(row.amount * 100);
+      sum +=
+        row.toAccountKey === account.key || row.type === "income"
+          ? cents
+          : -cents;
+      lowest = Math.min(lowest, sum);
+    }
+    const opening = Math.max(before - sum, -lowest, 0) / 100;
+    const from = account.from;
+    account.from = early[0].date;
+    setOpening(rows, account, opening, createId);
+    moved.push({
+      key: account.key,
+      name: account.name,
+      currency: account.currency,
+      from: account.from,
+      previousFrom: from,
+      opening,
+    });
+  }
+  return moved;
+}

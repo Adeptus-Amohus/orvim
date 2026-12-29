@@ -934,7 +934,9 @@ export function installUpgrades(ctx) {
     renderFinances();
     renderFinanceSummary();
     persistState();
-    ctx.notify(ctx.translate("Операция сохранена", "Transaction saved"), () => {
+    const shift = ctx.experience()?.financeShift(saved);
+    const done = ctx.translate("Операция сохранена", "Transaction saved");
+    ctx.notify(shift ? done + ". " + shift : done, () => {
       if (
         !state.financeLogs.includes(saved) ||
         !ctx.experience()?.canUndoFinance(saved, before)

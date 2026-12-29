@@ -178,6 +178,33 @@ fn committed_entities_survive_real_forced_process_termination() {
 }
 
 #[test]
+fn many_records_gone_in_one_save_leave_a_copy_first() {
+    let file = WorkspaceFile::new();
+    let mut repo = file.open();
+    let mut doc = repo.load_workspace().unwrap();
+    doc.data["thoughts"] = json!((1..=6)
+        .map(|id| json!({"id":id,"title":format!("Мысль {id}"),"body":"b","context":"Личное","date":"2026-12-08"}))
+        .collect::<Vec<_>>());
+    doc.revision = repo.save_workspace(&doc).unwrap();
+    let full = doc.data["thoughts"].clone();
+    let copies = |repo: &Repository| crate::backups::list(&repo.backup_root).unwrap().len();
+    let before = copies(&repo);
+    doc.data["thoughts"].as_array_mut().unwrap().pop();
+    doc.revision = repo.save_workspace_records(&doc).unwrap();
+    assert_eq!(copies(&repo), before);
+    let five = doc.data["thoughts"].clone();
+    doc.data["thoughts"] = json!([]);
+    repo.save_workspace_records(&doc).unwrap();
+    assert_eq!(copies(&repo), before + 1);
+    let name = crate::backups::list(&repo.backup_root).unwrap()[0]["name"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let copy = crate::backups::read_snapshot(&repo.backup_root, &name).unwrap();
+    assert_eq!(copy.data["thoughts"], five);
+    assert_ne!(copy.data["thoughts"], full);
+}
+#[test]
 fn full_wipe_removes_records_legacy_data_and_managed_backups() {
     let file = WorkspaceFile::new();
     let mut repo = file.open();
