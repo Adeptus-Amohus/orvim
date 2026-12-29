@@ -25,6 +25,7 @@
     "android:build": "tauri android build",
     "rust:check": "cargo check --locked --manifest-path src-tauri/Cargo.toml",
     "rust:fmt": "cargo fmt --manifest-path src-tauri/Cargo.toml -- --check",
+    "rust:audit": "cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0620",
     "rust:lint": "cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
     "test:ui": "node scripts/test-ui.mjs",
     "test:interaction-browser": "node tests/interaction-browser.cjs",

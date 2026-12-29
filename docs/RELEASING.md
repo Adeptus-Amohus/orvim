@@ -23,6 +23,8 @@ node scripts/check-android-runtime-notices.mjs android-runtime-dependencies.txt
 
 В 0.4.46 эта сверка покрывает 92 координаты, включая BOM metadata. Уведомления Jackson 2.15.3 и встроенных FastDoubleParser/bigint извлечены из точных runtime JAR и включены в общий комплект.
 
+Перед каждым push выполните `npm run rust:audit`. Список уязвимостей пополняется без изменений в Orvim, поэтому та же проверка на GitHub может упасть на коде, который вчера проходил. Нужна установленная `cargo-audit`.
+
 ## Windows
 
 ```powershell

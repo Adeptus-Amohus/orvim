@@ -20,7 +20,8 @@ permissions:
   contents: read
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  # A cancelled run sends a letter as if something broke.
+  cancel-in-progress: false
 jobs:
   verify:
     runs-on: ubuntu-latest

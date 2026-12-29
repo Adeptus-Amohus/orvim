@@ -34,7 +34,7 @@ jobs:
       # Known vulnerabilities in Rust dependencies fail the build.
       # RUSTSEC-2026-0620: the AVX-512 backend of curve25519-dalek 4 is compiled
       # only by nightly Rust; Orvim builds with stable (and Android is ARM).
-      - run: cargo audit --file src-tauri/Cargo.lock --ignore RUSTSEC-2026-0620
+      - run: npm run rust:audit
   windows:
     runs-on: windows-2022
     steps:

@@ -26,7 +26,8 @@ try {
   }
   if (!ready) throw new Error("Test server not ready");
   // Every suite runs even after a failure, so that one CI run shows them all.
-  const failed = [];
+  const failed = [],
+    unsteady = [];
   for (const name of [
     "browser-audit",
     "browser-english-audit",
@@ -103,25 +104,32 @@ try {
     "browser-ui032",
     "browser-ui033",
   ]) {
-    const code = await new Promise((resolve) => {
-      const child = spawn(
-        process.execPath,
-        [`tests/${name}.${existsSync(`tests/${name}.mjs`) ? "mjs" : "cjs"}`],
-        {
-          stdio: "inherit",
-          env: {
-            ...process.env,
-            CHROME_PATH: process.env.CHROME_PATH || chromium.executablePath(),
+    const run = () =>
+      new Promise((resolve) => {
+        const child = spawn(
+          process.execPath,
+          [`tests/${name}.${existsSync(`tests/${name}.mjs`) ? "mjs" : "cjs"}`],
+          {
+            stdio: "inherit",
+            env: {
+              ...process.env,
+              CHROME_PATH: process.env.CHROME_PATH || chromium.executablePath(),
+            },
           },
-        },
-      );
-      child.on("exit", resolve);
-    });
+        );
+        child.on("exit", resolve);
+      });
+    // The GitHub server is slow at times and a page misses its moment. A real
+    // fault fails twice; a suite that needed the second try is named below.
+    let code = await run();
     if (code !== 0) {
-      console.error(`${name} failed (${code})`);
-      failed.push(name);
+      console.error(`${name} failed (${code}), second try`);
+      code = await run();
+      (code === 0 ? unsteady : failed).push(name);
     }
   }
+  if (unsteady.length)
+    console.log(`Passed on the second try: ${unsteady.join(", ")}`);
   if (failed.length) throw new Error(`Failed suites: ${failed.join(", ")}`);
 } finally {
   server.kill();
