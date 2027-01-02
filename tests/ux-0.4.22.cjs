@@ -195,12 +195,15 @@ const check = (v, msg) => {
       ),
       "Tasks and workouts share columns that accommodate mobile touch targets",
     );
+    // Another month of the same year: January, or February when it is January now.
+    const otherMonth =
+      day.slice(0, 4) + (day.slice(5, 7) === "01" ? "-02" : "-01");
     data.stepLogs.splice(
       0,
       data.stepLogs.length,
       { date: day.slice(0, 7) + "-01", count: 1000, manualOverride: true },
       { date: day.slice(0, 7) + "-02", count: 0, manualOverride: true },
-      { date: day.slice(0, 4) + "-01-01", count: 500, manualOverride: true },
+      { date: otherMonth + "-01", count: 500, manualOverride: true },
     );
     w.__qa.showPage("life");
     click('[data-life-tab="training"]');

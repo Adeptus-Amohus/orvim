@@ -31,6 +31,8 @@ const remove = (collection, id) => ({
 
 async function open(language) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  // The records below are of December 2026: a later year adds itself to a date.
+  await page.clock.install({ time: new Date("2026-12-24T12:00:00") });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(
