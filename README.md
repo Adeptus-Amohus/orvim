@@ -257,7 +257,7 @@ Orvim бесплатный. Если он вам помогает, [поддер
   <a href="docs/INSTALLATION.en.md">Installation guide</a> &nbsp; / &nbsp;
   <a href="https://adeptus-amohus.github.io/orvim/?lang=en">Website</a> &nbsp; / &nbsp;
   <a href="https://www.youtube.com/@orvimapp">YouTube</a> &nbsp; / &nbsp;
-  <a href="https://boosty.to/orvim/donate">Support</a> &nbsp; / &nbsp;
+  <a href="https://ko-fi.com/orvim">Support</a> &nbsp; / &nbsp;
   <a href="#interface">Interface</a> &nbsp; / &nbsp;
   <a href="#features">Features</a> &nbsp; / &nbsp;
   <a href="#feedback">Feedback</a>
@@ -439,7 +439,7 @@ The UI starts in `src/app/FullApp.tsx`. The app ID `local.lifeos.client` and som
 
 ### Support the project
 
-Orvim is free. If it helps you, you can [support its development on Boosty](https://boosty.to/orvim/donate) with any amount. Support is voluntary and does not unlock anything extra. Boosty asks you to sign in to donate.
+Orvim is free. If it helps you, you can [support it on Ko-fi](https://ko-fi.com/orvim) with any amount, using PayPal or a card. [Boosty](https://boosty.to/orvim/donate) works too, but asks you to sign in. Support is voluntary and does not unlock anything extra.
 
 ## License
 
